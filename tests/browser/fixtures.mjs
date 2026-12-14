@@ -1,0 +1,133 @@
+export const task = {
+  id: 'L-prime-weight',
+  plain_statement: { zh: '证明 $p + q = n$', en: 'Prove $p + q = n$' },
+  statement: 'theorem example_statement : True := by trivial',
+  program: 'foundation',
+  map_route: 'prime',
+  role: 'target',
+  depends_on: [],
+  points: 12,
+  reported_users: 1,
+}
+const run = { lemma_id: task.id, run_id: 10, run_attempt: 1, verdict: 'ACCEPTED', has_manifest: true }
+export const overview = {
+  catalogue_revision: 'catalogue-1',
+  tracks_revision: 'tracks-1',
+  available: 11,
+  tracks: [
+    {
+      id: 'prime',
+      title: { zh: '素数', en: 'Prime weights' },
+      description: { zh: '研究素数', en: 'Study primes' },
+      feeds: [],
+    },
+  ],
+  counts: { published: 25, accepted: 10, open: 15, attempts: 34 },
+  route_counts: { prime: { foundation: { total: 25, open: 15, verified: 10, open_target: 1 } } },
+  panel_counts: { foundation: { working: 1, proved: 10 } },
+  program_counts: { foundation: { total: 25, active: 1, verified: 10 } },
+  results: [run],
+  desk: {
+    active: 7,
+    sessions: 45,
+    activities: Array.from({ length: 12 }, (_, i) => ({
+      at: 1797139200 + i,
+      kind: 'accepted',
+      lemma_id: 'L-' + i,
+    })),
+    rankings: {
+      hour: [],
+      all_time: [{ handle: 'example', points: 27, accepted: 3, heartbeat_points: 1 }],
+      contributors: 1,
+      proofs: 3,
+    },
+    agent_rankings: {
+      providers: [
+        {
+          name: 'Example AI',
+          icon: 'provider-unknown',
+          points: 10,
+          accepted: 1,
+          models: [{ name: 'Example Model', points: 10 }],
+        },
+      ],
+      models: [],
+      harnesses: [],
+    },
+  },
+}
+const content = '<a class="account-link" href="/auth/zhihu">登录</a><div class="hero-colophon">计数测试</div>'
+const topic =
+  '<h1 id="page-title">Legendre</h1><p class="hero-question">Between squares?</p><div class="target-figure topic-formula">n² &lt; p &lt; (n+1)²</div><button data-program="foundation"><strong class="program-name">Basics</strong></button><details data-route-panel="foundation"><summary><span class="route-meta">25 tasks</span></summary><p>Primes</p></details>'
+const directory =
+  '<a class="problem-card" href="legendre/?lang=en#roadmap"><span class="problem-formula">n² &lt; p &lt; (n+1)²</span><h2>Legendre</h2><p>Between squares?</p></a>'
+const donations =
+  '<section id="donations"><button data-donations-tab="today">Today</button><button data-donations-tab="all">All</button>' +
+  ['today', 'all']
+    .map(
+      (tab) =>
+        '<div data-donations-panel="' +
+        tab +
+        '"><ul data-donations-list><li>Example</li></ul><span data-donations-count>1</span></div>',
+    )
+    .join('') +
+  '</section>'
+
+export function mockBackend(base, requests) {
+  let flagged = false
+  return async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = url.pathname
+    if (url.origin !== base) return route.abort()
+    const json = (data) => route.fulfill({ json: data })
+    const html = (body) => route.fulfill({ contentType: 'text/html', body })
+    const params = url.searchParams
+    if (path.startsWith('/_web/')) {
+      if (path === '/_web/problems/') return html(directory)
+      if (path === '/_web/research-changes') return html('<main><ol><li>Change 1</li></ol></main>')
+      if (path === '/_web/problems/legendre/') return html(content + topic)
+      return html(content + donations)
+    }
+    if (!path.includes('/api/')) return route.continue()
+    requests.push(url)
+    if (path.endsWith('/api/overview')) return json(overview)
+    if (path.endsWith('/api/task-page')) {
+      const page = Number(params.get('page') || 1)
+      const rows = params.get('q') === 'nothing' ? [] : [{ ...task, id: page === 2 ? 'L-page-two' : task.id }]
+      return json({ gaps: rows, page, total: rows.length ? 25 : 0, has_edges: false })
+    }
+    if (path.endsWith('/api/task'))
+      return json({ ...task, hard_flag: flagged ? { pending_review: true, reason_short: '审核测试' } : null })
+    if (path.endsWith('/my-permission'))
+      return json({ authenticated: true, can_flag: true, pending_count: 0, max_pending: 2 })
+    if (path.endsWith('/hard-flag')) {
+      flagged = request.method() === 'POST' && request.postDataJSON().source_channel === 'web'
+      return json({ ok: flagged })
+    }
+    if (path.endsWith('/api/records')) {
+      const page = Number(params.get('page'))
+      return json({ results: [{ ...run, run_id: page === 2 ? 9 : 10 }], page, pages: 2, total: 6 })
+    }
+    if (path.endsWith('/api/record-manifest')) return json({ manifest: { verified: 'example' } })
+    if (path.endsWith('/api/donations'))
+      return json({ html: '<li>Example match</li>', count_label: '1', empty: false, page: 1 })
+    if (path === '/api/versions/diff')
+      return json(
+        params.has('path')
+          ? { patch: '+ theorem demo' }
+          : {
+              base: 'base',
+              head: 'head',
+              total: 1,
+              added: 1,
+              deleted: 0,
+              files: [{ path: 'lean/demo.lean', added: 1 }],
+            },
+      )
+    if (path === '/api/versions/source') return route.fulfill({ body: 'theorem demo' })
+    if (path === '/api/share-card') return route.fulfill({ status: 401, json: { error: 'login' } })
+    if (['/api/track', '/api/analytics/v2', '/api/presence'].includes(path)) return json({})
+    return route.fulfill({ status: 404, json: { error: 'No fixture for ' + path } })
+  }
+}

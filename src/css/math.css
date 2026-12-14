@@ -1,0 +1,28 @@
+@import 'katex/dist/katex.min.css';
+
+/* === Goldbach math typography & layout overrides === */
+.katex { font-size: 1.04em; color: inherit; }
+.katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; margin: .55em 0; padding-block: .12em; }
+.katex-display > .katex { text-align: center; }
+.detail-question { font-family: var(--sans); font-size: .95rem; line-height: 1.65; }
+.detail-context ul .katex-display,
+.detail-dependencies .katex-display { display: inline-block; margin: .15em .25em; vertical-align: middle; }
+.topic-formula .katex,
+.problem-formula .katex { font-size: .88em; color: inherit; }
+.math-formula-wrap { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .25em .45em; max-width: 100%; font-style: normal; }
+.math-formula-wrap.math-formula-multi { font-size: .56em; line-height: 1.5; }
+.problem-card .problem-formula .katex { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.wordmark .katex { font-size: .92em; color: inherit; }
+.wordmark .math-formula-wrap.math-formula-multi { font-size: .72em; }
+.statement-link .katex,
+.roadmap-tasks a .katex,
+.research-map-v4 .row .statement .katex { font-size: 1em; }
+.math-formula-wrap, .math-formula-wrap .katex { min-width: 0; max-width: 100%; }
+.topic-formula .katex, .problem-formula .katex { overflow-x: auto; overflow-y: hidden; }
+.problem-formula, .topic-formula { grid-template-columns: minmax(0, 1fr); }
+.problem-card .problem-formula { min-height: 7.25rem; }
+.problem-card .problem-formula .math-formula-wrap { font-size: clamp(1.05rem, 8.4cqi, 2.45rem); }
+.problem-card .problem-formula .math-formula-multi { font-size: clamp(.9rem, 6.5cqi, 1.65rem); }
+.target-figure.topic-formula { container-type: inline-size; }
+.topic-formula .math-formula-wrap { font-size: clamp(1.55rem, 10cqi, 4.25rem); }
+.topic-formula .math-formula-multi { font-size: clamp(1.08rem, 6.4cqi, 2.5rem); }

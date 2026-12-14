@@ -1,0 +1,48 @@
+#root, .web-fragment { display: contents; }
+.load-error { display: flex; align-items: center; gap: 1rem; padding-block: 1rem; color: var(--ink); }
+.load-error button { text-decoration: underline; }
+.shell.page-state { padding-block: 3rem; }
+.versions { padding-block: 2rem; max-width: 74rem; }
+.versions form, .versions section { background: var(--sheet); border: 1px solid var(--line); padding: 1rem; margin-block: 1rem; }
+.versions label { display: inline-grid; margin: .35rem .5rem .35rem 0; max-width: 100%; }
+.versions input, .versions button { font: inherit; padding: .35rem; max-width: 100%; }
+.versions pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.versions td { overflow-wrap: anywhere; }
+.versions table { width: 100%; }
+.versions td button { text-align: start; color: var(--blue); }
+.versions td:not(:first-child) { text-align: end; }
+.versions .error { color: var(--red); }
+.changes { padding-block: 2rem; }
+.changes nav a { margin-inline-end: 1rem; }
+.changes ol { list-style: decimal; padding-inline-start: 1.25rem; }
+.changes li { margin-block: .5rem; }
+
+/* Secondary desks can have long conjecture names and multi-line formulae. */
+.masthead-inner .brand { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.masthead-inner .masthead-actions { margin-inline-start: auto; flex-shrink: 0; }
+.masthead-inner .navigation { min-width: 0; }
+body[data-problem] .masthead .brand .wordmark { max-width: 14rem; min-width: 0; overflow: hidden; }
+body[data-problem] .masthead .brand .header-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 1550px) {
+  body[data-problem] .masthead .brand .wordmark { display: none; }
+}
+@media (min-width: 1001px) {
+  .masthead-inner .navigation { flex-wrap: wrap; row-gap: .4rem; justify-content: center; padding-block: .5rem; }
+}
+@media (max-width: 640px) {
+  .masthead .masthead-inner, .showcase-nav { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .masthead-inner .masthead-actions { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .masthead-inner .navigation { order: 1; flex-basis: 100%; }
+  body[data-problem] .masthead .brand { max-width: 100%; }
+  .problem-directory h1, .hero h1 { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 520px) {
+  .masthead-inner .theme-toggle [data-theme-label], .masthead-inner .masthead-sep { display: none; }
+  .masthead-inner .masthead-actions { column-gap: .3rem; }
+  .masthead-inner .theme-toggle.util-icon { width: 1.85rem; justify-content: center; }
+}
+@media (max-width: 365px) {
+  .masthead-inner .masthead-actions .util-ghost svg { display: none; }
+  .masthead-inner .masthead-actions { column-gap: .2rem; }
+}

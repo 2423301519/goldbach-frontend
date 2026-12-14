@@ -1,0 +1,350 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { lang, repository, strings, topic, tr } from '../js/config.mjs'
+import { fetchHardFlagPermission, invalidateTaskDetail, loadTaskDetail, submitHardFlag } from '../js/api.mjs'
+import {
+  canClaim,
+  canHardFlag,
+  challengeOnlySummary,
+  gapStatus,
+  hardFlagSummary,
+  programOf,
+} from '../js/tasks.mjs'
+import { bindPromptCopy, closedClaimLabel } from '../js/dom.mjs'
+import { localize } from '../js/overview.mjs'
+import {
+  additionalProofEvidence,
+  cutEvidence,
+  dependencyEvidence,
+  taskClaimMetrics,
+} from '../js/evidence.mjs'
+import { renderMathIn } from '../js/latex.mjs'
+import { safeLink } from './WebContent'
+import { Failure, Formula, Loading, RunLink } from './Common'
+
+export function Verdict({ gap }) {
+  const { style, label } = gapStatus(gap)
+  return <span className={'verdict' + (style ? ' verdict-' + style : '')}>{label}</span>
+}
+
+export function Badges({ gap, inline }) {
+  const flag = hardFlagSummary(gap)
+  const challenge = challengeOnlySummary(gap)
+  if (!flag && !challenge) return null
+  return (
+    <span className="hard-flag-inline">
+      {challenge && (
+        <span className="challenge-only-chip" title={challenge.title}>
+          {challenge.badge}
+        </span>
+      )}
+      {flag && (
+        <>
+          <span className="hard-flag-chip" title={flag.title}>
+            {flag.badge}
+          </span>
+          {flag.pending && <span className="hard-flag-pending">{flag.pendingBadge}</span>}
+          {inline && flag.metaText && <span className="row-context hard-flag-row-meta">{flag.metaText}</span>}
+        </>
+      )}
+    </span>
+  )
+}
+
+function FlagForm({ id }) {
+  const client = useQueryClient()
+  const [reason, setReason] = useState('')
+  const [message, setMessage] = useState('')
+  const [open, setOpen] = useState(false)
+  const permission = useQuery({
+    queryKey: ['flag-permission'],
+    queryFn: fetchHardFlagPermission,
+    enabled: open,
+    staleTime: 0,
+  })
+  const info = permission.data
+  const flag = useMutation({
+    mutationFn: (payload) => submitHardFlag(id, payload),
+    onSuccess() {
+      invalidateTaskDetail(id)
+      client.invalidateQueries({ queryKey: ['task', topic, id] })
+      client.invalidateQueries({ queryKey: ['tasks'] })
+      client.invalidateQueries({ queryKey: ['flag-permission'] })
+    },
+  })
+  const short = reason.trim().replace(/\s+/g, ' ')
+  const length = Array.from(short).length
+  const blocked = info?.authenticated && (!info.can_flag || info.pending_count >= info.max_pending)
+  function submit(event) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const model = fields.get('model').trim()
+    if (length < 4 || length > 15)
+      return setMessage(tr('理由须为 4–15 个字符。', 'Reason must be 4–15 characters.'))
+    if (!model) return setMessage(tr('请填写使用的模型名或 human。', 'Enter the model ID or human.'))
+    setMessage('')
+    flag.mutate({ reason_short: short, model, evidence: fields.get('evidence').trim() })
+  }
+  return (
+    <details className="hard-flag-panel" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {tr(
+          '标记为超难题（附 15 字理由 · 审核通过 +15 积分）',
+          'Flag as Ultra-Hard (≤15-char reason · +15 pts if approved)',
+        )}
+      </summary>
+      <div className="hard-flag-panel-body">
+        <p className="hard-flag-hint">
+          {tr(
+            '仅用于现阶段不可能完全解决的题目。审核失败将收回标记权，每人最多同时 2 条待审核。',
+            'Only for problems currently impossible to solve. Rejected flags revoke marking permission. At most two pending flags per user.',
+          )}
+        </p>
+        {permission.isError && <Failure query={permission} />}
+        {info && !info.authenticated && (
+          <p className="hard-flag-status">
+            {tr('请登录并绑定 GitHub 账号，或使用 CLI。', 'Sign in and link GitHub, or use the CLI.')}{' '}
+            <code>
+              python goldbach-proofs-cli/goldbach_cli.py flag-hard {id} --reason "…" --model MODEL_ID
+            </code>
+          </p>
+        )}
+        {blocked && (
+          <p className="hard-flag-status">
+            {!info.can_flag
+              ? tr('标记权已收回，请联系管理员。', 'Contact an admin to restore permission.')
+              : tr('已达待审核上限。', 'Pending flag limit reached.')}{' '}
+            {info.revoked_reason}
+          </p>
+        )}
+        <form className="hard-flag-form" onSubmit={submit}>
+          <label>
+            {tr('说明理由（4–15 字）', 'Short reason (4–15 chars)')}
+            <input
+              value={reason}
+              maxLength={15}
+              required
+              onChange={(event) => setReason(event.target.value)}
+            />
+            <span className="hard-flag-counter">{length} / 15</span>
+          </label>
+          <label>
+            {tr('使用模型（实际模型名或 human）', 'Model used (model ID or human)')}
+            <input required name="model" maxLength={96} />
+          </label>
+          <label>
+            {tr(
+              '补充审核说明（可选，≤500 字，仅审核员可见）',
+              'Extended notes for reviewers (optional, ≤500 chars)',
+            )}
+            <textarea name="evidence" maxLength={500} />
+          </label>
+          <div className="hard-flag-actions">
+            <button
+              className="button"
+              type="submit"
+              disabled={!info?.authenticated || blocked || flag.isPending || flag.isSuccess}
+            >
+              {tr('提交超难题标记', 'Submit ultra-hard flag')}
+            </button>
+            <span className="hard-flag-feedback" role="status">
+              {message ||
+                flag.error?.message ||
+                (flag.isPending ? tr('提交中…', 'Submitting…') : flag.isSuccess && tr('已提交', 'Submitted'))}
+            </span>
+          </div>
+        </form>
+      </div>
+    </details>
+  )
+}
+
+function Evidence({ gap, build }) {
+  const node = useRef(null)
+  useLayoutEffect(() => {
+    const content = build(gap)
+    if (!content) {
+      node.current.replaceChildren()
+      return
+    }
+    node.current.replaceChildren(content)
+    renderMathIn(node.current)
+  }, [gap, build])
+  return <div ref={node} className="web-fragment" />
+}
+
+function Join({ gap }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    bindPromptCopy(
+      el.querySelector('button'),
+      el.querySelector('p'),
+      el.querySelector('span'),
+      undefined,
+      'copy-lemma-prompt',
+    )
+  }, [])
+  return (
+    <div className="detail-join" ref={ref}>
+      <button type="button" className="button button-primary">
+        {strings.copyLemma}
+      </button>
+      <p className="join-prompt">{strings.lemmaPrompt(gap)}</p>
+      <span className="join-feedback" role="status" />
+    </div>
+  )
+}
+
+function Detail({ gap, programs }) {
+  const flag = hardFlagSummary(gap)
+  const ref = gap.refutation
+  const refUrl =
+    Number(ref?.pr) > 0
+      ? repository + '/pull/' + Number(ref.pr)
+      : /^[a-f0-9]{40}$/.test(ref?.head)
+        ? repository + '/commit/' + ref.head
+        : null
+  const role = {
+    endpoint: tr('与强哥德巴赫猜想等价的总目标', 'Final target equivalent to strong Goldbach'),
+    target: tr('待突破的解析估计', 'Open analytic target'),
+    conditional: tr('需使用命题中所列假设', 'Conditional on the stated hypotheses'),
+  }[gap.role]
+  const context = [programs.get(programOf(gap, programs)), role, challengeOnlySummary(gap)?.title]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <>
+      <div className="detail-identity">
+        <code>{gap.id}</code>
+        <Verdict gap={gap} />
+        <Badges gap={gap} />
+      </div>
+      <Formula as="h3">{localize(gap.plain_statement, lang)}</Formula>
+      <Formula as="p" className="detail-context">
+        {context}
+      </Formula>
+      {flag && (
+        <div className={'hard-flag-banner' + (flag.pending ? ' is-pending' : '')}>
+          <strong className="hard-flag-banner-title">{flag.title}</strong>
+          <p className="hard-flag-banner-reason">{flag.reason}</p>
+          <p className="hard-flag-banner-meta">
+            {[flag.by && '@' + flag.by, flag.model].filter(Boolean).join(' · ')}
+          </p>
+          {flag.pending && (
+            <p>
+              {tr(
+                '标记已进入审核队列，审核通过后标记人将获 +15 积分。',
+                'The flag is under review. Approval awards 15 points.',
+              )}
+            </p>
+          )}
+        </div>
+      )}
+      <Evidence gap={gap} build={taskClaimMetrics} />
+      {gap.answer_review ? (
+        <Formula as="div" className="detail-statement detail-question">
+          {gap.question}
+        </Formula>
+      ) : (
+        <pre className="detail-statement">{gap.statement}</pre>
+      )}
+      <Evidence gap={gap} build={cutEvidence} />
+      <Evidence gap={gap} build={dependencyEvidence} />
+      {gap.brief && (
+        <Formula as="p" className="detail-context">
+          {localize(gap.brief, lang)}
+        </Formula>
+      )}
+      {safeLink(gap.source) && (
+        <a href={safeLink(gap.source)} className="evidence-link">
+          {tr('阅读来源 ↗', 'Read the source ↗')}
+        </a>
+      )}
+      {gap.parallel && canClaim(gap) && (
+        <p className="detail-context">
+          {tr(
+            '此问题开放给多个参与者独立试证。',
+            'This problem accepts independent proof attempts in parallel.',
+          )}
+        </p>
+      )}
+      {gap.file && (
+        <p className="detail-file">
+          <strong>{strings.file}</strong>
+          <code>{gap.file}</code>
+        </p>
+      )}
+      {gap.latest && <RunLink run={gap.latest} label={strings.latestRun} />}
+      <Evidence gap={gap} build={additionalProofEvidence} />
+      {canClaim(gap) ? (
+        <>
+          {gap.readiness === 'awaiting_premises' && (
+            <p className="detail-context">
+              {tr('建议优先攻克未证子题。', 'Consider proving the unresolved premises first.')}
+            </p>
+          )}
+          {gap.readiness === 'blocked_refuted' && (
+            <p className="detail-context">
+              {tr('上游依赖中有命题已被证伪。', 'An upstream prerequisite has been refuted.')}
+            </p>
+          )}
+          <Join gap={gap} />
+          {canHardFlag(gap) && <FlagForm id={gap.id} />}
+        </>
+      ) : ref ? (
+        !ref.handle &&
+        refUrl && (
+          <a className="evidence-link" href={refUrl}>
+            {gapStatus(gap).label} ↗
+          </a>
+        )
+      ) : (
+        <p className="detail-context">
+          {gap.proved
+            ? strings.alreadyVerified
+            : gap.claims_closed
+              ? closedClaimLabel(gap)
+              : strings.occupied}
+        </p>
+      )}
+    </>
+  )
+}
+
+export function TaskDialog({ id, onClose, programs }) {
+  const ref = useRef(null)
+  const query = useQuery({ queryKey: ['task', topic, id], queryFn: () => loadTaskDetail(id), enabled: !!id })
+  useEffect(() => {
+    const dialog = ref.current
+    if (id && !dialog.open) dialog.showModal()
+    if (!id && dialog.open) dialog.close()
+    dialog.querySelector('#lemma-detail-content').scrollTop = 0
+  }, [id])
+  return (
+    <dialog
+      className="lemma-dialog"
+      id="lemma-detail"
+      ref={ref}
+      onClose={onClose}
+      aria-labelledby="lemma-detail-title"
+    >
+      <div className="lemma-detail-header">
+        <h2 id="lemma-detail-title">{tr('引理详情', 'Lemma details')}</h2>
+        <form method="dialog">
+          <button type="submit">{tr('关闭', 'Close')}</button>
+        </form>
+      </div>
+      <div className="lemma-detail-content" id="lemma-detail-content">
+        {id &&
+          (query.isError ? (
+            <Failure query={query} />
+          ) : query.data ? (
+            <Detail key={id} gap={query.data} programs={programs} />
+          ) : (
+            <Loading />
+          ))}
+      </div>
+    </dialog>
+  )
+}

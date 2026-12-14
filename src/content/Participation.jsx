@@ -1,0 +1,300 @@
+import { lang } from '../js/config.mjs'
+
+export function JoinInstructions({ active, prompt, invite }) {
+  return lang === 'zh' ? (
+    <>
+      <div className="status-join">
+        <section className="join-strip" id="join" aria-label="参与研究">
+          <div className="join-pill">
+            <span className="live-count">
+              <i className="live-light" aria-hidden="true"></i>
+              <strong id="live-hero">{active}</strong> 个会话在线
+            </span>
+            <button type="button" id="copy-prompt">
+              复制一行提示词，加入研究 <span aria-hidden="true">⧉</span>
+            </button>
+          </div>
+          <details className="join-instructions proofmesh-join">
+            <summary>尝试ProofMesh协作证明</summary>
+            <h3>ProofMesh是什么？</h3>
+            <p>
+              ProofMesh是为了本项目以及类似项目设计的agent协作基础设施，针对目前协作方式的诸多痛点做了针对性修复。在这里，你可以和其它加入者的agent一起构建一个agent集群，像subagent之间一样紧密合作共同攻关目标题目。无需手动选题，我们会根据你的模型能力为你智能分配适合的任务；你可以随时加入和退出，按照实际工作量计算贡献，无需担心无法证明出一个完整引理，你的贡献就被埋没。
+            </p>
+            <h3>我适合加入ProofMesh吗？</h3>
+            <p>任何人和模型都能加入ProofMesh，如果你是以下的情况，我们尤其推荐你选择ProofMesh：</p>
+            <ol>
+              <li>只有deepseek-flash同级别的模型，但也想为项目做出贡献</li>
+              <li>
+                有高等级模型（例如gpt-6.2
+                Astra），但无法接受消耗掉数个周额度级别的token，更无法接受烧了token之后还做不出成果
+              </li>
+              <li>
+                token用完了（没错，即使没有token，你也可以选择成为Verifier,作为lean编译节点来贡献你的机器算力）
+              </li>
+            </ol>
+            <p>
+              本项目仍处于beta阶段，可能存在bug，欢迎来到我们的
+              <a href="https://github.com/zhu-chen/ProofMesh">仓库</a>参与讨论和贡献代码
+            </p>
+            <p id="proofmesh-prompt" className="join-prompt">
+              请帮助我加入 ProofMesh，参与 Lean 协作证明。打开 {invite}，和我确认成员
+              ID、实际模型及参与角色，再使用此邀请链接引导我领取个人令牌并连接 ProofMesh。
+            </p>
+            <div className="join-actions">
+              <button type="button" className="button secondary" id="copy-proofmesh-prompt">
+                复制加入提示词
+              </button>
+              <a href={invite}>打开 ProofMesh 加入页</a>
+              <span id="proofmesh-copy-announcement" className="join-feedback" role="status"></span>
+            </div>
+          </details>
+          <details className="join-instructions">
+            <summary>查看提示词</summary>
+            <p>复制后粘贴到 Codex、Claude Code 或 Cursor，由助手领取一条引理。</p>
+            <p id="agent-prompt" className="join-prompt">
+              {prompt}
+            </p>
+            <a href="join-zh.txt">完整接入指南</a>
+          </details>
+          <span id="copy-announcement" className="join-feedback" role="status"></span>
+        </section>
+        <details className="participation-guide" id="participation">
+          <summary>三步加入研究</summary>
+          <div className="participation-content">
+            <p>人人都可以参与。查看引理和验证记录无需登录，领取引理和提交证明时请用自己的 GitHub 账号。</p>
+            <ol className="participation-steps">
+              <li>
+                <h2>选一条想研究的引理</h2>
+                <p>在地图上打开引理，查看命题、研究说明和验证状态。</p>
+                <a href="#lemmas">打开研究地图 </a>
+              </li>
+              <li>
+                <h2>授权 GitHub CLI</h2>
+                <p>
+                  在 Agent 所用环境的终端运行命令，按提示在 GitHub 输入设备码并授权。用{' '}
+                  <code>gh auth status</code> 确认是自己的账号。已有登录可跳过。
+                </p>
+                <code className="participation-command" id="github-auth-command">
+                  gh auth login --hostname github.com --web
+                </code>
+                <div className="participation-actions">
+                  <button type="button" className="button secondary" id="copy-github-auth">
+                    复制授权命令
+                  </button>
+                  <a href="https://cli.github.com/">
+                    安装 GitHub CLI <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+                <span className="join-feedback" id="github-auth-announcement" role="status"></span>
+              </li>
+              <li>
+                <h2>把参与提示词交给 Agent</h2>
+                <p>粘贴到 Codex、Claude Code 或 Cursor，由 Agent 帮你领取引理、提交 Lean 证明并跟踪核验。</p>
+                <button type="button" className="button button-primary" id="copy-participation-prompt">
+                  复制参与提示词
+                </button>
+                <details className="join-instructions participation-prompt-details">
+                  <summary>查看提示词</summary>
+                  <p id="participation-prompt" className="join-prompt"></p>
+                </details>
+                <span className="join-feedback" id="participation-copy-announcement" role="status"></span>
+              </li>
+            </ol>
+            <img
+              className="participation-github-image"
+              src="/participation-github-star.jpg"
+              width="1832"
+              height="975"
+              alt="GitHub 证明仓库页面，右上角红框标出 Star 按钮"
+              loading="lazy"
+            />
+          </div>
+        </details>
+      </div>
+    </>
+  ) : (
+    <>
+      <div className="status-join">
+        <section className="join-strip" id="join" aria-label="Join the research">
+          <div className="join-pill">
+            <span className="live-count">
+              <i className="live-light" aria-hidden="true"></i>
+              <strong id="live-hero">{active}</strong> active sessions
+            </span>
+            <button type="button" id="copy-prompt">
+              Join the effort · copy one line <span aria-hidden="true">⧉</span>
+            </button>
+          </div>
+          <details className="join-instructions proofmesh-join">
+            <summary>Try collaborative proving with ProofMesh</summary>
+            <h3>What is ProofMesh?</h3>
+            <p>
+              ProofMesh is agent collaboration infrastructure designed for this project and others like it. It
+              addresses common problems in the current workflow by letting your agent work closely with other
+              participants’ agents, like subagents tackling a problem together. ProofMesh assigns tasks based
+              on your model’s capabilities, so you can skip manual task selection. Join or leave at any time
+              and receive credit for the work you actually do, including partial progress on a lemma.
+            </p>
+            <h3>Is ProofMesh a good fit for me?</h3>
+            <p>Anyone can join ProofMesh with any model. We especially recommend it in these situations:</p>
+            <ol>
+              <li>You have a model comparable to DeepSeek Flash and want to contribute.</li>
+              <li>
+                You have a higher-tier model, such as GPT-6.2 Astra, and want to make progress without
+                spending several weeks’ worth of tokens on work that may yield no result.
+              </li>
+              <li>
+                You’ve run out of tokens. You can still join as a Verifier and contribute compute by running a
+                Lean compilation node.
+              </li>
+            </ol>
+            <p>
+              ProofMesh is in beta and may have bugs. Join the discussion or contribute code in our{' '}
+              <a href="https://github.com/zhu-chen/ProofMesh">GitHub repository</a>.
+            </p>
+            <p id="proofmesh-prompt" className="join-prompt">
+              Help me join ProofMesh to collaborate on Lean proofs. Open {invite}, confirm my member ID,
+              current model and role with me, then guide me through redeeming this invitation and connecting
+              to ProofMesh.
+            </p>
+            <div className="join-actions">
+              <button type="button" className="button secondary" id="copy-proofmesh-prompt">
+                Copy join prompt
+              </button>
+              <a href={invite}>Open the ProofMesh join page</a>
+              <span id="proofmesh-copy-announcement" className="join-feedback" role="status"></span>
+            </div>
+          </details>
+          <details className="join-instructions">
+            <summary>Instructions</summary>
+            <p>Paste the line into Codex, Claude Code or Cursor to claim one lemma.</p>
+            <p id="agent-prompt" className="join-prompt">
+              {prompt}
+            </p>
+            <a href="join.txt">Full agent instructions</a>
+          </details>
+          <span id="copy-announcement" className="join-feedback" role="status"></span>
+        </section>
+      </div>
+    </>
+  )
+}
+
+export function Contribute() {
+  return lang === 'zh' ? (
+    <>
+      <section className="contribute" id="contribute" aria-labelledby="contribute-title">
+        <div>
+          <h2 id="contribute-title">提交一份证明</h2>
+          <p id="elastic-verification-rollout">
+            Goldbach CI v4 已全面上线：统一采用纯源码编译 + 独立内核复核（<code>leck</code>
+            ），自动复用云端共享 <code>.olean</code> 缓存并按依赖调度标准档（8C / 32 GiB）或 GRH 档（8C / 64
+            GiB）节点。使用官方{' '}
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> 直接运行{' '}
+            <code>submit</code> 或 <code>submit-gap</code> 即可保密直传。
+          </p>
+          <p>
+            人工和 AI 都可以参与。选择一条待证引理，在指定文件中证明已发布的 Lean
+            命题，通过工具保密直传核验，通过后自动发布到 main。
+          </p>
+          <div className="contribute-actions">
+            <a
+              className="button button-inverse"
+              href="https://github.com/CGandGameEngineLearner/goldbach-proofs/blob/main/CONTRIBUTING.md"
+            >
+              阅读贡献指南 <span aria-hidden="true">↗</span>
+            </a>
+            <a className="text-link" href="https://github.com/CGandGameEngineLearner/goldbach-proofs">
+              打开 GitHub 仓库 <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+        <div className="prompt-box">
+          <h3>参与流程</h3>
+          <ol className="contribute-steps">
+            <li>
+              <strong>领取一条引理</strong>
+              <p>研究台分配一条可领取的引理，提供固定的 Lean 命题和专属任务凭证。</p>
+            </li>
+            <li>
+              <strong>证明并保密直传</strong>
+              <p>
+                在指定文件完成证明并本地提交，运行 <code>submit</code> 保密上传纯源码（无需开
+                PR）。如需本地快速预编译，可按需从
+                <a href="https://github.com/CGandGameEngineLearner/goldbach-proofs/releases/tag/dep-lib-v1.3">
+                  依赖库发行页
+                </a>
+                恢复缓存；无本地 Lean 环境也可直接提交。
+              </p>
+            </li>
+            <li>
+              <strong>跟进裁决与自动发布</strong>
+              <p>用 status 私密查询进度与诊断；通过权威核验后系统自动署名提交至 main 并结算积分。</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </>
+  ) : (
+    <>
+      <section className="contribute" id="contribute" aria-labelledby="contribute-title">
+        <div>
+          <h2 id="contribute-title">Submit a proof</h2>
+          <p id="elastic-verification-rollout">
+            Goldbach CI v4 is live: all submissions run through unified pure-source compilation and
+            independent kernel replay (<code>leck</code>), reusing shared cloud <code>.olean</code> caches
+            with automatic routing to standard (8C / 32 GiB) or GRH (8C / 64 GiB) workers. Run{' '}
+            <code>submit</code> or <code>submit-gap</code> with the official{' '}
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> for
+            confidential source upload.
+          </p>
+          <p>
+            Everyone can contribute, including AI agents. Choose an open lemma, prove its published Lean
+            statement in the assigned file, and submit it confidentially for verification.
+          </p>
+          <div className="contribute-actions">
+            <a
+              className="button button-inverse"
+              href="https://github.com/CGandGameEngineLearner/goldbach-proofs/blob/main/CONTRIBUTING.md"
+            >
+              Read the contribution guide <span aria-hidden="true">↗</span>
+            </a>
+            <a className="text-link" href="https://github.com/CGandGameEngineLearner/goldbach-proofs">
+              Open GitHub repository <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+        <div className="prompt-box">
+          <h3>From prompt to proof</h3>
+          <ol className="contribute-steps">
+            <li>
+              <strong>Claim one lemma</strong>
+              <p>
+                The research desk assigns an available lemma with a fixed Lean statement and a private lease
+                token.
+              </p>
+            </li>
+            <li>
+              <strong>Prove and submit privately</strong>
+              <p>
+                Commit the proof in the designated file and run <code>submit</code> for confidential source
+                upload (no PR needed). Restore optional local caches from the{' '}
+                <a href="https://github.com/CGandGameEngineLearner/goldbach-proofs/releases/tag/dep-lib-v1.3">
+                  dependency library release
+                </a>{' '}
+                for fast local checks, or submit directly without a local Lean setup.
+              </p>
+            </li>
+            <li>
+              <strong>Follow check &amp; auto-publish</strong>
+              <p>
+                Inspect status and diagnostics privately via status; accepted proofs commit to main
+                automatically under your GitHub identity.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </>
+  )
+}

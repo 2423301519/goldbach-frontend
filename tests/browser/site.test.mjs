@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { test, before, after } from 'node:test'
+import { preview } from 'vite'
+import { chromium } from 'playwright-core'
+import { mockBackend, task } from './fixtures.mjs'
+
+let server, browser, base
+before(async () => {
+  server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
+  base = 'http://127.0.0.1:' + server.httpServer.address().port
+  browser = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+  )
+})
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+async function visit(t, path, width = 1440, configure) {
+  const page = await browser.newPage({
+    viewport: { width, height: 900 },
+    locale: 'zh-CN',
+    reducedMotion: 'reduce',
+  })
+  const requests = []
+  const errors = []
+  page.setDefaultTimeout(7000)
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (res) => {
+    if (res.status() === 404) errors.push(res.url())
+  })
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /Content Security Policy|Uncaught/.test(msg.text())) errors.push(msg.text())
+  })
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(errors, [])
+  })
+  await page.route('**/*', mockBackend(base, requests))
+  await configure?.(page)
+  const response = await page.goto(base + path)
+  assert.equal(response.status(), 200)
+  return { page, requests, response }
+}
+
+test('production build loads the bilingual desk, rankings, donation search, and log pages', async (t) => {
+  const { page, requests } = await visit(t, '/?lang=zh')
+  await page.locator('#stage-news-dialog[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('[data-track=prime]').waitFor()
+  assert.equal(await page.locator('#count-published').textContent(), '25')
+  assert.equal(await page.locator('#proof-progress').getAttribute('value'), '10')
+  await page.locator('[data-theme-toggle]').click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('goldbach-theme')), 'light')
+  await page.locator('[data-ranking-mode=agents]').click()
+  await page.locator('.provider-toggle').click()
+  await page.locator('.provider-models-list').getByText('Example Model').waitFor()
+  await page.locator('[data-ranking-mode=all_time]').click()
+  assert.match(await page.locator('#rankings-list').innerText(), /心跳保底/)
+  await page.locator('[data-donations-tab=all]').click()
+  await page.locator('#donations-q').fill('Example')
+  await page.getByText('Example match').waitFor()
+  assert.ok(
+    requests.some((url) => url.pathname === '/api/donations' && url.searchParams.get('q') === 'Example'),
+  )
+  await page.locator('#activity-next').click()
+  assert.equal(await page.locator('#desk-activity .activity-item').count(), 3)
+  await page.locator('#records').scrollIntoViewIfNeeded()
+  await page.locator('#verification-log summary').click()
+  await page
+    .locator('.manifest pre')
+    .getByText(/verified/)
+    .waitFor()
+  await page.locator('#record-next').click()
+  await page.locator('[data-run="9/1"]').waitFor()
+})
+
+test('map drill-down, lemma filters, pagination, detail and flag refresh', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas')
+  await page.locator('[data-track=prime]').click()
+  await page.locator('[data-track=prime] .enter-small').click()
+  await page.locator('[data-row]').click()
+  await page.locator('.detail-inline p').first().waitFor()
+  assert.equal(new URL(page.url()).hash, '#route=prime')
+  await page.locator('#back-overview').click()
+  await page.locator('#rm-search').fill('prime')
+  await page.locator('[data-result-gap]').waitFor()
+  await page.locator('.desk-disclosure summary').click()
+  await page.locator('#lemma-next').click()
+  await page.locator('#lemma-rows').getByText('L-page-two').waitFor()
+  await page.locator('#lemma-search').fill('nothing')
+  await page.locator('#lemma-rows').getByText('没有匹配的引理。').waitFor()
+  await page.locator('#lemma-search').fill('prime')
+  await page.locator('#lemma-state').selectOption('available')
+  await page.locator('.statement-link').click()
+  await page.locator('#lemma-detail-content h3 .katex').waitFor()
+  assert.match(await page.locator('#lemma-detail-content pre').innerText(), /theorem/)
+  await page.locator('.hard-flag-panel summary').click()
+  await page.locator('.hard-flag-form input').first().fill('审核测试')
+  await page.locator('input[name=model]').fill('human')
+  await page.locator('.hard-flag-form button').click()
+  await page.locator('.hard-flag-banner').getByText('审核测试').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('#lemma-detail').waitFor({ state: 'hidden' })
+})
+
+test('directory and scoped task deep links work on a narrow screen', async (t) => {
+  const { page, requests } = await visit(t, '/problems/?lang=en', 390)
+  await page.locator('.problem-card .katex').first().waitFor()
+  await page.locator('.problem-card').click()
+  await page.locator('#page-title').getByText('Legendre').waitFor()
+  await page.locator('[data-route-panel] summary').click()
+  await page.locator('[data-roadmap-task]').waitFor()
+  assert.ok(
+    requests.some(
+      (url) =>
+        url.pathname === '/problems/legendre/api/task-page' && url.searchParams.get('panel') === 'foundation',
+    ),
+  )
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  await page.goto(base + '/problems/legendre/?lang=en&lemma=' + task.id)
+  await page.locator('#lemma-detail[open] .detail-join').waitFor()
+  assert.ok(requests.some((url) => url.pathname === '/problems/legendre/api/task'))
+  assert.match(await page.locator('.detail-join .join-prompt').innerText(), /--problem legendre/)
+  await page.keyboard.press('Escape')
+  await page.locator('.menu-toggle').click()
+  await page.locator('#site-nav.expanded').waitFor()
+  await page.locator('.locale').click()
+  await page.locator('#lemma-detail[open] h3').waitFor()
+  const params = new URL(page.url()).searchParams
+  assert.equal(params.get('lang'), 'zh')
+  assert.equal(params.get('lemma'), task.id)
+})
+
+test('community, change history, version diff and source viewer', async (t) => {
+  const { page } = await visit(t, '/community/?lang=zh', 390)
+  await page.locator('.showcase-card-featured').getByText('ProofMesh', { exact: true }).first().waitFor()
+  assert.ok((await page.locator('.showcase-card').count()) >= 9)
+  await page.goto(base + '/research-changes?lang=en')
+  await page.getByText('Change 1').waitFor()
+  await page.goto(base + '/versions?lang=en')
+  await page.locator('[name=base]').fill('base')
+  await page.locator('#compare button').click()
+  await page.locator('#files button').click()
+  await page.locator('#patch').getByText('+ theorem demo').waitFor()
+  await page.locator('#source button').click()
+  await page.locator('#text').getByText('theorem demo').waitFor()
+})
+
+test('admin has its own entry and CSP, without public desk requests', async (t) => {
+  const { page, response, requests } = await visit(t, '/admin/')
+  await page.locator('#access').waitFor()
+  assert.equal(response.headers()['cache-control'], 'no-store')
+  assert.equal(await page.locator('#lemmas').count(), 0)
+  assert.match(await page.locator('meta[http-equiv]').getAttribute('content'), /script-src 'self';/)
+  assert.equal(requests.length, 0)
+})
+
+test('unavailable optional fragments leave data and search usable', async (t) => {
+  const { page } = await visit(t, '/?lang=en#lemmas', 375, async (page) => {
+    await page.route('**/_web/**', (route) => route.fulfill({ status: 503, body: '' }))
+  })
+  await page.locator('[data-track=prime]').waitFor()
+  await page.locator('.desk-disclosure summary').click()
+  await page.locator('.statement-link').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+})

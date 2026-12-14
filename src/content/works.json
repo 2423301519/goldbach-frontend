@@ -1,0 +1,104 @@
+[
+  {
+    "title": "ProofMesh",
+    "zh": ["ProofMesh 的 Lean 协作证明与任务协同基础设施。", "面向社区成员提供协作证明入口与贡献归因。"],
+    "en": [
+      "ProofMesh infrastructure for collaborative Lean proving and task coordination.",
+      "Provides a community entry point for collaborative proofs and contribution attribution."
+    ],
+    "url": "https://github.com/zhu-chen/ProofMesh",
+    "author": "ProofMesh"
+  },
+  {
+    "title": "0.94",
+    "zh": ["0.94 项目的工作台。", "访问项目网站的工作台页面。"],
+    "en": ["The 0.94 project desk.", "Open the desk on the project website."],
+    "url": "https://hello094.site/#desk",
+    "author": "0.94"
+  },
+  {
+    "title": "goldbach-grh-circle-toolkit",
+    "zh": [
+      "基于纯 Mathlib 的 Lean 4.36.0 库，涵盖 Farey、Sobolev 和 GreedyHittingSet。",
+      "供 GRH 相关证明增量开发与核验使用。"
+    ],
+    "en": [
+      "A Mathlib-only Lean 4.36.0 library covering Farey, Sobolev, and GreedyHittingSet.",
+      "Supports incremental development and checking of GRH-related proofs."
+    ],
+    "url": "https://github.com/goldbach-proofs-resources/goldbach-grh-circle-toolkit",
+    "author": "goldbach-proofs-resources"
+  },
+  {
+    "title": "goldbach-review-bots",
+    "zh": ["自动化机器人、R1 PR 审核、Discord 工作流与维护者 CLI。", "辅助维护者处理 PR 审核与社区协作。"],
+    "en": [
+      "Automation bots, R1 PR review, Discord workflows, and a maintainer CLI.",
+      "Helps maintainers coordinate PR review and community workflows."
+    ],
+    "url": "https://github.com/goldbach-proofs-resources/goldbach-review-bots",
+    "author": "goldbach-proofs-resources"
+  },
+  {
+    "title": "goldbach-desk-index",
+    "zh": ["研究台的离线目录、快照和差异对比。", "按声明哈希关联记录，追踪已证状态和导入白名单的变化。"],
+    "en": [
+      "An offline research-desk catalogue with snapshots and diffs.",
+      "Matches records by declaration hash and tracks proof status and import allowlist changes."
+    ],
+    "url": "https://github.com/goldbach-proofs-resources/goldbach-desk-index",
+    "author": "goldbach-proofs-resources"
+  },
+  {
+    "title": "goldbach-swarm-kit",
+    "zh": [
+      "哥德巴赫研究台多 Agent 自动攻题蜂群调度套件与零依赖实时可视化分析仪表盘。",
+      "支持多路 Codex + Lean 4 并行攻题、防 OOM 编译限流、周额度燃烧预测与 429 安全退避提交。"
+    ],
+    "en": [
+      "Multi-agent proof swarm scheduler and zero-dependency real-time analytics dashboard for goldbach.tech.",
+      "Runs parallel Codex + Lean 4 proving with OOM-safe compile slots, quota tracking, and 429-safe submission."
+    ],
+    "url": "https://github.com/top-ace/goldbach-swarm-kit",
+    "author": "top-ace"
+  },
+  {
+    "title": "goldbach-tech-community-analytics",
+    "zh": [
+      "面向 goldbach-proofs 社区 Issues 与 Discussions 的按日统计与离线 HTML 社区日报工具。",
+      "零第三方依赖生成近 7 日活跃趋势、声明任务关联分析与可离线阅读的单文件日报。"
+    ],
+    "en": [
+      "Daily analytics and self-contained offline HTML community reports for goldbach-proofs Issues and Discussions.",
+      "Generates 7-day activity trends, declared task-link buckets, and read-only daily digests with Python stdlib only."
+    ],
+    "url": "https://github.com/goldbach-proofs-resources/goldbach-tech-community-analytics",
+    "author": "goldbach-proofs-resources"
+  },
+  {
+    "title": "Relic · Goldbach Campaign",
+    "zh": [
+      "基于 Relic 的多模型数学攻关团队模板，支持 Claude / Codex / Gemini 分工推导、独立审查与 Lean 4 核验。",
+      "提供带版本溯源、反驳联动重审、预算上限控制与零额度离线纠错演练的智能体攻关工作流。"
+    ],
+    "en": [
+      "A Relic multi-model math campaign template coordinating Claude, Codex, and Gemini across proving, review, and Lean 4 checks.",
+      "Provides versioned artifacts, refutation-triggered re-review, budget caps, and an offline verification demo."
+    ],
+    "url": "https://github.com/Hongyi-Du/Relic-Plugins/tree/main/plugins/relic/templates/goldbach-campaign",
+    "author": "Hongyi-Du"
+  },
+  {
+    "title": "LoomMode-Math",
+    "zh": [
+      "基于 Codex 的本地多角色 AI 数学研究协作工作流。",
+      "用于组织数学问题探索、推导与独立复核，并保留研究过程记录。"
+    ],
+    "en": [
+      "A local, multi-role AI workflow for mathematics research built on Codex.",
+      "Coordinates mathematical exploration, derivation, and independent review while preserving research records."
+    ],
+    "url": "https://github.com/zluer7/LoomMode-Math",
+    "author": "zluer7"
+  }
+]

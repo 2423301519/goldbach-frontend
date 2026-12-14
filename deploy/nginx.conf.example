@@ -29,7 +29,7 @@ server {
         try_files /index.html =404;
     }
 
-    # Temporary bridge for metadata and approved public content without a JSON API.
+    # Optional fallback for pre-API web releases. Omit with VITE_WEB_FRAGMENTS=false.
     location ~ ^/_web/(?:problems/(?:[a-z0-9-]+/)?|community/|research-changes)?$ {
         limit_except GET { deny all; }
         rewrite ^/_web(/.*)$ $1 break;

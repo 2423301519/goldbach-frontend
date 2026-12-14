@@ -2,13 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchPublicJson, loadTaskPage } from './js/api.mjs'
 import { lang, topic, OVERVIEW_MIN_INTERVAL } from './js/config.mjs'
+import { frontendData } from './js/frontend.mjs'
 import { mergeOverview } from './js/overview.mjs'
 
-export function useOverview() {
+export function useFrontend(resource, params = {}) {
+  return useQuery({
+    queryKey: ['frontend', resource, lang, params],
+    queryFn: ({ signal }) => frontendData(resource, params, signal),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+export function useOverview(enabled = true) {
   const client = useQueryClient()
   const queryKey = ['overview', topic, lang]
   const result = useQuery({
     queryKey,
+    enabled,
     queryFn: async ({ signal }) => {
       const previous = client.getQueryData(queryKey)
       const params = new URLSearchParams({ lang })

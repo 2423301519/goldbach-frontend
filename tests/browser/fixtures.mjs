@@ -56,22 +56,15 @@ export const overview = {
     },
   },
 }
-const content = '<a class="account-link" href="/auth/zhihu">登录</a><div class="hero-colophon">计数测试</div>'
-const topic =
-  '<h1 id="page-title">Legendre</h1><p class="hero-question">Between squares?</p><div class="target-figure topic-formula">n² &lt; p &lt; (n+1)²</div><button data-program="foundation"><strong class="program-name">Basics</strong></button><details data-route-panel="foundation"><summary><span class="route-meta">25 tasks</span></summary><p>Primes</p></details>'
+const legendre = {
+  slug: 'legendre',
+  title: 'Legendre',
+  question: 'Between squares?',
+  formula: 'n² < p < (n+1)²',
+  preview: false,
+}
 const directory =
-  '<a class="problem-card" href="legendre/?lang=en#roadmap"><span class="problem-formula">n² &lt; p &lt; (n+1)²</span><h2>Legendre</h2><p>Between squares?</p></a>'
-const donations =
-  '<section id="donations"><button data-donations-tab="today">Today</button><button data-donations-tab="all">All</button>' +
-  ['today', 'all']
-    .map(
-      (tab) =>
-        '<div data-donations-panel="' +
-        tab +
-        '"><ul data-donations-list><li>Example</li></ul><span data-donations-count>1</span></div>',
-    )
-    .join('') +
-  '</section>'
+  '<a class="problem-card" href="legendre/?lang=en#roadmap"><span class="problem-formula">n² &lt; p &lt; (n+1)²</span><h2>Legacy Legendre</h2><p>Between squares?</p></a>'
 
 export function mockBackend(base, requests) {
   let flagged = false
@@ -84,13 +77,77 @@ export function mockBackend(base, requests) {
     const html = (body) => route.fulfill({ contentType: 'text/html', body })
     const params = url.searchParams
     if (path.startsWith('/_web/')) {
+      requests.push(url)
       if (path === '/_web/problems/') return html(directory)
-      if (path === '/_web/research-changes') return html('<main><ol><li>Change 1</li></ol></main>')
-      if (path === '/_web/problems/legendre/') return html(content + topic)
-      return html(content + donations)
+      return route.fulfill({ status: 404 })
     }
     if (!path.includes('/api/')) return route.continue()
     requests.push(url)
+    if (path === '/api/frontend/site')
+      return json({
+        lang: params.get('lang'),
+        groups: [],
+        walls: [],
+        credits: {},
+        donations: {
+          title: 'Support',
+          tabs: { today: 'Today', all: 'All' },
+          url: 'https://example.org/support',
+          cta: 'Support',
+          hidden_amount: 'Not public',
+        },
+      })
+    if (path === '/api/frontend/account') return json({ label: 'Test login', url: '/auth/zhihu' })
+    if (path === '/api/frontend/problems') return json({ items: [legendre] })
+    if (path === '/api/frontend/desks/goldbach') return json({ slug: 'goldbach', routes: [] })
+    if (path === '/api/frontend/desks/legendre')
+      return json({
+        ...legendre,
+        routes: [
+          { id: 'foundation', title: 'Basics', description: 'Primes', total: 25, feeds: [], refutations: [] },
+        ],
+        materials: [],
+        prompt: 'join --problem legendre',
+      })
+    if (path === '/api/frontend/community')
+      return json({
+        items: [
+          {
+            title: 'Approved project',
+            purpose: 'Study proofs',
+            description: 'A proof library',
+            author: 'Alice',
+            url: 'https://example.org/project',
+          },
+        ],
+        submit_url: '/auth/zhihu/community',
+      })
+    if (path === '/api/frontend/research-changes')
+      return json({
+        items: [
+          {
+            title: params.get('end') === '10' ? 'Earlier change' : 'Change 1',
+            at: '2026-01-01',
+            url: 'https://example.org/change',
+          },
+        ],
+        previous_end: null,
+        next_end: params.has('end') ? null : 10,
+      })
+    if (path === '/api/frontend/donations')
+      return json({
+        items: [
+          {
+            name: params.has('q') ? 'Example match' : 'Example',
+            initial: 'E',
+            anonymous: false,
+            amount: null,
+          },
+        ],
+        count_label: '1',
+        empty: false,
+        page: 1,
+      })
     if (path.endsWith('/api/overview')) return json(overview)
     if (path.endsWith('/api/task-page')) {
       const page = Number(params.get('page') || 1)
@@ -110,8 +167,6 @@ export function mockBackend(base, requests) {
       return json({ results: [{ ...run, run_id: page === 2 ? 9 : 10 }], page, pages: 2, total: 6 })
     }
     if (path.endsWith('/api/record-manifest')) return json({ manifest: { verified: 'example' } })
-    if (path.endsWith('/api/donations'))
-      return json({ html: '<li>Example match</li>', count_label: '1', empty: false, page: 1 })
     if (path === '/api/versions/diff')
       return json(
         params.has('path')

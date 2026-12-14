@@ -1,19 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { fetchPublicJson } from '../js/api.mjs'
+import { formulaText } from '../js/frontend.mjs'
 import { lang, topic, tr } from '../js/config.mjs'
 import { renderMathIn } from '../js/latex.mjs'
-import {
-  initAvatarFallbacks,
-  initClickTracker,
-  initDesktopChrome,
-  initPromptControls,
-  initStageDialogs,
-} from '../js/chrome.mjs'
-import { useInitialAnchor, useOverview, useTitle } from '../hooks'
+import { initClickTracker, initDesktopChrome, initPromptControls, initStageDialogs } from '../js/chrome.mjs'
+import { useFrontend, useInitialAnchor, useOverview, useTitle } from '../hooks'
 import { Navigation } from '../components/Navigation'
 import { Overview, Status } from '../components/Overview'
-import { CommunityBand, useWebContent, formulaText, webText, WebSection } from '../components/WebContent'
+import { CommunityBand, CreditsLine } from '../components/WebContent'
 import { Loading, Failure } from '../components/Common'
 import { Community, Records } from '../components/Records'
 import { Rankings } from '../components/Rankings'
@@ -23,43 +16,60 @@ import { Announcement, Credits, ShareDialog } from '../content/Notices'
 import { Contribute } from '../content/Participation'
 import { Story } from '../content/Story'
 
-function deskProfile(root, desk) {
+function deskProfile(desk) {
   const programs = new Map()
   const panels = new Map()
-  root?.querySelectorAll('[data-program]').forEach((node) => {
-    programs.set(node.dataset.program, webText(node, '.program-name'))
-  })
-  root?.querySelectorAll('[data-route-panel]').forEach((node) => {
-    panels.set(node.dataset.routePanel, {
-      description: webText(node, 'p'),
-      meta: webText(node, 'summary small'),
-      total: webText(node, 'summary span.route-meta'),
-      feeds: [...node.querySelectorAll('a[href^="#track-"]')].map((link) => ({
-        href: link.getAttribute('href'),
-        label: link.textContent,
-      })),
-    })
-  })
   for (const route of desk?.routes ?? []) {
-    programs.set(route.id, route['title_' + lang] || route.id)
-    panels.set(route.id, { description: route['description_' + lang] })
+    programs.set(route.id, route.title)
+    panels.set(route.id, {
+      description: route.description,
+      total: route.total + tr(' 题', ' tasks'),
+      meta: route.refutations?.join(' · '),
+      feeds: route.feeds.map((item) => ({ href: '#track-' + item.id, label: item.title })),
+    })
   }
   return {
-    title: webText(root, '#page-title') || desk?.['title_' + lang] || topic,
-    question: webText(root, '.hero-question') || desk?.['question_' + lang] || '',
-    summary:
-      webText(root, '.hero-description') || desk?.['summary_' + lang] || desk?.['description_' + lang] || '',
-    formula:
-      formulaText(root, '.target-figure.topic-formula') ||
-      formulaText(root, '.wordmark') ||
-      desk?.formula ||
-      '',
+    ...desk,
+    formula: formulaText(desk?.formula),
     programs,
     panels,
+    prompt: import.meta.env.VITE_PUBLIC_SITE ? undefined : desk?.prompt || undefined,
   }
 }
 
-function Board({ root, profile, query }) {
+function TwinPreview({ profile, site }) {
+  return (
+    <>
+      <Navigation title={profile.title} formula={profile.formula} />
+      <main className="shell problem-directory" id="main">
+        <span className="problem-formula">{profile.formula}</span>
+        <h1>{profile.title}</h1>
+        <p>
+          {profile.question} {profile.examples}
+        </p>
+        <section>
+          <h2>{profile.history}</h2>
+          <p>
+            {profile.chen}{' '}
+            <a href="https://doi.org/10.1142/9789812776600_0021">{tr('陈景润原论文', 'Chen’s paper')}</a>
+          </p>
+          <p>
+            {profile.zhang}{' '}
+            <a href="https://doi.org/10.4007/annals.2014.179.3.7">{tr('张益唐原论文', 'Zhang’s paper')}</a>
+          </p>
+        </section>
+        <section>
+          <h2>{profile.status}</h2>
+          <p>{profile.route}</p>
+          <a href="https://github.com/CGandGameEngineLearner/goldbach-proofs/pull/2388">{profile.proposal}</a>
+        </section>
+      </main>
+      <CommunityBand site={site} />
+    </>
+  )
+}
+
+function Board({ site, profile, query }) {
   const graph = useRef(null)
   const { data, isError } = query
   useTitle(
@@ -80,30 +90,33 @@ function Board({ root, profile, query }) {
       import('../js/share-card.js')
     }
   }, [])
-  useEffect(() => {
-    if (root) initAvatarFallbacks()
-  }, [root])
   useInitialAnchor(Boolean(data || isError))
   return (
     <>
-      <Navigation desk root={root} {...profile} />
-      <Status data={data} root={root} />
+      <Navigation desk title={profile.title} formula={profile.formula} />
+      <Status data={data} site={site} prompt={profile.prompt} />
       <main id="main" className="shell">
-        <Overview query={query} root={root} profile={profile} />
-        <Rankings data={data?.desk} failed={isError} snapshot={query.dataUpdatedAt} />
-        <Donations root={root} />
+        <Overview query={query} site={site} profile={profile} />
+        <Rankings prompt={profile.prompt} data={data?.desk} failed={isError} snapshot={query.dataUpdatedAt} />
+        {site?.donations && <Donations labels={site.donations} />}
         <Research profile={profile} overview={data} map={graph}>
           <Community desk={data?.desk} failed={isError} />
           <Records latest={data?.results[0]} />
         </Research>
         {!topic && <Story />}
         <Contribute />
-        <CommunityBand root={root} />
+        <CommunityBand site={site} inline />
       </main>
       {!topic && <Announcement />}
       <Credits
-        credit={<WebSection root={root} selector=".footer-credit-line" />}
-        filing={<WebSection root={root} selector=".footer-filing" />}
+        credit={<CreditsLine credits={site?.credits} footer />}
+        filing={
+          site?.filing && (
+            <div className="footer-filing">
+              <a href="https://beian.miit.gov.cn/">{site.filing}</a>
+            </div>
+          )
+        }
       />
       <footer className="shell">
         <a href="/versions">Git versions / 版本对比</a>
@@ -122,37 +135,31 @@ function Board({ root, profile, query }) {
 }
 
 export default function Desk() {
-  const query = useOverview()
-  const web = useWebContent(topic ? '/problems/' + topic + '/' : '/')
-  const fallback = useQuery({
-    queryKey: ['desk', topic],
-    queryFn: ({ signal }) => fetchPublicJson('/api/v1/desks/' + topic, signal),
-    enabled: !!topic && !web.isFetching && !web.data?.querySelector('#page-title'),
-  })
-  const profile = useMemo(() => deskProfile(web.data, fallback.data), [web.data, fallback.data])
-  if (topic && (web.isLoading || fallback.isLoading))
+  const site = useFrontend('site')
+  const desk = useFrontend('desks/' + (topic || 'goldbach'))
+  const profile = useMemo(() => deskProfile(desk.data), [desk.data])
+  const query = useOverview(!topic || (desk.isSuccess && !profile.preview))
+  if (topic && desk.isPending)
     return (
       <main className="shell page-state">
         <Loading />
       </main>
     )
-  if (topic && web.data?.querySelector('main.problem-directory'))
-    return (
-      <>
-        <Navigation root={web.data} />
-        <WebSection root={web.data} selector="main.problem-directory" />
-        <CommunityBand root={web.data} />
-      </>
-    )
-  if (topic && fallback.isError && query.isError)
+  if (topic && desk.isError)
     return (
       <>
         <Navigation />
         <main id="main" className="shell page-state">
-          <Failure query={query} />
+          <Failure
+            query={desk}
+            text={
+              desk.error.status === 404 ? tr('未找到公开研究台。', 'Research desk not found.') : undefined
+            }
+          />
           <a href={'/problems/?lang=' + lang}>{tr('返回猜想目录', 'Research problems')}</a>
         </main>
       </>
     )
-  return <Board root={web.data} profile={profile} query={query} />
+  if (profile.preview) return <TwinPreview profile={profile} site={site.data} />
+  return <Board site={site.data} profile={profile} query={query} />
 }

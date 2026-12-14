@@ -1,38 +1,54 @@
 import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { lang, tr } from '../js/config.mjs'
-import { fetchPublicJson } from '../js/api.mjs'
+import { frontendData, safeLink } from '../js/frontend.mjs'
 import { useDebounced } from '../hooks'
 import { Failure, Loading } from './Common'
-import { cleanMarkup, WebSection, webText } from './WebContent'
 
-function initialPage(panel) {
-  const more = panel.querySelector('[data-donations-more]')
-  return {
-    page: 1,
-    html: panel.querySelector('[data-donations-list]').innerHTML,
-    empty: panel.querySelector('[data-donations-list]').hidden,
-    empty_title: webText(panel, '[data-donations-empty-title]'),
-    empty_text: panel.querySelector('[data-donations-empty-text]')?.firstChild?.textContent,
-    count_label: webText(panel, '[data-donations-count]'),
-    more_label: more?.hidden ? '' : more?.textContent,
-  }
+function Donation({ item, labels }) {
+  return (
+    <li className={'entry' + (item.time ? '' : ' no-time')}>
+      {item.time && <time>{item.time}</time>}
+      <span className={'avatar' + (item.anonymous ? ' anon' : '')} aria-hidden="true">
+        {item.initial}
+      </span>
+      <div className="who">
+        <strong>{item.name}</strong>
+        {item.message && <span className="msg">{item.message}</span>}
+        {item.subtitle && <span className="sub">{item.subtitle}</span>}
+      </div>
+      <div className={'amount' + (item.amount === null ? ' hidden' : '')}>
+        <strong>{item.amount ?? labels.hidden_amount}</strong>
+      </div>
+    </li>
+  )
 }
 
-function Panel({ tab, panel, active }) {
+function Support({ labels, children, className }) {
+  return (
+    <a
+      href={safeLink(labels.url)}
+      target="_blank"
+      rel="noopener"
+      className={className}
+      data-partner-id="afdian"
+      data-placement-id="donations_board"
+      data-destination-id="donate"
+    >
+      {children}
+    </a>
+  )
+}
+
+function Panel({ tab, labels, active }) {
   const [input, setInput] = useState('')
   const q = useDebounced(input.trim())
   const query = useInfiniteQuery({
     queryKey: ['donations', lang, tab, q],
     enabled: active,
-    initialData: q ? undefined : { pages: [initialPage(panel)], pageParams: [1] },
     initialPageParam: 1,
-    staleTime: Infinity,
     queryFn: ({ pageParam, signal }) =>
-      fetchPublicJson(
-        '/api/donations?' + new URLSearchParams({ tab, page: pageParam, lang, ...(q ? { q } : {}) }),
-        signal,
-      ),
+      frontendData('donations', { tab, page: pageParam, ...(q ? { q } : {}) }, signal),
     getNextPageParam: (last) => (last.more_label ? last.page + 1 : undefined),
   })
   const pages = query.data?.pages
@@ -47,26 +63,25 @@ function Panel({ tab, panel, active }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             maxLength={40}
-            aria-label={tr('搜索昵称', 'Search nickname')}
-            placeholder={tr('搜索昵称', 'Search nickname')}
+            aria-label={labels.search_label || tr('搜索昵称', 'Search nickname')}
+            placeholder={labels.search_placeholder || tr('搜索昵称', 'Search nickname')}
           />
         </div>
       )}
       <div className="donations-scroll" data-donations-scroll="" key={q}>
-        {query.isPending && <Loading />}
+        {query.isPending && active && <Loading />}
         {pages && !last.empty && (
-          <ul
-            className="donations-feed"
-            data-donations-list=""
-            dangerouslySetInnerHTML={{ __html: cleanMarkup(pages.map((page) => page.html).join('')) }}
-          />
+          <ul className="donations-feed" data-donations-list="">
+            {pages.flatMap((page) =>
+              page.items.map((item, i) => <Donation key={page.page + '-' + i} item={item} labels={labels} />),
+            )}
+          </ul>
         )}
         {last?.empty && (
           <div className="donations-empty">
             <strong>{last.empty_title}</strong>
             <p>
-              {last.empty_text}{' '}
-              <a href="https://ifdian.net/a/lifesize">{tr('支持项目', 'Support the project')}</a>
+              {last.empty_text} <Support labels={labels}>{labels.cta}</Support>
             </p>
           </div>
         )}
@@ -92,35 +107,54 @@ function Panel({ tab, panel, active }) {
   )
 }
 
-export function Donations({ root }) {
+export function Donations({ labels }) {
   const [tab, setTab] = useState('today')
-  const section = root?.querySelector('#donations')
-  if (!section) return null
-  const tabs = [...section.querySelectorAll('[data-donations-tab]')]
   return (
     <section className="donations" id="donations" aria-labelledby="donations-title">
-      <WebSection root={section} selector=".donations-head, .donations-usage" />
+      <div className="donations-head">
+        <div>
+          <h2 id="donations-title">{labels.title}</h2>
+          <p className="donations-sub">
+            {labels.sub}
+            <span className="sep">/</span>
+            <Support labels={labels}>{labels.source}</Support>
+          </p>
+        </div>
+        <Support className="donations-cta" labels={labels}>
+          <span>{labels.cta}</span>
+          <span className="arrow" aria-hidden="true">
+            ↗
+          </span>
+        </Support>
+      </div>
+      <div className="donations-usage">
+        <h3>{labels.usage_title}</h3>
+        <p>{labels.usage}</p>
+      </div>
       <div className="donations-toolbar">
-        <div className="donations-tabs" role="group" aria-label={tr('捐赠记录', 'Donation history')}>
-          {tabs.map((button) => (
+        <div
+          className="donations-tabs"
+          role="group"
+          aria-label={labels.tabs_label || tr('捐赠记录', 'Donation history')}
+        >
+          {Object.entries(labels.tabs).map(([key, label]) => (
             <button
               type="button"
-              key={button.dataset.donationsTab}
-              data-donations-tab={button.dataset.donationsTab}
-              aria-pressed={button.dataset.donationsTab === tab}
-              onClick={() => setTab(button.dataset.donationsTab)}
+              key={key}
+              data-donations-tab={key}
+              aria-pressed={key === tab}
+              onClick={() => setTab(key)}
             >
-              {button.textContent}
+              {label}
             </button>
           ))}
         </div>
-        <WebSection root={section} selector=".donations-sync" />
+        <p className="donations-sync">{labels.sync}</p>
       </div>
-      {[...section.querySelectorAll('[data-donations-panel]')].map((panel) => {
-        const key = panel.dataset.donationsPanel
-        return <Panel key={key} panel={panel} tab={key} active={tab === key} />
-      })}
-      <WebSection root={section} selector=".donations-note" />
+      {Object.keys(labels.tabs).map((key) => (
+        <Panel key={key} labels={labels} tab={key} active={tab === key} />
+      ))}
+      <p className="donations-note">{labels.note}</p>
     </section>
   )
 }

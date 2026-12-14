@@ -10,7 +10,7 @@ import { preview } from 'vite'
 import { access } from 'node:fs/promises'
 
 const screenshots = process.env.CONSOLE_SCREENSHOTS
-test('Goldbach console against a temporary Python site', { timeout: 110000 }, async (t) => {
+test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, async (t) => {
   const fixturePath = resolve(process.env.GOLDBACH_WEB_DIR || '../goldbach-web', 'admin/tests/server.py')
   await access(fixturePath)
   const server = spawn(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [
@@ -42,6 +42,47 @@ test('Goldbach console against a temporary Python site', { timeout: 110000 }, as
     process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
   )
   t.after(async () => browser.close())
+  await t.test('public pages load through JSON without requesting the original HTML', async (t) => {
+    const page = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce' })
+    t.after(() => page.close())
+    page.setDefaultTimeout(9000)
+    const data = new Set()
+    const failures = []
+    page.on('pageerror', (error) => failures.push(error.message))
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.startsWith('/_web/')) failures.push(url.pathname)
+      return url.origin === site ? route.continue() : route.abort()
+    })
+    page.on('response', (response) => {
+      const path = new URL(response.url()).pathname
+      if (!path.startsWith('/api/frontend/')) return
+      if (!response.ok()) failures.push(response.status() + ' ' + path)
+      if (path === '/api/frontend/account') {
+        const headers = response.headers()
+        if (headers['cache-control'] !== 'private, no-store' || headers.vary !== 'Cookie')
+          failures.push('Account cache policy')
+      }
+      if (response.headers()['content-type']?.includes('application/json')) data.add(path)
+    })
+    await page.goto(site + '/problems/?lang=en')
+    await page.locator('.problem-card[href*="twin-primes"]').click()
+    await page.waitForURL('**/problems/twin-primes/?lang=en')
+    await page.locator('main.problem-directory h1').waitFor()
+    assert.ok(data.has('/api/frontend/problems'))
+    assert.ok(data.has('/api/frontend/desks/twin-primes'))
+    await page.goto(site + '/?lang=zh#lemmas')
+    await page.locator('.hero-colophon').first().waitFor({ state: 'attached' })
+    await page.locator('#count-published').filter({ hasText: /\d/ }).waitFor()
+    assert.equal(await page.locator('#donations').count(), 0)
+    assert.ok(data.has('/api/frontend/desks/goldbach'))
+    assert.ok(data.has('/api/frontend/site'))
+    assert.ok(data.has('/api/frontend/account'))
+    await page.goto(site + '/research-changes?lang=en')
+    await page.locator('.changes nav').waitFor({ state: 'attached' })
+    assert.ok(data.has('/api/frontend/research-changes'))
+    assert.deepEqual(failures, [])
+  })
   const page = await browser.newPage({ viewport: { width: 1440, height: 980 }, locale: 'zh-CN' })
   page.setDefaultTimeout(6500)
   const failures = []

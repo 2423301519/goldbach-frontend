@@ -85,7 +85,6 @@ export function initPromptControls() {
   const participation = document.getElementById('participation')
   if (participation) {
     const prompt = document.getElementById('participation-prompt')
-    prompt.textContent = agentPrompt.textContent
     bindPromptCopy(
       document.getElementById('copy-participation-prompt'),
       prompt,
@@ -117,12 +116,6 @@ export function initPromptControls() {
     }
     openParticipationAnchor()
     window.addEventListener('hashchange', openParticipationAnchor)
-  }
-}
-
-export function initAvatarFallbacks() {
-  for (const img of document.querySelectorAll('.author-avatar img')) {
-    img.addEventListener('error', () => img.remove())
   }
 }
 

@@ -1,7 +1,8 @@
 import { lang, tr } from '../js/config.mjs'
-import { useTitle } from '../hooks'
+import { useFrontend, useTitle } from '../hooks'
 import { Navigation } from '../components/Navigation'
-import { useWebContent, WebSection } from '../components/WebContent'
+import { safeLink } from '../js/frontend.mjs'
+import { Failure } from '../components/Common'
 import works from '../content/works.json'
 
 const pairs = [3, 11, 17, 29, 41, 47]
@@ -59,7 +60,7 @@ function PrimePairs() {
 }
 
 export default function Community() {
-  const web = useWebContent('/community/')
+  const worksQuery = useFrontend('community')
   const title = tr('创意工坊', 'Creative Workshop')
   useTitle(title + ' · Goldbach', title)
   return (
@@ -132,7 +133,33 @@ export default function Community() {
             ))}
           </div>
         </section>
-        <WebSection root={web.data} selector="section[aria-labelledby=showcase-submissions]" />
+        {worksQuery.isError && (
+          <Failure
+            query={worksQuery}
+            text={tr('社区投稿暂时无法加载。', 'Community submissions are temporarily unavailable.')}
+          />
+        )}
+        {!!worksQuery.data?.items.length && (
+          <section aria-labelledby="showcase-submissions">
+            <h2 id="showcase-submissions">{tr('社区投稿', 'Community submissions')}</h2>
+            <div className="showcase-grid showcase-grid-submissions">
+              {worksQuery.data.items.map((work, i) => (
+                <article key={i} className="showcase-card">
+                  <p className="showcase-byline">{work.author}</p>
+                  <h3>{work.title}</h3>
+                  <p>{work.description}</p>
+                  <p>
+                    <strong>{tr('用途：', 'Use: ')}</strong>
+                    {work.purpose}
+                  </p>
+                  <a className="showcase-link" rel="noreferrer" href={safeLink(work.url)}>
+                    {tr('访问作品', 'Visit project')} ↗
+                  </a>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
         <section className="showcase-callout" aria-labelledby="showcase-submit">
           <div>
             <h2 id="showcase-submit">{tr('提交社区作品', 'Submit a project')}</h2>
@@ -143,7 +170,10 @@ export default function Community() {
               )}
             </p>
           </div>
-          <a className="showcase-submit" href={'/auth/zhihu/community?lang=' + lang}>
+          <a
+            className="showcase-submit"
+            href={safeLink(worksQuery.data?.submit_url) || '/auth/zhihu/community?lang=' + lang}
+          >
             {tr('通过知乎登录投稿', 'Sign in with Zhihu to submit')}
           </a>
         </section>

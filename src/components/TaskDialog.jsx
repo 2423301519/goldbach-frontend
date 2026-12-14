@@ -19,7 +19,7 @@ import {
   taskClaimMetrics,
 } from '../js/evidence.mjs'
 import { renderMathIn } from '../js/latex.mjs'
-import { safeLink } from './WebContent'
+import { safeLink } from '../js/frontend.mjs'
 import { Failure, Formula, Loading, RunLink } from './Common'
 
 export function Verdict({ gap }) {

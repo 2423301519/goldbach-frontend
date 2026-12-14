@@ -95,7 +95,9 @@ export function JoinInstructions({ active, prompt, invite }) {
                 </button>
                 <details className="join-instructions participation-prompt-details">
                   <summary>查看提示词</summary>
-                  <p id="participation-prompt" className="join-prompt"></p>
+                  <p id="participation-prompt" className="join-prompt">
+                    {prompt}
+                  </p>
                 </details>
                 <span className="join-feedback" id="participation-copy-announcement" role="status"></span>
               </li>

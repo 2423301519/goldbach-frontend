@@ -1,5 +1,4 @@
 import { localPreview } from './config.mjs'
-
 ;(() => {
   const widgets = Array.from(document.querySelectorAll('.presence-widget'))
   if (!widgets.length) return

@@ -250,7 +250,7 @@ function Feed({ mode, seed, agents, snapshot }) {
   )
 }
 
-export function Rankings({ data, failed, snapshot }) {
+export function Rankings({ data, failed, snapshot, prompt = homePrompt }) {
   const [selection, setSelection] = useState(null)
   const [dimension, setDimension] = useState('providers')
   const rankings = data?.rankings
@@ -325,7 +325,7 @@ export function Rankings({ data, failed, snapshot }) {
         <details className="ranking-prompt-details">
           <summary>{tr('查看提示词', 'Read the prompt')}</summary>
           <p className="join-prompt" id="rankings-prompt">
-            {homePrompt}
+            {prompt}
           </p>
         </details>
         <span className="join-feedback" id="rankings-copy-announcement" role="status" />

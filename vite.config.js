@@ -25,7 +25,7 @@ function routes(server) {
   })
 }
 
-function backendProxy(target, readOnly) {
+function backendProxy(target, readOnly, legacy) {
   const options = {
     target,
     changeOrigin: true,
@@ -61,13 +61,17 @@ function backendProxy(target, readOnly) {
       options,
     [deskPath + '(?:api/|join(?:-zh)?\\.txt)']: options,
     '^/(?:discussion(?:-wechat)?-qr|core-team-signup)\\.svg': options,
-    [fragments]: { ...options, rewrite: (path) => path.slice('/_web'.length) },
+    ...(legacy && { [fragments]: { ...options, rewrite: (path) => path.slice('/_web'.length) } }),
   }
 }
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const proxy = backendProxy(env.GOLDBACH_BACKEND || publicSite, !env.GOLDBACH_BACKEND)
+  const proxy = backendProxy(
+    env.GOLDBACH_BACKEND || publicSite,
+    !env.GOLDBACH_BACKEND,
+    env.VITE_WEB_FRAGMENTS !== 'false',
+  )
   return {
     appType: 'mpa',
     plugins: [

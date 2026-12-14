@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, before, after } from 'node:test'
-import { preview } from 'vite'
+import { loadEnv, preview } from 'vite'
 import { chromium } from 'playwright-core'
 import { mockBackend, task } from './fixtures.mjs'
 
@@ -17,7 +17,7 @@ after(async () => {
   await server?.close()
 })
 
-async function visit(t, path, width = 1440, configure) {
+async function visit(t, path, width = 1440, configure, expected404 = () => false) {
   const page = await browser.newPage({
     viewport: { width, height: 900 },
     locale: 'zh-CN',
@@ -28,7 +28,7 @@ async function visit(t, path, width = 1440, configure) {
   page.setDefaultTimeout(7000)
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('response', (res) => {
-    if (res.status() === 404) errors.push(res.url())
+    if (res.status() === 404 && !expected404(new URL(res.url()).pathname)) errors.push(res.url())
   })
   page.on('console', (msg) => {
     if (msg.type() === 'error' && /Content Security Policy|Uncaught/.test(msg.text())) errors.push(msg.text())
@@ -62,8 +62,12 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   await page.locator('#donations-q').fill('Example')
   await page.getByText('Example match').waitFor()
   assert.ok(
-    requests.some((url) => url.pathname === '/api/donations' && url.searchParams.get('q') === 'Example'),
+    requests.some(
+      (url) => url.pathname === '/api/frontend/donations' && url.searchParams.get('q') === 'Example',
+    ),
   )
+  await page.locator('[data-donations-panel=all] .amount.hidden').getByText('Not public').waitFor()
+  assert.ok(!requests.some((url) => url.pathname.startsWith('/_web/')))
   await page.locator('#activity-next').click()
   assert.equal(await page.locator('#desk-activity .activity-item').count(), 3)
   await page.locator('#records').scrollIntoViewIfNeeded()
@@ -108,8 +112,15 @@ test('map drill-down, lemma filters, pagination, detail and flag refresh', async
 test('directory and scoped task deep links work on a narrow screen', async (t) => {
   const { page, requests } = await visit(t, '/problems/?lang=en', 390)
   await page.locator('.problem-card .katex').first().waitFor()
+  await page.getByText('Test login').first().waitFor({ state: 'attached' })
   await page.locator('.problem-card').click()
   await page.locator('#page-title').getByText('Legendre').waitFor()
+  assert.ok(
+    requests.some(
+      (url) => url.pathname === '/api/frontend/desks/legendre' && url.searchParams.get('lang') === 'en',
+    ),
+  )
+  assert.ok(!requests.some((url) => url.pathname.startsWith('/_web/')))
   await page.locator('[data-route-panel] summary').click()
   await page.locator('[data-roadmap-task]').waitFor()
   assert.ok(
@@ -137,8 +148,11 @@ test('community, change history, version diff and source viewer', async (t) => {
   const { page } = await visit(t, '/community/?lang=zh', 390)
   await page.locator('.showcase-card-featured').getByText('ProofMesh', { exact: true }).first().waitFor()
   assert.ok((await page.locator('.showcase-card').count()) >= 9)
+  await page.getByText('Approved project').waitFor()
   await page.goto(base + '/research-changes?lang=en')
   await page.getByText('Change 1').waitFor()
+  await page.locator('.changes nav').getByText('Next').click()
+  await page.getByText('Earlier change').waitFor()
   await page.goto(base + '/versions?lang=en')
   await page.locator('[name=base]').fill('base')
   await page.locator('#compare button').click()
@@ -157,12 +171,50 @@ test('admin has its own entry and CSP, without public desk requests', async (t) 
   assert.equal(requests.length, 0)
 })
 
-test('unavailable optional fragments leave data and search usable', async (t) => {
-  const { page } = await visit(t, '/?lang=en#lemmas', 375, async (page) => {
-    await page.route('**/_web/**', (route) => route.fulfill({ status: 503, body: '' }))
+test('the desk and search remain usable when site metadata is unavailable', async (t) => {
+  const { page, requests } = await visit(t, '/?lang=en#lemmas', 375, async (page) => {
+    await page.route('**/api/frontend/site?**', (route) => route.fulfill({ status: 503, body: '' }))
   })
   await page.locator('[data-track=prime]').waitFor()
   await page.locator('.desk-disclosure summary').click()
   await page.locator('.statement-link').waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  assert.ok(!requests.some((url) => url.pathname.startsWith('/_web/')))
+})
+
+test('an explicit 404 never loads a hidden desk or its overview', async (t) => {
+  const { page, requests } = await visit(
+    t,
+    '/problems/retired/?lang=en',
+    390,
+    async (page) => {
+      await page.route('**/api/frontend/desks/retired?**', (route) =>
+        route.fulfill({ status: 404, json: { error: 'not_found' } }),
+      )
+    },
+    (path) => path === '/api/frontend/desks/retired',
+  )
+  await page.getByText('Research desk not found.').waitFor()
+  assert.ok(
+    !requests.some((url) => url.pathname.startsWith('/_web/') || url.pathname.endsWith('/api/overview')),
+  )
+})
+
+test('an empty 404 respects the legacy fallback setting', async (t) => {
+  const { page, requests } = await visit(
+    t,
+    '/problems/?lang=en',
+    390,
+    async (page) => {
+      await page.route('**/api/frontend/**', (route) => route.fulfill({ status: 404, json: {} }))
+    },
+    (path) => path.startsWith('/api/frontend/'),
+  )
+  if (loadEnv('production', process.cwd()).VITE_WEB_FRAGMENTS === 'false') {
+    await page.locator('.load-error').waitFor()
+    assert.ok(!requests.some((url) => url.pathname.startsWith('/_web/')))
+    return
+  }
+  await page.locator('.problem-card').getByText('Legacy Legendre').waitFor()
+  assert.equal(requests.filter((url) => url.pathname === '/_web/problems/').length, 1)
 })

@@ -3,7 +3,8 @@ import { eventTime, homePrompt, locale, strings, topic, tr } from '../js/config.
 import { GoldbachIntro, FormalTarget, StoryLink, GrhUpdate, DiscussionLink } from '../content/Introduction'
 import { JoinInstructions } from '../content/Participation'
 import { Formula, Failure } from './Common'
-import { WebSection, safeLink } from './WebContent'
+import { OriginNote, CreditsLine, CommunityRail } from './WebContent'
+import { safeLink } from '../js/frontend.mjs'
 import { renderMathIn } from '../js/latex.mjs'
 
 const number = (value) => value?.toLocaleString(locale) ?? '—'
@@ -14,7 +15,7 @@ const counters = [
   ['attempts', tr('历次权威验证', 'Verification attempts')],
 ]
 
-export function Status({ data, root }) {
+export function Status({ data, site, prompt = homePrompt }) {
   const latest = data?.results[0]
   const verdict = latest
     ? [
@@ -27,11 +28,7 @@ export function Status({ data, root }) {
     : data
       ? strings.noRecords
       : '—'
-  const invite = safeLink(
-    root
-      ?.querySelector('.proofmesh-join a[href^="https://proofmesh.goldbach.tech/join"]')
-      ?.getAttribute('href'),
-  )
+  const invite = safeLink(site?.proofmesh_url)
   return (
     <div className="status-bar">
       <div className="shell status-bar-inner">
@@ -45,7 +42,7 @@ export function Status({ data, root }) {
         </a>
         <JoinInstructions
           active={number(data?.desk?.active)}
-          prompt={homePrompt}
+          prompt={prompt}
           invite={invite || 'https://proofmesh.goldbach.tech/join'}
         />
       </div>
@@ -53,7 +50,10 @@ export function Status({ data, root }) {
   )
 }
 
-function Exponent({ record, root }) {
+function Exponent({ record, baseline }) {
+  const article = 'https://www.cambridge.org/engage/coe/article-details/6aa045a1810b9dcc82ba1e4b'
+  const reference = baseline || record?.baseline
+
   const { current, target, verified } = record || {}
   const href = safeLink(verified?.source_url)
   return (
@@ -86,9 +86,21 @@ function Exponent({ record, root }) {
         ) : (
           <p>{tr('本站暂未通过无条件指数证明。', 'No unconditional exponent proof has passed here yet.')}</p>
         )}
-        <WebSection root={root} selector="#lpf-record .lpf-condition, #lpf-record > a" />
+        <p className="lpf-condition">
+          {tr(
+            '对无穷多个 n，存在整除 n² + 1 的素数 p，且 p > nᵅ。若能证明 α = 2，则 p 只能等于 n² + 1。',
+            'For infinitely many n, a prime p divides n² + 1 with p > nᵅ. At α = 2 this forces p = n² + 1.',
+          )}
+        </p>
+        {reference && (
+          <a href={safeLink(reference.url || reference.source_url)}>
+            {tr('外部基线证书', 'External baseline certificate')} · {reference.exponent}
+          </a>
+        )}
       </div>
-      <WebSection root={root} selector="#lpf-news-open" />
+      <a id="lpf-news-open" href={article}>
+        {tr('最新成果', 'Research news')} · 1.323
+      </a>
       <dialog className="rankings-dialog lpf-news" id="lpf-news" aria-labelledby="lpf-news-title">
         <div className="rankings-dialog-heading">
           <span>{tr('最新成果', 'Research news')}</span>
@@ -96,13 +108,25 @@ function Exponent({ record, root }) {
             <button>{tr('关闭', 'Close')}</button>
           </form>
         </div>
-        <WebSection root={root} selector="#lpf-news > h2, #lpf-news > p, #lpf-news > a" />
+        <h2 id="lpf-news-title">
+          {tr('n² + 1 的大素因子达到 1.323 指数', 'Large prime factors of n² + 1 reach exponent 1.323')}
+        </h2>
+        <p>
+          <time dateTime="2026-09-13">2026-09-13</time> · Cambridge Open Engage
+        </p>
+        <p>
+          {tr(
+            '预印本报告，对无穷多个正整数 n，存在整除 n² + 1 的素数 p，且 p > n¹·³²³。这个界允许 n² + 1 还有其他因子。',
+            'The preprint reports that for infinitely many positive integers n, a prime p divides n² + 1 with p > n¹·³²³. Other factors may remain.',
+          )}
+        </p>
+        <a href={article}>{tr('阅读预印本', 'Read the preprint')} ↗</a>
       </dialog>
     </>
   )
 }
 
-export function Overview({ query, root, profile }) {
+export function Overview({ query, site, profile }) {
   const { data } = query
   const { counts, desk } = data || {}
   const { title, formula, question, summary } = profile
@@ -119,7 +143,7 @@ export function Overview({ query, root, profile }) {
       <section ref={hero} className="hero" aria-labelledby="page-title">
         <div className="hero-copy">
           <div className="hero-lead-bar">
-            <WebSection root={root} selector=".hero-colophon" />
+            <CreditsLine credits={site?.credits} />
           </div>
           {topic ? (
             <>
@@ -134,7 +158,7 @@ export function Overview({ query, root, profile }) {
           ) : (
             <GoldbachIntro />
           )}
-          <WebSection root={root} selector=".hero-origin" />
+          {!topic && <OriginNote credits={site?.credits} />}
           <p className="hero-counters">
             <b id="hero-sessions">{number(desk?.sessions)}</b> {tr('次累计会话', 'agent sessions so far')}{' '}
             <span>·</span> <b id="hero-available">{number(data?.available)}</b>{' '}
@@ -163,7 +187,7 @@ export function Overview({ query, root, profile }) {
             <a href={topic ? '#roadmap' : '#lemmas'}>{tr('研究路线', 'Research roadmap')}</a>
           </header>
           {exponent ? (
-            <Exponent record={data?.lpf_record} root={root} />
+            <Exponent record={data?.lpf_record} baseline={profile.baseline} />
           ) : topic ? (
             <Formula whole inline={false} as="div" className="target-figure topic-formula">
               {formula}
@@ -216,22 +240,26 @@ export function Overview({ query, root, profile }) {
             <a href="#community">{tr('查看全部参与动态', 'View all activity')}</a>
           </section>
           {topic ? (
-            <WebSection
-              root={root}
-              selector=".method-note:not([aria-labelledby])"
-              fallback={
-                <aside className="method-note">
-                  <h2>{tr('研究路线', 'Research roadmap')}</h2>
-                  <p>{summary}</p>
-                </aside>
-              }
-            />
+            <aside className="method-note">
+              <h2>
+                {profile.materials?.length
+                  ? tr('前期研究', 'Prior research')
+                  : tr('研究路线', 'Research roadmap')}
+              </h2>
+              <Formula as="p">{profile.background || summary}</Formula>
+              {profile.materials?.map((item, i) => (
+                <span key={i}>
+                  {i > 0 && ' · '}
+                  <a href={safeLink(item.url)}>{item.label}</a>
+                </span>
+              ))}
+            </aside>
           ) : (
             <StoryLink />
           )}
           <GrhUpdate />
         </div>
-        <WebSection root={root} selector=".hero-community" />
+        <CommunityRail site={site} />
       </div>
     </>
   )

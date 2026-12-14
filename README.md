@@ -22,8 +22,8 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 | 变量 | 用途 |
 | --- | --- |
 | `GOLDBACH_BACKEND` | 开发和预览代理的后端地址。显式设置后会转发登录态和写操作，仅指向可信服务。 |
-| `VITE_PUBLIC_SITE` | 参与提示词中的公开站点地址。本机默认使用官网，部署后默认使用访问地址。 |
-| `VITE_WEB_FRAGMENTS` | 设为 `false` 可关闭旧站补充内容，单独验证 JSON API。默认开启。 |
+| `VITE_PUBLIC_SITE` | 覆盖接口给出的参与提示词所用的公开站点地址。未配置时优先使用后端提示词。 |
+| `VITE_WEB_FRAGMENTS` | 仅供旧版 web 过渡。设为 `false` 会移除 HTML 兼容读取及本地代理规则。 |
 
 `VITE_` 变量会进入浏览器构建产物。密钥、令牌和数据库凭据只应由后端管理。
 
@@ -55,7 +55,7 @@ npm run preview
 
 `check` 依次运行 Node 单元测试、控制台 TypeScript 检查、Vite 生产构建和 Chrome 浏览器测试。浏览器测试使用本地数据，不需要官网账号。可通过 `CHROME_PATH` 指定已安装的 Chrome 或 Chromium 可执行文件。单独构建用 `npm run build`，结果写入 `dist/`。
 
-控制台完整集成测试另需一份含 `admin/tests/server.py` 的 goldbach-web 源码和相应 Python 环境。以下命令在完成构建后运行。脚本启动仅监听本机的临时服务，用模拟账号和一次性数据库验证管理流程。
+完整集成测试另需一份提供 `/api/frontend/` 和 `admin/tests/server.py` 的 goldbach-web 源码及其 Python 环境。构建后运行以下命令，脚本会启动仅监听本机的临时服务，确认公开页面全程通过 JSON 获取数据，并在一次性数据库上验证管理流程。
 
 ```sh
 GOLDBACH_WEB_DIR=../goldbach-web PYTHON=python3 npm run test:console
@@ -63,18 +63,26 @@ GOLDBACH_WEB_DIR=../goldbach-web PYTHON=python3 npm run test:console
 
 [GitHub Actions 示例](deploy/github-actions-checks.yml.example) 在 Linux 环境执行同一套独立检查。当前示例未启用，仓库需要自动检查时可将其放入 `.github/workflows/checks.yml`。
 
-## 与现有后端并行运行
+## 前端数据接口与部署
 
-本仓库只构建前端。账号授权、投稿与单位登记表单、证明核验、数据存储、CLI 接入指南仍由 goldbach-web 提供。当前 Web 版本未给部分页面内容提供完整的 JSON 接口。
+本仓库只构建前端。账号授权、投稿与单位登记表单、证明核验、数据存储、CLI 接入指南仍由 goldbach-web 提供。
 
-[WebContent.jsx](src/components/WebContent.jsx) 通过同源 `/_web/` 读取原站对应的 HTML，提取研究台标题、公式、路线说明、署名、捐赠首屏、社区投稿和变更记录等。选用的标记经过 DOMPurify 清理，原页面的脚本和样式不会加载。任务、核验、排名和检索直接使用 JSON API。关闭兼容读取后，目录和子研究台会尝试使用 `/api/v1/desks` 及其详情，旧研究台的部分字段可能为空，赞助墙等内容会缺失。
+[frontend.mjs](src/js/frontend.mjs) 通过同源 `/api/frontend/` 请求 JSON。React 从字段构建页面，账号响应单独请求且禁止缓存。任务、排名、核验和管理操作继续使用已有 API。
+
+| 相对 `/api/frontend/` 的路径 | 用途 |
+| --- | --- |
+| `site`、`account` | 站点署名、交流入口、赞助墙、捐赠板配置和当前用户的账号入口 |
+| `problems`、`desks/<slug>` | 公开目录、研究台说明、参与提示词、资料链接和路线摘要 |
+| `community`、`research-changes` | 已审核的投稿、变更记录和历史分页 |
+| `donations` | 分页、按昵称搜索以及处理过匿名与金额可见性的展示行 |
+
+默认构建兼容旧版 web。只有接口返回 HTTP 404 且响应为 `{}` 时，才会按需加载 [legacy.mjs](src/js/legacy.mjs)，从同源 `/_web/` 的原页面提取所需字段，捐赠列表读取原 `/api/donations`。隐藏研究台、停用的捐赠板、权限错误和服务故障不会触发兼容读取。确认所有目标后端支持新接口后，可用 `VITE_WEB_FRAGMENTS=false npm run check` 构建并验证纯 JSON 版本。
 
 部署时将 `dist/` 放到静态服务器的站点根目录，并在同一域名下转发后端请求。Vite 的代理配置仅在开发和本地预览生效。参考 [Nginx 配置示例](deploy/nginx.conf.example)，按环境设置上游地址、静态目录、TLS 和访问策略。
 
 1. 公开页面刷新时返回 `index.html`，管理控制台返回 `admin/index.html`。带内容哈希的 `/assets/` 可以长期缓存。
 2. 直接转发 `/api/`、`/problems/<slug>/api/`、`/auth/`、`/health`、接入指南和动态资源。保证认证 Cookie 使用同源路径。
-3. 将 `/_web/` 下约定的页面移除前缀后转发给原来的 Web 服务，保留查询参数和登录态，禁止共享缓存。该上游必须仍能返回原始服务端页面。
-4. 等后端补齐页面数据接口并验证两个站点功能一致后，才能撤下兼容读取和旧模板。本仓库不自动发布线上站点。
+3. 仅在兼容旧版 web 时保留 `/_web/` 的转发规则。移除前缀后转发至原站，保留查询参数和登录态，禁止共享缓存。
 
 ## 来源
 

@@ -63,7 +63,7 @@ function ThemeToggle() {
   )
 }
 
-export function Navigation({ root, desk, title, formula, showcase = false }) {
+export function Navigation({ desk, title, formula, showcase = false }) {
   const [open, setOpen] = useState(false)
   const other = tr('en', 'zh')
   const [href, setHref] = useState(location.href)
@@ -168,7 +168,7 @@ export function Navigation({ root, desk, title, formula, showcase = false }) {
             {!showcase && (
               <>
                 <span className="masthead-sep" aria-hidden="true" />
-                <Account root={root} />
+                <Account />
               </>
             )}
           </div>

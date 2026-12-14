@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import cdn
 import release
+import upload
 import verify
 
 
@@ -78,26 +79,81 @@ class StagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(ValueError, 'mismatched'):
             release.unpack(self.archive(), Path(temp), self.record)
 
-    def test_only_verified_bundle_is_activated(self):
+    def test_manifest_preserves_cdn_plan_and_delegates_new_bundles(self):
         names = sorted(n for n in self.record['files'] if n.startswith('assets/site-'))
         spec = cdn.plan(self.record['files'], names)
         receipt = self.base / 'published.sha256'
         output = self.base / 'outputs'
-        for upload, digest, enabled in [('skipped', 'old', False),
-                                        ('success', 'old', True),
-                                        ('skipped', spec['bundle'], True)]:
-            with self.subTest(upload=upload, digest=digest), patch.object(cdn, 'RECEIPT', receipt), \
+        for result, digest, host in [('skipped', 'old', True),
+                                     ('success', 'old', False),
+                                     ('skipped', spec['bundle'], False)]:
+            with self.subTest(upload=result, digest=digest), patch.object(cdn, 'RECEIPT', receipt), \
                  patch.object(release, 'Path', return_value=self.dist), \
-                 patch.dict(os.environ, STAGING_CDN_UPLOADED=upload, GITHUB_OUTPUT=str(output)):
+                 patch.dict(os.environ, STAGING_CDN_UPLOADED=result, GITHUB_OUTPUT=str(output)):
                 receipt.write_text(digest + '\n')
                 (self.dist / cdn.RECIPE).write_text(json.dumps(names))
                 with redirect_stdout(io.StringIO()) as log:
                     release.manifest(self.sha, '1')
-                self.assertEqual(log.getvalue().startswith('::warning::'), not enabled)
+                self.assertEqual('Staging host' in log.getvalue(), host)
                 self.assertFalse((self.dist / cdn.RECIPE).exists())
                 record = json.loads((self.dist / 'release.json').read_text())
-                self.assertEqual(record.get('cdn'), spec if enabled else None)
-                self.assertEqual(output.read_text().splitlines()[-1], 'asset_base=' + (cdn.base(spec) if enabled else '/'))
+                self.assertEqual(record['cdn'], spec)
+                self.assertEqual(record.get('cdn_upload'), 'staging' if host else None)
+                self.assertEqual(output.read_text().splitlines()[-1], 'asset_base=' + cdn.base(spec))
+
+    def host_record(self):
+        names = sorted(n for n in self.record['files'] if n.startswith('assets/site-'))
+        self.record.update(cdn=cdn.plan(self.record['files'], names), cdn_upload='staging')
+        return self.record
+
+    def test_unchanged_or_prepublished_bundle_needs_no_key(self):
+        record = self.host_record()
+        with patch.object(upload, 'publish_from_host') as publish, patch.object(cdn, 'check_files') as check:
+            active = self.base / 'current'
+            active.mkdir()
+            (active/'frontend.json').write_text(json.dumps({'cdn_base':cdn.base(record['cdn'])}))
+            release.publish_assets(self.dist, record)
+            (active/'frontend.json').unlink()
+            del record['cdn_upload']
+            release.publish_assets(self.dist, record)
+            self.assertEqual(check.call_count, 2)
+            publish.assert_not_called()
+
+    def test_never_writes_stale_or_unverified_manifest(self):
+        record = self.host_record()
+        with patch.object(upload, 'publish_from_host') as publish, \
+             patch.object(release, 'current_dev', return_value=self.old):
+            with self.assertRaisesRegex(ValueError, 'dev advanced'):
+                release.publish_assets(self.dist, record)
+            record['cdn']['bundle'] = 'f' * 64
+            with self.assertRaisesRegex(ValueError, 'Invalid CDN manifest'):
+                release.publish_assets(self.dist, record)
+            publish.assert_not_called()
+
+    def test_upload_error_keeps_current_then_retry_can_activate(self):
+        record = self.host_record()
+        archive = self.archive().read_bytes()
+        release.switch('current', self.old)
+        jobs = [dict(name=name, head_branch='dev', head_sha=self.sha, conclusion='success')
+                for name in ('frontend/checks', 'staging/publish')]
+        def api(path):
+            return {'jobs':jobs} if path.endswith('/jobs') else {'object':{'sha':'d'*40}}
+        with patch.object(release, 'latest_release', return_value=record), \
+             patch.object(release, 'current_dev', return_value=self.sha), \
+             patch.object(release, 'api', side_effect=api), patch.object(release, 'download', return_value=archive), \
+             patch.object(verify, 'backend'), patch.object(verify, 'wait_for') as verified, \
+             patch.object(upload, 'publish_from_host', side_effect=[RuntimeError('no credentials'), None]) as publish:
+            with self.assertRaisesRegex(RuntimeError, 'no credentials'):
+                release.update()
+            self.assertEqual(release.revision('current'), self.old)
+            self.assertFalse((self.base/'releases'/self.sha).exists())
+            verified.assert_not_called()
+            release.update()
+            self.assertEqual(publish.call_count, 2)
+            self.assertEqual(release.revision('current'), self.sha)
+            self.assertEqual(release.revision('previous'), self.old)
+            self.assertIn(cdn.base(record['cdn']), (self.base/'current/index.html').read_text())
+            verified.assert_called_once()
 
     def test_cdn_does_not_rewrite_admin(self):
         names = sorted(n for n in self.record['files'] if n.startswith('assets/site-'))

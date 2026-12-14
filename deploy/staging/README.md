@@ -15,9 +15,19 @@
 
 前台 JS、CSS、动态模块、字体及样式引用的图标统一放在 `https://static.goldbach.tech/assets/site/staging/<资源清单的 SHA-256>/` 下。Vite 使用相对路径构建，发布器只重写前台 HTML 的资源入口。上传器禁止覆盖已有对象。预发机在切换前逐文件核对哈希、MIME 和跨域响应头。校验失败会保留当前版本。
 
-### 从受信任的发版机预上传
+### 默认由预发机上传
 
-在仓库根目录用 `.nvmrc` 指定的 Node 构建。发版机使用 Python 3.11+，上传时需 `alibabacloud-oss-v2==1.4.2`。只在上传步骤使用本机已配置的 OSS 发布身份。不要把凭据提供给构建、测试或预发服务器。
+GitHub 负责构建和测试。新资源随 `staging-dist` 一起交付，`release.json` 中的 `cdn_upload: "staging"` 指示预发机上传。预发发布器仅运行由运维安装的软件。它会先核对 `dev`、CI 记录、归档内容和摘要，再把列入前台清单的文件上传到固定目录。与当前版本相同的资源只做 CDN 回读。此模式无需 GitHub Actions 变量，`staging/cdn-upload` 在 Actions 中显示为跳过。
+
+1. 为预发准备独立的 RAM 用户 `goldbach-frontend-staging`，只授予 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/staging/*`。不要复用生产凭据。发布器在写入前通过 [GetCallerIdentity](https://help.aliyun.com/zh/ram/developer-reference/api-sts-2015-04-01-getcalleridentity) 核对用户或同名角色会话。此检查无法判断该身份是否还被授予其他权限。
+2. 首次安装时，从 [oss.env.example](oss.env.example) 建立 `/etc/goldbach-frontend/oss.env`，属主为 root，权限为 0600。升级时保留原文件。通过 `sudoedit /etc/goldbach-frontend/oss.env` 填写预发身份的 `OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`。仅临时凭据需要同时填写 `OSS_SESSION_TOKEN` 并在到期前更新。值按原文读取，勿加引号或 `export`。
+3. [systemd LoadCredential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredential=) 在每次启动服务时提供只读副本。修改配置后等定时器重试即可。新资源缺少凭据、上传失败或 CDN 校验失败都会保留上一版。GitHub 健康检查若已超时，以公网版本接口确认后续重试结果。已部署的同一提交不会触发上传。
+
+在 Linux x86_64 主机用 Python 3.11 创建 `/usr/local/lib/goldbach-frontend/venv`，以该环境的 pip 执行 `install --only-binary=:all: --require-hashes -r requirements-host-linux-py311.txt`。上传依赖仅由该预发发布环境使用。
+
+### 可选的发版机预上传
+
+在仓库根目录用 `.nvmrc` 指定的 Node 构建。发版机使用 Python 3.11+，上传时需 `alibabacloud-oss-v2==1.4.2`。只在上传步骤使用发版机的 OSS 发布身份，构建和测试无需凭据。
 
 ```sh
 npm ci --no-audit --no-fund
@@ -28,13 +38,13 @@ python3 deploy/staging/upload.py dist
 python3 deploy/staging/upload.py dist --upload --receipt
 ```
 
-将自动生成的 `deploy/staging/published.sha256` 随变更提交到 `dev` 的 PR。已有文件可用 `--verify --receipt` 只读验证。若本次构建与摘要不匹配且未开启自动上传，CI 会告警并发布同源版本。更新摘要后再次合入即可切换到 CDN。
+将自动生成的 `deploy/staging/published.sha256` 随变更提交到 `dev` 的 PR。已有文件可用 `--verify --receipt` 只读验证。摘要匹配时预发机只做回读，后续变更默认恢复预发机上传。
 
 ### 按需启用 GitHub Actions 自动上传
 
 为 [GitHub OIDC](https://docs.github.com/en/actions/reference/security/oidc) 配置[阿里云角色](https://github.com/aliyun/configure-aliyun-credentials-action)，限定本仓库 `dev` 分支的完整 subject，受众为 `sts.aliyuncs.com`。角色名为 `goldbach-frontend-staging`，只授予 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/staging/*`。回读走公开 CDN。与生产共用域名和桶时，目录约定无法代替 RAM 权限限制。
 
-配置仓库变量 `STAGING_OSS_OIDC_PROVIDER_ARN` 和 `STAGING_OSS_ROLE_ARN` 后，将 `STAGING_CDN_ENABLED` 设为 `true`。此时只有官方仓库 `dev` 的 push 运行 `staging/cdn-upload`。独立任务使用短期身份上传通过测试的静态产物，上传或校验失败会阻止发布。撤销开关可恢复预上传模式。PR、预发机和生产环境均不参与这个上传任务。
+配置仓库变量 `STAGING_OSS_OIDC_PROVIDER_ARN` 和 `STAGING_OSS_ROLE_ARN` 后，将 `STAGING_CDN_ENABLED` 设为 `true`。此时只有官方仓库 `dev` 的 push 运行 `staging/cdn-upload`。独立任务使用短期身份上传通过测试的静态产物，上传或校验失败会阻止发布。成功时预发机只做回读。撤销开关可恢复默认的主机上传方式。
 
 ## 预发机运维
 
@@ -52,7 +62,7 @@ sudo systemctl start goldbach-frontend.service
 
 ```sh
 sudo -u goldbach-frontend python3 -EsB /usr/local/lib/goldbach-frontend/release.py rollback
-sudo -u goldbach-frontend python3 -EsB /usr/local/lib/goldbach-frontend/release.py resume
+sudo systemd-run --wait --collect -p User=goldbach-frontend -p LoadCredential=oss.env:/etc/goldbach-frontend/oss.env /usr/local/lib/goldbach-frontend/venv/bin/python -EsB /usr/local/lib/goldbach-frontend/release.py resume
 ```
 
-主机上的发布器更新需要将审核过的 `cdn.py`、`verify.py` 和 `release.py` 依次安装至 `/usr/local/lib/goldbach-frontend/`。仅在初装或单元变动时，将两个单元文件安装至 `/etc/systemd/system/` 后执行 `systemctl daemon-reload`。只有预发 TLS 源站的 server 块引用 `/etc/goldbach-frontend/nginx.inc`。初装时先准备首个验证通过的 current 目录，检查 `nginx -t` 后重载，再启动定时器。若需彻底恢复旧版网页，停用前端定时器并仅移除预发源站的这一行 include，检查配置后重载。保留后端代理、访问控制、监控与证书设置。
+主机上的发布器更新需要将审核过的 `cdn.py`、`verify.py`、`upload.py` 和 `release.py` 依次安装至 `/usr/local/lib/goldbach-frontend/`。仅在初装或单元变动时，将两个单元文件安装至 `/etc/systemd/system/` 后执行 `systemctl daemon-reload`。只有预发 TLS 源站的 server 块引用 `/etc/goldbach-frontend/nginx.inc`。初装时先准备首个验证通过的 current 目录，检查 `nginx -t` 后重载，再启动定时器。若需彻底恢复旧版网页，停用前端定时器并仅移除预发源站的这一行 include，检查配置后重载。保留后端代理、访问控制、监控与证书设置。

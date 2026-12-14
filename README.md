@@ -61,7 +61,7 @@ npm run preview
 GOLDBACH_WEB_DIR=../goldbach-web PYTHON=python3 npm run test:console
 ```
 
-[GitHub Actions 示例](deploy/github-actions-checks.yml.example) 在 Linux 环境执行同一套独立检查。当前示例未启用，仓库需要自动检查时可将其放入 `.github/workflows/checks.yml`。
+[GitHub Actions](.github/workflows/frontend.yml) 在 PR 和合入 `dev` 时执行检查。只有 `dev` 的成功构建会发布到[预发站](https://staging.goldbach.tech/)。[前端部署记录](https://staging.goldbach.tech/__staging/frontend.json) 与后端 `/health` 分别标记两个仓库的版本。详见[预发流程与回滚](deploy/staging/README.md)。
 
 ## 前端数据接口与部署
 

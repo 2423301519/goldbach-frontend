@@ -1,0 +1,65 @@
+name: Frontend
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: frontend/checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_WEB_FRAGMENTS: 'false'
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: python3 -m unittest discover -s deploy/staging -p 'test_*.py'
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: frontend
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: staging/publish
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'Goldbach-Proofs/goldbach-frontend'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: frontend
+          path: dist
+      - run: bash deploy/staging/publish.sh
+
+  health:
+    name: staging/health
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 deploy/staging/verify.py "$GITHUB_SHA"

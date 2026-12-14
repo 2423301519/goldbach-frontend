@@ -14,6 +14,7 @@ import tempfile
 import time
 
 import cdn
+import upload
 import verify
 
 REPO = 'Goldbach-Proofs/goldbach-frontend'
@@ -66,21 +67,20 @@ def manifest(sha, run):
     dist = Path('dist')
     (dist / 'release.json').unlink(missing_ok=True)
     recipe = dist / cdn.RECIPE
-    names = json.loads(recipe.read_text()) if recipe.exists() else None
-    recipe.unlink(missing_ok=True)
+    require(recipe.is_file() and not recipe.is_symlink(), 'Missing CDN inventory')
+    names = json.loads(recipe.read_text())
+    recipe.unlink()
     data = dict(branch='dev', frontend_revision=sha, run_id=int(run), files=inventory(dist))
+    spec = data['cdn'] = cdn.plan(data['files'], names)
     uploaded = os.getenv('STAGING_CDN_UPLOADED') == 'success'
-    require(not uploaded or names is not None, 'Missing CDN inventory after upload')
-    if names is not None:
-        spec = cdn.plan(data['files'], names)
-        if uploaded or (cdn.RECEIPT.is_file() and cdn.RECEIPT.read_text().strip() == spec['bundle']):
-            data['cdn'] = spec
-            print(f'Staging CDN: {cdn.base(spec)}')
-        else:
-            print(f"::warning::CDN bundle {spec['bundle']} has not been published. Serving this build from staging.")
+    prepublished = cdn.RECEIPT.is_file() and cdn.RECEIPT.read_text().strip() == spec['bundle']
+    if not (uploaded or prepublished):
+        data['cdn_upload'] = 'staging'
+        print('Staging host will publish the verified public assets')
+    print(f'Staging CDN: {cdn.base(spec)}')
     if os.getenv('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-            print('asset_base=' + (cdn.base(data['cdn']) if 'cdn' in data else '/'), file=out)
+            print('asset_base=' + cdn.base(spec), file=out)
     (dist / 'release.json').write_text(json.dumps(data, sort_keys=True) + '\n')
 
 
@@ -234,6 +234,22 @@ def clean():
             f.unlink()
 
 
+def publish_assets(dist, record):
+    spec = record['cdn']
+    require(spec == cdn.plan(record['files'], spec['names']), 'Invalid CDN manifest')
+    mode = record.get('cdn_upload')
+    require(mode in (None, 'staging'), 'Unknown upload target')
+    if mode == 'staging':
+        active = BASE / 'current' / 'frontend.json'
+        live = json.loads(active.read_text()) if active.is_file() else {}
+        if live.get('cdn_base') != cdn.base(spec):
+            require(current_dev() == record['frontend_revision'], 'dev advanced before CDN upload')
+            upload.publish_from_host(dist, record)
+            return
+    print('Verifying existing CDN bundle', flush=True)
+    cdn.check_files(record)
+
+
 def update():
     if (BASE / 'hold').exists():
         print('Staging frontend rollout paused')
@@ -259,9 +275,9 @@ def update():
         dist.mkdir()
         archive.write_bytes(download(f'https://codeload.github.com/{REPO}/tar.gz/{ref}', 16000000, 180))
         unpack(archive, dist, record)
-        if 'cdn' in record:
-            cdn.check_files(record)
-        prepare(dist, sha, run, record.get('cdn'))
+        require('cdn' in record, 'Missing staging CDN plan')
+        publish_assets(dist, record)
+        prepare(dist, sha, run, record['cdn'])
         activate(sha)
         clean()
 

@@ -1,6 +1,10 @@
 import hashlib
 from email.message import Message
 import io
+import os
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -68,6 +72,79 @@ class StagingCDNTests(unittest.TestCase):
         sdk.PutObjectRequest.assert_called_once_with(bucket='goldbach-web', key=key,
             body=b'entry', content_type='text/javascript', forbid_overwrite=True, cache_control=upload.CACHE)
         client.put_object.assert_called_once()
+
+    def credential(self, extra=''):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / 'oss.env'
+        raw = Path(__file__).with_name('oss.env.example').read_text()
+        path.write_text(raw.replace('OSS_ACCESS_KEY_ID=\n', 'OSS_ACCESS_KEY_ID=test-only\n')
+                        .replace('OSS_ACCESS_KEY_SECRET=\n', 'OSS_ACCESS_KEY_SECRET=local-fixture\n') + extra)
+        return path
+
+    def test_missing_or_incomplete_host_credential_never_uses_ambient_settings(self):
+        template = Path(__file__).with_name('oss.env.example').read_text()
+        path = self.credential()
+        for contents in (template, template.replace('OSS_ACCESS_KEY_ID=', 'OSS_ACCESS_KEY_ID=test-only')):
+            path.write_text(contents)
+            with patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent), 'OSS_ACCESS_KEY_ID': 'ambient',
+                                         'OSS_ACCESS_KEY_SECRET': 'ambient'}, clear=True), \
+                 patch.object(upload, 'caller_identity') as sts:
+                with self.assertRaisesRegex(RuntimeError, 'Waiting for staging OSS credentials'):
+                    upload.publish_from_host(path.parent, self.record)
+                sts.assert_not_called()
+
+    def test_no_unknown_or_repeated_keys_or_target_overrides(self):
+        for line in ('OSS_SESSION_TOKEN=second', 'SHELL=anything', 'echo do-not-execute'):
+            with self.assertRaisesRegex(ValueError, 'Invalid staging OSS configuration'):
+                upload.host_settings(self.credential(line))
+        path = self.credential()
+        path.write_text(path.read_text().replace(upload.ENDPOINT, 'invalid.example'))
+        with self.assertRaisesRegex(ValueError, 'Unexpected staging OSS target'):
+            upload.host_settings(path)
+
+    def test_wrong_ram_identity_fails_before_put(self):
+        path = self.credential()
+        for kind, arn in [('RAMUser', 'acs:ram::1234:user/shared'),
+                          ('RAMUser', 'acs:ram::1234:user/goldbach-frontend-staging-extra'),
+                          ('Account', 'acs:ram::1234:user/goldbach-frontend-staging')]:
+            identity = SimpleNamespace(identity_type=kind, arn=arn)
+            with patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent)}, clear=True), \
+                 patch.object(upload, 'caller_identity', return_value=identity), \
+                 patch.object(upload, 'put') as put, self.assertRaisesRegex(RuntimeError, 'dedicated staging'):
+                upload.publish_from_host(path.parent, self.record)
+            put.assert_not_called()
+
+    def test_host_upload_checks_payload_and_cdn_without_build_recipe(self):
+        path = self.credential()
+        dist = path.parent / 'dist'
+        (dist / 'assets').mkdir(parents=True)
+        payloads = {'assets/site-A.js': b'entry', 'assets/site-B.css': b'styles',
+                    'assets/test_w.woff2': b'font', 'goldbach-icon.svg': b'icon'}
+        for name, body in payloads.items():
+            (dist/name).write_bytes(body)
+        identity = SimpleNamespace(identity_type='RAMUser', arn='acs:ram::1234:user/goldbach-frontend-staging')
+        sdk = MagicMock()
+        with patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent)}, clear=True), \
+             patch.dict('sys.modules', alibabacloud_oss_v2=sdk), \
+             patch.object(upload, 'caller_identity', return_value=identity), \
+             patch.object(upload, 'put') as put, patch.object(cdn, 'check_files') as check:
+            upload.publish_from_host(dist, self.record)
+            check.assert_called_once_with(self.record)
+            self.assertEqual({c.args[1]:c.args[2] for c in put.call_args_list},
+                             {cdn.prefix(self.spec)+n:b for n,b in payloads.items()})
+            (dist/self.names[0]).write_bytes(b'corrupt')
+            put.reset_mock()
+            with self.assertRaises(RuntimeError):
+                upload.publish_from_host(dist, self.record)
+            put.assert_not_called()
+
+    def test_private_failure_details_never_reach_the_service_log(self):
+        path = self.credential()
+        with patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent)}, clear=True), \
+             patch.object(upload, 'caller_identity', side_effect=Exception('private-response')), \
+             self.assertRaisesRegex(RuntimeError, '^Unable to confirm staging RAM identity$'):
+            upload.publish_from_host(path.parent, self.record)
 
     def test_outside_prefix_never_requested(self):
         with patch.object(cdn, 'urlopen') as opener:

@@ -1,10 +1,13 @@
 """Check the public staging ingress, including the two independent revision IDs."""
 import json
+import os
 import re
 import sys
 import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+import cdn
 
 SITE = 'https://staging.goldbach.tech'
 
@@ -38,23 +41,31 @@ def check(sha):
     if (receipt.get('environment'), receipt.get('branch'), receipt.get('frontend_revision')) != ('staging', 'dev', sha):
         raise ValueError(f"Waiting for {sha[:10]}, current {receipt.get('frontend_revision','')[:10]}")
     web = backend()
+    public = receipt.get('cdn_base', '/')
+    if public != '/' and not cdn.BASE.fullmatch(public):
+        raise ValueError('Unexpected CDN base')
+    if os.getenv('EXPECTED_ASSET_BASE') and os.environ['EXPECTED_ASSET_BASE'] != public:
+        raise ValueError('Staging asset base does not match the published manifest')
     assets = set()
     for route, name in [('/', 'site'), ('/problems/', 'site'), ('/admin/', 'admin')]:
         mime, body = get(route)
         html = body.decode()
         if mime != 'text/html' or f'name="frontend-revision" content="{sha}"' not in html:
             raise ValueError(f'Wrong frontend HTML on {route}')
-        refs = re.findall(r'(?:href|src)="(/assets/[\w-]+\.(?:js|css))"', html)
-        if not all(any(ref.startswith('/assets/' + name + '-') and ref.endswith(ext) for ref in refs)
+        root = public if name == 'site' else '/'
+        refs = re.findall(r'(?:href|src)="([^"]*/assets/[\w-]+\.(?:js|css))"', html)
+        if not all(ref.startswith(root + 'assets/') for ref in refs):
+            raise ValueError(f'Wrong asset origin on {route}')
+        if not all(any(ref.startswith(root + 'assets/' + name + '-') and ref.endswith(ext) for ref in refs)
                    for ext in ('.js', '.css')):
             raise ValueError(f'Missing {name} resources')
         assets.update(refs)
     for path in sorted(assets):
-        mime, body = get(path)
+        mime, body = get(path) if path.startswith('/') else cdn.fetch(path)
         expected = {'application/javascript', 'text/javascript'} if path.endswith('.js') else {'text/css'}
         if mime not in expected or not body:
             raise ValueError(f'Invalid asset {path}')
-    print(f'Staging OK, frontend {sha}, backend {web}, {len(assets)} entry assets', flush=True)
+    print(f'Staging OK, frontend {sha}, backend {web}, {len(assets)} entry assets, public base {public}', flush=True)
 
 
 def wait_for(sha, seconds):

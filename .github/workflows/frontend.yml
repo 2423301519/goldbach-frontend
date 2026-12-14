@@ -27,7 +27,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run check
+      - name: Test the same relative build that staging will serve
+        run: |
+          npm test
+          npm run build -- --base=./ --manifest
+          python3 deploy/staging/cdn.py dist
+          npm run test:e2e
       - run: python3 -m unittest discover -s deploy/staging -p 'test_*.py'
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -37,10 +42,58 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  cdn:
+    name: staging/cdn-upload
+    needs: checks
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/dev' &&
+      github.repository == 'Goldbach-Proofs/goldbach-frontend' && vars.STAGING_CDN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: frontend
+          path: dist
+      - name: Check the staging role and public inventory
+        env:
+          PROVIDER: ${{ vars.STAGING_OSS_OIDC_PROVIDER_ARN }}
+          ROLE: ${{ vars.STAGING_OSS_ROLE_ARN }}
+        run: |
+          [[ "$PROVIDER" =~ ^acs:ram::([0-9]+):oidc-provider/[A-Za-z0-9_.-]+$ ]]
+          [[ "$ROLE" == "acs:ram::${BASH_REMATCH[1]}:role/goldbach-frontend-staging" ]]
+          python3 deploy/staging/upload.py dist
+          python3 -m venv "$RUNNER_TEMP/oss"
+          "$RUNNER_TEMP/oss/bin/pip" install alibabacloud-oss-v2==1.4.2
+      - id: staging
+        uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1.1.0
+        with:
+          oidc-provider-arn: ${{ vars.STAGING_OSS_OIDC_PROVIDER_ARN }}
+          role-to-assume: ${{ vars.STAGING_OSS_ROLE_ARN }}
+          role-session-name: staging-${{ github.run_id }}
+          audience: sts.aliyuncs.com
+      - name: Upload immutable staging objects and verify via CDN
+        env:
+          OSS_ACCESS_KEY_ID: ${{ steps.staging.outputs.aliyun-access-key-id }}
+          OSS_ACCESS_KEY_SECRET: ${{ steps.staging.outputs.aliyun-access-key-secret }}
+          OSS_SESSION_TOKEN: ${{ steps.staging.outputs.aliyun-security-token }}
+        run: '"$RUNNER_TEMP/oss/bin/python" -EsB deploy/staging/upload.py dist --upload'
+
   publish:
     name: staging/publish
-    needs: checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'Goldbach-Proofs/goldbach-frontend'
+    needs: [checks, cdn]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/dev' &&
+      github.repository == 'Goldbach-Proofs/goldbach-frontend' && needs.checks.result == 'success' &&
+      (needs.cdn.result == 'success' || (needs.cdn.result == 'skipped' && vars.STAGING_CDN_ENABLED != 'true'))
+    outputs:
+      asset_base: ${{ steps.publish.outputs.asset_base }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -51,11 +104,15 @@ jobs:
         with:
           name: frontend
           path: dist
-      - run: bash deploy/staging/publish.sh
+      - id: publish
+        env:
+          STAGING_CDN_UPLOADED: ${{ needs.cdn.result }}
+        run: bash deploy/staging/publish.sh
 
   health:
     name: staging/health
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -63,3 +120,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 deploy/staging/verify.py "$GITHUB_SHA"
+        env:
+          EXPECTED_ASSET_BASE: ${{ needs.publish.outputs.asset_base }}

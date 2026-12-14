@@ -149,6 +149,21 @@ test('community, change history, version diff and source viewer', async (t) => {
   await page.locator('.showcase-card-featured').getByText('ProofMesh', { exact: true }).first().waitFor()
   assert.ok((await page.locator('.showcase-card').count()) >= 9)
   await page.getByText('Approved project').waitFor()
+  await page.route(
+    (url) => url.pathname === '/api/frontend/community' && url.searchParams.has('before'),
+    (route) => route.fulfill({ status: 503, json: { error: 'temporarily_unavailable' } }),
+    { times: 1 },
+  )
+  await page.getByRole('button', { name: '加载更多投稿' }).click()
+  await page.getByRole('button', { name: '加载失败，重试' }).waitFor()
+  assert.equal(await page.locator('.showcase-grid-submissions article').count(), 1)
+  await page.getByRole('button', { name: '加载失败，重试' }).click()
+  await page.getByText('Earlier project').waitFor()
+  assert.deepEqual(await page.locator('.showcase-grid-submissions h3').allTextContents(), [
+    'Approved project',
+    'Earlier project',
+  ])
+  assert.equal(await page.locator('.showcase-more').count(), 0)
   await page.goto(base + '/research-changes?lang=en')
   await page.getByText('Change 1').waitFor()
   await page.locator('.changes nav').getByText('Next').click()

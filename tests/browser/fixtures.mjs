@@ -113,13 +113,14 @@ export function mockBackend(base, requests) {
       return json({
         items: [
           {
-            title: 'Approved project',
+            title: params.get('before') === '9007199254740993' ? 'Earlier project' : 'Approved project',
             purpose: 'Study proofs',
             description: 'A proof library',
             author: 'Alice',
             url: 'https://example.org/project',
           },
         ],
+        next_cursor: params.has('before') ? null : '9007199254740993',
         submit_url: '/auth/zhihu/community',
       })
     if (path === '/api/frontend/research-changes')

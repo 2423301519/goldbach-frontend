@@ -1,7 +1,8 @@
 import { lang, tr } from '../js/config.mjs'
-import { useFrontend, useTitle } from '../hooks'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useTitle } from '../hooks'
 import { Navigation } from '../components/Navigation'
-import { safeLink } from '../js/frontend.mjs'
+import { frontendData, safeLink } from '../js/frontend.mjs'
 import { Failure } from '../components/Common'
 import works from '../content/works.json'
 
@@ -60,7 +61,17 @@ function PrimePairs() {
 }
 
 export default function Community() {
-  const worksQuery = useFrontend('community')
+  const worksQuery = useInfiniteQuery({
+    queryKey: ['frontend', 'community', lang],
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) =>
+      frontendData('community', pageParam ? { before: pageParam } : {}, signal),
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const pages = worksQuery.data?.pages
+  const submissions = pages?.flatMap((page) => page.items) ?? []
   const title = tr('创意工坊', 'Creative Workshop')
   useTitle(title + ' · Goldbach', title)
   return (
@@ -133,17 +144,17 @@ export default function Community() {
             ))}
           </div>
         </section>
-        {worksQuery.isError && (
+        {worksQuery.isError && !worksQuery.isFetchNextPageError && (
           <Failure
             query={worksQuery}
             text={tr('社区投稿暂时无法加载。', 'Community submissions are temporarily unavailable.')}
           />
         )}
-        {!!worksQuery.data?.items.length && (
+        {(submissions.length > 0 || worksQuery.hasNextPage) && (
           <section aria-labelledby="showcase-submissions">
             <h2 id="showcase-submissions">{tr('社区投稿', 'Community submissions')}</h2>
             <div className="showcase-grid showcase-grid-submissions">
-              {worksQuery.data.items.map((work, i) => (
+              {submissions.map((work, i) => (
                 <article key={i} className="showcase-card">
                   <p className="showcase-byline">{work.author}</p>
                   <h3>{work.title}</h3>
@@ -158,6 +169,20 @@ export default function Community() {
                 </article>
               ))}
             </div>
+            {worksQuery.hasNextPage && (
+              <button
+                className="button showcase-more"
+                type="button"
+                onClick={() => worksQuery.fetchNextPage()}
+                disabled={worksQuery.isFetchingNextPage}
+              >
+                {worksQuery.isFetchingNextPage
+                  ? tr('正在加载…', 'Loading…')
+                  : worksQuery.isFetchNextPageError
+                    ? tr('加载失败，重试', 'Retry loading projects')
+                    : tr('加载更多投稿', 'Load more projects')}
+              </button>
+            )}
           </section>
         )}
         <section className="showcase-callout" aria-labelledby="showcase-submit">
@@ -172,7 +197,7 @@ export default function Community() {
           </div>
           <a
             className="showcase-submit"
-            href={safeLink(worksQuery.data?.submit_url) || '/auth/zhihu/community?lang=' + lang}
+            href={safeLink(pages?.[0].submit_url) || '/auth/zhihu/community?lang=' + lang}
           >
             {tr('通过知乎登录投稿', 'Sign in with Zhihu to submit')}
           </a>

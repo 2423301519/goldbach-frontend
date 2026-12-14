@@ -73,7 +73,7 @@ GOLDBACH_WEB_DIR=../goldbach-web PYTHON=python3 npm run test:console
 | --- | --- |
 | `site`、`account` | 站点署名、交流入口、赞助墙、捐赠板配置和当前用户的账号入口 |
 | `problems`、`desks/<slug>` | 公开目录、研究台说明、参与提示词、资料链接和路线摘要 |
-| `community`、`research-changes` | 已审核的投稿、变更记录和历史分页 |
+| `community`、`research-changes` | 已审核的投稿和变更记录。投稿使用服务端的字符串游标 `next_cursor`，点击加载更多时原样传给 `before`。旧版响应没有游标时展示原有列表。 |
 | `donations` | 分页、按昵称搜索以及处理过匿名与金额可见性的展示行 |
 
 默认构建兼容旧版 web。只有接口返回 HTTP 404 且响应为 `{}` 时，才会按需加载 [legacy.mjs](src/js/legacy.mjs)，从同源 `/_web/` 的原页面提取所需字段，捐赠列表读取原 `/api/donations`。隐藏研究台、停用的捐赠板、权限错误和服务故障不会触发兼容读取。确认所有目标后端支持新接口后，可用 `VITE_WEB_FRAGMENTS=false npm run check` 构建并验证纯 JSON 版本。

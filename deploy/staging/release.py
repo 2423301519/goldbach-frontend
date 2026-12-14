@@ -1,4 +1,5 @@
 """Publish a static tree in CI. On staging only read data, never execute branch code."""
+import base64
 import fcntl
 import hashlib
 import json
@@ -95,6 +96,29 @@ def api(path):
 
 def current_dev():
     return api('/git/ref/heads/dev')['object']['sha']
+
+
+def latest_release():
+    stamp = int(time.time()) // 60
+    url = f'https://raw.githubusercontent.com/{REPO}/staging-dist/release.json?minute={stamp}'
+    try:
+        body = download(url, timeout=10)
+    except subprocess.CalledProcessError as error:
+        # Reserve the shared anonymous API budget for verifying new deployments.
+        if error.returncode not in (6, 7, 18, 28, 35, 52, 55, 56, 92):
+            raise
+        last = BASE / 'last-contents-request'
+        if last.exists() and time.time() - last.stat().st_mtime < 180:
+            print('GitHub Raw unavailable, waiting before retrying the Contents API')
+            return None
+        last.touch()
+        print('Reading the public staging manifest via the GitHub Contents API')
+        item = api('/contents/release.json?ref=staging-dist')
+        require(item['type'] == 'file' and item['path'] == 'release.json'
+                and item['encoding'] == 'base64' and 0 < item['size'] <= 200000, 'Bad manifest metadata')
+        body = base64.b64decode(''.join(item['content'].splitlines()), validate=True)
+        require(len(body) == item['size'], 'Truncated release manifest')
+    return json.loads(body)
 
 
 def unpack(archive, target, record):
@@ -214,9 +238,9 @@ def update():
     if (BASE / 'hold').exists():
         print('Staging frontend rollout paused')
         return
-    stamp = int(time.time()) // 60
-    url = f'https://raw.githubusercontent.com/{REPO}/staging-dist/release.json?minute={stamp}'
-    record = json.loads(download(url))
+    record = latest_release()
+    if record is None:
+        return
     sha, run = record['frontend_revision'], record['run_id']
     require(record['branch'] == 'dev' and SHA.fullmatch(sha) and isinstance(run, int), 'Invalid release')
     if sha == revision('current'):

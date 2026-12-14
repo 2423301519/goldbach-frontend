@@ -40,6 +40,8 @@ python3 deploy/staging/upload.py dist --upload --receipt
 
 主机预装 Python 3.11、curl、Nginx、systemd。发布程序与 Nginx 配置由维护者单独安装。普通前端更新只下载白名单内的静态文件。服务使用独立的 `goldbach-frontend` 系统用户，不能写后端运行目录。静态版本保存在 `/var/lib/goldbach-frontend/releases`，保留最近六版及当前和上一版。开放页面使用的旧哈希资源至少保留七天。
 
+GitHub Raw 出现网络超时时，发布器会通过 [GitHub Contents API](https://docs.github.com/en/rest/repos/contents) 读取同一份公开清单。备用清单请求相隔至少三分钟。两条路径都要通过同样的提交、CI、文件和 CDN 校验。
+
 ```sh
 sudo systemctl status goldbach-frontend.timer
 sudo journalctl -u goldbach-frontend.service -n 30 --no-pager

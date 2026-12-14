@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for a new Goldbach staging frontend every minute
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=goldbach-frontend.service
+
+[Install]
+WantedBy=timers.target

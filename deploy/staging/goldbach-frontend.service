@@ -1,0 +1,29 @@
+[Unit]
+Description=Promote a verified Goldbach frontend on staging
+After=network-online.target nginx.service
+Wants=network-online.target
+ConditionPathExists=/etc/nginx/conf.d/goldbach-staging-origin.conf
+
+[Service]
+Type=oneshot
+User=goldbach-frontend
+Group=goldbach-frontend
+StateDirectory=goldbach-frontend
+StateDirectoryMode=0755
+WorkingDirectory=/var/lib/goldbach-frontend
+ExecStart=/usr/bin/python3 -EsB /usr/local/lib/goldbach-frontend/release.py update
+TimeoutStartSec=420
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/etc/goldbach-web -/var/lib/goldbach-compose -/srv/goldbach-staging
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0022
+MemoryMax=180M
+CPUQuota=60%
+TasksMax=32

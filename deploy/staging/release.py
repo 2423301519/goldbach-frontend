@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import time
 
+import cdn
 import verify
 
 REPO = 'Goldbach-Proofs/goldbach-frontend'
@@ -34,13 +35,15 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def inventory(dist):
+def inventory(dist, *, allow_recipe=False):
     files = {}
     total = 0
     for f in sorted(dist.rglob('*')):
         name = f.relative_to(dist).as_posix()
         require(not f.is_symlink(), f'Unexpected symlink {name}')
         if f.is_dir():
+            continue
+        if allow_recipe and name == cdn.RECIPE and f.is_file():
             continue
         require(f.is_file() and (name in ROOT or ASSET.fullmatch(name)), f'Unexpected file {name}')
         total += f.stat().st_size
@@ -61,7 +64,22 @@ def manifest(sha, run):
     require(SHA.fullmatch(sha) and run.isdigit(), 'Invalid release identity')
     dist = Path('dist')
     (dist / 'release.json').unlink(missing_ok=True)
+    recipe = dist / cdn.RECIPE
+    names = json.loads(recipe.read_text()) if recipe.exists() else None
+    recipe.unlink(missing_ok=True)
     data = dict(branch='dev', frontend_revision=sha, run_id=int(run), files=inventory(dist))
+    uploaded = os.getenv('STAGING_CDN_UPLOADED') == 'success'
+    require(not uploaded or names is not None, 'Missing CDN inventory after upload')
+    if names is not None:
+        spec = cdn.plan(data['files'], names)
+        if uploaded or (cdn.RECEIPT.is_file() and cdn.RECEIPT.read_text().strip() == spec['bundle']):
+            data['cdn'] = spec
+            print(f'Staging CDN: {cdn.base(spec)}')
+        else:
+            print(f"::warning::CDN bundle {spec['bundle']} has not been published. Serving this build from staging.")
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+            print('asset_base=' + (cdn.base(data['cdn']) if 'cdn' in data else '/'), file=out)
     (dist / 'release.json').write_text(json.dumps(data, sort_keys=True) + '\n')
 
 
@@ -117,7 +135,7 @@ def revision(link):
     return p.readlink().name if p.is_symlink() else None
 
 
-def prepare(dist, sha, run):
+def prepare(dist, sha, run, spec=None):
     """Add the staging-only indicator and retain immutable chunks for open tabs."""
     shared = BASE / 'shared/assets'
     shared.mkdir(parents=True, exist_ok=True)
@@ -130,6 +148,8 @@ def prepare(dist, sha, run):
     for entry in ('index.html', 'admin/index.html'):
         path = dist / entry
         html = path.read_text()
+        if entry == 'index.html' and spec:
+            html = cdn.rewrite(html, spec)
         marker = f'<meta name="frontend-revision" content="{sha}">'
         badge = ('<aside role="status" style="background:#ffd443;color:#241b00;text-align:center;'
                  'font:600 13px/2.4 system-ui;position:relative;z-index:10000">'
@@ -142,6 +162,8 @@ def prepare(dist, sha, run):
         path.write_text(html)
     receipt = dict(environment='staging', branch='dev', frontend_revision=sha,
                    run_id=run, deployed_at=int(time.time()))
+    if spec:
+        receipt.update(cdn_base=cdn.base(spec), cdn_objects=len(spec['names']))
     (dist / 'frontend.json').write_text(json.dumps(receipt) + '\n')
     dist.chmod(0o755)
     dest = BASE / 'releases' / sha
@@ -213,7 +235,9 @@ def update():
         dist.mkdir()
         archive.write_bytes(download(f'https://codeload.github.com/{REPO}/tar.gz/{ref}', 16000000, 180))
         unpack(archive, dist, record)
-        prepare(dist, sha, run)
+        if 'cdn' in record:
+            cdn.check_files(record)
+        prepare(dist, sha, run, record.get('cdn'))
         activate(sha)
         clean()
 

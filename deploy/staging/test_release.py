@@ -1,11 +1,14 @@
+from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
+import cdn
 import release
 import verify
 
@@ -72,6 +75,44 @@ class StagingTests(unittest.TestCase):
         (self.dist / 'preferences.js').write_text('changed')
         with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(ValueError, 'mismatched'):
             release.unpack(self.archive(), Path(temp), self.record)
+
+    def test_only_verified_bundle_is_activated(self):
+        names = sorted(n for n in self.record['files'] if n.startswith('assets/site-'))
+        spec = cdn.plan(self.record['files'], names)
+        receipt = self.base / 'published.sha256'
+        output = self.base / 'outputs'
+        for upload, digest, enabled in [('skipped', 'old', False),
+                                        ('success', 'old', True),
+                                        ('skipped', spec['bundle'], True)]:
+            with self.subTest(upload=upload, digest=digest), patch.object(cdn, 'RECEIPT', receipt), \
+                 patch.object(release, 'Path', return_value=self.dist), \
+                 patch.dict(os.environ, STAGING_CDN_UPLOADED=upload, GITHUB_OUTPUT=str(output)):
+                receipt.write_text(digest + '\n')
+                (self.dist / cdn.RECIPE).write_text(json.dumps(names))
+                with redirect_stdout(io.StringIO()) as log:
+                    release.manifest(self.sha, '1')
+                self.assertEqual(log.getvalue().startswith('::warning::'), not enabled)
+                self.assertFalse((self.dist / cdn.RECIPE).exists())
+                record = json.loads((self.dist / 'release.json').read_text())
+                self.assertEqual(record.get('cdn'), spec if enabled else None)
+                self.assertEqual(output.read_text().splitlines()[-1], 'asset_base=' + (cdn.base(spec) if enabled else '/'))
+
+    def test_cdn_does_not_rewrite_admin(self):
+        names = sorted(n for n in self.record['files'] if n.startswith('assets/site-'))
+        spec = cdn.plan(self.record['files'], names)
+        release.prepare(self.dist, self.sha, 1, spec)
+        dest = self.base / 'releases' / self.sha
+        self.assertIn(cdn.base(spec), (dest / 'index.html').read_text())
+        self.assertNotIn(cdn.HOST, (dest / 'admin/index.html').read_text())
+        self.assertIn('src="/assets/admin-', (dest / 'admin/index.html').read_text())
+        self.assertEqual(json.loads((dest/'frontend.json').read_text())['cdn_objects'], len(names))
+
+    def test_unexpected_same_origin_fallback_rejected_by_ci(self):
+        receipt = dict(environment='staging', branch='dev', frontend_revision=self.sha)
+        with patch.object(verify, 'data', return_value=receipt), patch.object(verify, 'backend'), \
+             patch.dict(os.environ, EXPECTED_ASSET_BASE='https://static.goldbach.tech/assets/site/staging/'), \
+             self.assertRaisesRegex(ValueError, 'asset base'):
+            verify.check(self.sha)
 
     def test_does_not_switch_if_dev_advances(self):
         release.switch('current', self.old)

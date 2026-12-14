@@ -1,7 +1,9 @@
+import base64
 from contextlib import redirect_stdout
 import io
 import json
 import os
+import subprocess
 from pathlib import Path
 import tarfile
 import tempfile
@@ -141,6 +143,28 @@ class StagingTests(unittest.TestCase):
         with patch.object(release, 'download') as fetch:
             release.update()
             fetch.assert_not_called()
+
+    def test_manifest_timeout_uses_rate_limited_contents_api(self):
+        data = json.dumps(self.record).encode()
+        item = dict(type='file', path='release.json', size=len(data), encoding='base64',
+                    content=base64.encodebytes(data).decode())
+        with patch.object(release, 'download', side_effect=subprocess.CalledProcessError(28, 'curl')), \
+             patch.object(release, 'api', return_value=item) as api:
+            self.assertEqual(release.latest_release(), self.record)
+            self.assertIsNone(release.latest_release())
+            api.assert_called_once_with('/contents/release.json?ref=staging-dist')
+
+    def test_bad_manifest_does_not_trigger_another_source(self):
+        with patch.object(release, 'download', return_value=b'not json'), patch.object(release, 'api') as api:
+            with self.assertRaises(ValueError):
+                release.latest_release()
+            api.assert_not_called()
+
+    def test_reject_incomplete_fallback(self):
+        item = dict(type='file', path='release.json', size=17, encoding='base64', content='e30=')
+        with patch.object(release, 'download', side_effect=subprocess.CalledProcessError(28, 'curl')), \
+             patch.object(release, 'api', return_value=item), self.assertRaisesRegex(ValueError, 'Truncated'):
+            release.latest_release()
 
     def test_production_health_is_not_accepted(self):
         with patch.object(verify, 'data', return_value=dict(status='ok', environment='production')):

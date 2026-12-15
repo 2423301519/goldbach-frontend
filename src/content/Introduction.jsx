@@ -206,47 +206,51 @@ export function RankingCopy() {
   )
 }
 
-export function RankingLinks() {
+export function RankingLinks({ topic }) {
   return lang === 'zh' ? (
     <>
       <div className="rankings-links">
-        <button type="button" className="button button-primary" id="share-card-button" data-goldbach-only="">
-          生成我的战绩分享图
+        <button type="button" className="button button-primary" id="share-card-button">
+          分享战绩
         </button>
-        <a
-          className="text-link"
-          data-goldbach-only=""
-          data-click-track="zhihu-question"
-          data-partner-id="zhihu"
-          data-placement-id="participate_discussion"
-          data-destination-id="q2108591052059665116"
-          href="https://www.zhihu.com/question/2108591052059665116"
-          target="_blank"
-          rel="noopener"
-        >
-          到知乎讨论 <span aria-hidden="true">↗</span>
-        </a>
+        {!topic && (
+          <a
+            className="text-link"
+            data-goldbach-only=""
+            data-click-track="zhihu-question"
+            data-partner-id="zhihu"
+            data-placement-id="participate_discussion"
+            data-destination-id="q2108591052059665116"
+            href="https://www.zhihu.com/question/2108591052059665116"
+            target="_blank"
+            rel="noopener"
+          >
+            到知乎讨论 <span aria-hidden="true">↗</span>
+          </a>
+        )}
       </div>
     </>
   ) : (
     <>
       <div className="rankings-links">
-        <button type="button" className="button button-primary" id="share-card-button" data-goldbach-only="">
-          Generate my results card
+        <button type="button" className="button button-primary" id="share-card-button">
+          Share my results
         </button>
-        <a
-          className="text-link"
-          data-goldbach-only=""
-          data-click-track="zhihu-question"
-          data-partner-id="zhihu"
-          data-placement-id="participate_discussion"
-          data-destination-id="q2108591052059665116"
-          href="https://www.zhihu.com/question/2108591052059665116"
-          target="_blank"
-          rel="noopener"
-        >
-          Discuss on Zhihu <span aria-hidden="true">↗</span>
-        </a>
+        {!topic && (
+          <a
+            className="text-link"
+            data-goldbach-only=""
+            data-click-track="zhihu-question"
+            data-partner-id="zhihu"
+            data-placement-id="participate_discussion"
+            data-destination-id="q2108591052059665116"
+            href="https://www.zhihu.com/question/2108591052059665116"
+            target="_blank"
+            rel="noopener"
+          >
+            Discuss on Zhihu <span aria-hidden="true">↗</span>
+          </a>
+        )}
       </div>
     </>
   )

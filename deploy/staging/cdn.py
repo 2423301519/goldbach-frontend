@@ -61,6 +61,8 @@ def normalize(dist):
         html = re.sub(r'(\b(?:src|href)=")' + re.escape(prefix), r'\1/', p.read_text())
         require('"/' + manifest[entry]['file'] + '"' in html, f'Unexpected {entry}')
         p.write_text(html)
+    # Staging already serves /favicon.ico via web, outside the static release inventory.
+    (dist / 'favicon.ico').unlink(missing_ok=True)
     (dist / RECIPE).write_text(json.dumps(names) + '\n')
     (dist / '.vite/manifest.json').unlink()
     (dist / '.vite').rmdir()

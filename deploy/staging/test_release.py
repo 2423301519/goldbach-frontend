@@ -52,6 +52,17 @@ class StagingTests(unittest.TestCase):
                 out.addfile(tarfile.TarInfo(extra))
         return archive
 
+    def test_staging_leaves_favicon_to_web(self):
+        (self.dist / 'favicon.ico').write_bytes(b'icon')
+        (self.dist / '.vite').mkdir()
+        (self.dist / '.vite/manifest.json').write_text(json.dumps({
+            'index.html': {'file': 'assets/site-A_3.js'},
+            'src/css/math.css': {'file': 'assets/site-A_3.css'},
+            'admin/index.html': {'file': 'assets/admin-A_3.js'},
+        }))
+        cdn.normalize(self.dist)
+        self.assertEqual(release.inventory(self.dist, allow_recipe=True), self.record['files'])
+
     def test_release_keeps_previous_assets_and_links_backend_badge(self):
         target = self.base / 'candidate'
         target.mkdir()

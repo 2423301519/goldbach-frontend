@@ -9,7 +9,6 @@
   },
   "scripts": {
     "dev": "vite",
-    "atlas:sync": "node scripts/refresh-atlas.mjs",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

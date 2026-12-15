@@ -52,16 +52,11 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 [atlas-data.mjs](src/js/atlas-data.mjs) 在地图进入视口后并行加载哥德巴赫的公共图结构及当前语言的文字。证明状态与任务分配不会写入静态文件。
 
 - **后台自动发布**　当 `/api/overview` 包含 `atlas` 时，[CDN 加载器](src/js/atlas-cdn.mjs) 按 `atlas.environment` 获取图结构和当前语言的 gzip 文件。生产环境（`production`）使用 `https://static.goldbach.tech/assets/site/prod/atlas/v1/`，预发环境（`staging`）使用 `https://static.goldbach.tech/assets/site/staging/atlas/v1/`。浏览器核对 SHA-256、数据长度和已证明数量后，按同一概览中的位图更新证明状态。只变更证明结果时复用已验证的文件，无需请求目录或任务分页。后端上传、CDN 设置和开关见 goldbach-web 的 `docs/atlas-cdn.md`。
-- **同源回退**　当 `atlas.origin` 为真时，CDN 读取超时、请求失败或摘要不符会改向 `/api/atlas?sha256=<摘要>` 补取失败的文件。客户端等待 CDN 最多 3 秒，失败后 30 秒内跳过故障 CDN。概览仅提供 `atlas_origin` 时，直接请求同源文件。已验证的图层在内存中复用，同一文件的并发读取共用一次传输。源站返回 429、5xx 或超时后，界面提示稍后重试，避免继续请求目录和分页。
-- **兼容路径**　旧后端、无可用地图版本、同源文件已撤下或浏览器缺少 Web Crypto 时，仍使用 [src/data](src/data) 随前端构建的按语言索引。首开时向同源 `api/catalogue-status?view=compact&known_manifest=…` 校验目录。版本一致时只需这一次动态请求。目录发生变化时，客户端按最新清单移除已撤下的条目，串行读取包含新增或命题变更的 `api/task-page`。其余研究台仍按需读取各自的分页接口。
+- **差量补齐**　概览提供 `atlas_delta` 时，先完整校验 CDN 底图和当前语言。只有新增 1 到 48 条引理且其余内容及顺序不变时，才向 `/api/atlas-delta?sha256=<摘要>` 请求一个补丁。上限为压缩后 32 KiB、解压后 256 KiB。相同文件共享并发请求，验证通过后在内存复用。
+- **失败处理**　没有 CDN 版本、只有 `atlas_origin`、下载超时或校验失败时，地图区域直接提示不可用。前端不向源站下载整图，不查询目录或批量读取引理分页。手动重试只重新下载缺少的 CDN 图层。补丁失败时等待下次正常概览更新。使用 HTTPS 或本机 localhost 打开页面以启用浏览器的 SHA-256 校验。
+- **发布顺序**　先确认后端的 `/api/overview?lang=zh` 已返回 `atlas` 或可用的 `atlas_delta`，再发布前端。前端构建无需同步官网任务列表。其他研究台沿用各自的分页接口。
 
 蓝色路径表示上游前提，金色路径表示下游引用。展开图按最短依赖层级排列，分方向按编号去重，保留外部引用。紫色虚线单独展示拆题所属原命题（`route_parent`），不计为证明依赖。「只看有路径」依据公开的 `depends_on` 连线筛选。关闭背景连线仍可在悬停时查看路径。
-
-### 更新与发布备用索引
-
-- 使用 `npm run atlas:sync` 同步官网公开目录。可用 `npm run atlas:sync -- http://127.0.0.1:8000` 指定公开数据服务。每个变化页只读一次，同时提取两种语言。连续变动时最多尝试三轮，未能核对同一版本时会报错并保留原索引。
-- 目录发布版本 `catalogue_revision` 变化时会重新读取所有页。如果仅修改了依赖、路线或译文且版本和命题哈希都没变，用 `npm run atlas:sync -- --full` 重建。普通 `npm run build`、`npm run check` 使用本地文件。
-- 正式仓库推送到 `dev` 后，工作流在预发构建前同步一次。晋级生产时直接复用预发的分片，确保两次构建的 CDN 摘要一致。详见[预发流程](deploy/staging/README.md)。
 
 布局与绘制见 [atlas-layout.mjs](src/js/atlas-layout.mjs) 和 [atlas-canvas.mjs](src/js/atlas-canvas.mjs)。
 

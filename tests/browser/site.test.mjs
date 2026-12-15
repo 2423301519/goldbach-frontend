@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { test, before, after } from 'node:test'
-import { gzipSync } from 'node:zlib'
 import { loadEnv, preview } from 'vite'
 import { chromium } from 'playwright-core'
-import { readIndex } from '../../scripts/refresh-atlas.mjs'
-import { atlasEntry } from '../../src/js/atlas-data.mjs'
 import { atlasGraph, atlasLayout } from '../../src/js/atlas-layout.mjs'
 import { mockAtlas, mockBackend, overview, task } from './fixtures.mjs'
 
@@ -190,76 +186,29 @@ function connectedRoutes(page) {
   )
 }
 
-test('an aligned atlas uses only shared structure, active language and a single status check', async (t) => {
-  const { manifest_sha256, nodes } = await readIndex()
+test('a large atlas downloads only shared structure and the active language from the CDN', async (t) => {
   for (const [lang, width] of [
     ['zh', 1440],
     ['en', 390],
   ]) {
-    const chunks = new Set()
-    const checks = []
+    let fixture
     const { page } = await visit(t, '/?lang=' + lang + '#lemmas', width, async (p) => {
-      await mockAtlas(p)
-      p.on('request', (request) => {
-        const { pathname, searchParams } = new URL(request.url())
-        const part = pathname.match(/\/assets\/goldbach-(core|zh|en)-/)
-        if (part) chunks.add(part[1])
-        if (pathname === '/api/catalogue-status') checks.push(searchParams.get('known_manifest'))
-        if (pathname === '/api/task-page') checks.push('unexpected page')
-      })
-      await p.route('**/api/catalogue-status?**', (route) =>
-        route.fulfill({ json: { manifest_sha256, proved: [0] } }),
-      )
+      fixture = await mockAtlas(p, { scale: 340 })
     })
-    await page.locator('canvas.atlas-canvas[data-lemmas="' + nodes.length + '"]').waitFor()
-    assert.deepEqual(chunks, new Set(['core', lang]))
-    assert.deepEqual(checks, [manifest_sha256])
+    const { atlas, transfers } = fixture
+    assert.ok(atlas.count > 9000)
+    await page.locator('canvas.atlas-canvas[data-lemmas="' + atlas.count + '"]').waitFor()
+    assert.deepEqual(transfers.sort(), [atlas.core, atlas[lang]].sort())
   }
 })
 
-async function mockAtlasFiles(page, atlas) {
-  const files = new Map()
-  const add = (rows) => {
-    const bytes = gzipSync(JSON.stringify(rows))
-    const hash = createHash('sha256').update(bytes).digest('hex')
-    files.set(hash, bytes)
-    return hash
-  }
-  const gaps = await mockAtlas(page, atlas)
-  const rows = gaps.map((gap) => atlasEntry(gap, 'zh'))
-  const proofs = Buffer.alloc(Math.ceil(rows.length / 8))
-  rows.forEach((row, i) => {
-    if (row.proved) proofs[i >> 3] |= 1 << (i & 7)
-  })
-  atlas.count = rows.length
-  atlas.core = add(rows.map(({ text, proved, ...node }) => node))
-  atlas.zh = add(rows.map((row) => row.text))
-  atlas.en = add(rows.map((row) => 'Lemma ' + row.id))
-  atlas.proofs = proofs.toString('base64')
-  return files
-}
-
 test('live atlas uses CDN data and updates a pinned verdict when totals are unchanged', async (t) => {
-  const atlas = { v: 1, environment: 'staging' }
-  const cdn = 'https://static.goldbach.tech/assets/site/staging/atlas/v1/'
-  const downloads = []
+  let fixture
   const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
     await p.clock.install()
-    const files = await mockAtlasFiles(p, atlas)
-    p.on('request', (request) => {
-      const { pathname } = new URL(request.url())
-      if (/\/api\/(task-page|catalogue-status)|\/assets\/goldbach-/.test(pathname)) downloads.push(pathname)
-    })
-    await p.route(cdn + '*', (route) => {
-      const hash = route.request().url().slice(cdn.length, -3)
-      downloads.push(hash)
-      return route.fulfill({
-        body: files.get(hash),
-        contentType: 'application/octet-stream',
-        headers: { 'access-control-allow-origin': '*' },
-      })
-    })
+    fixture = await mockAtlas(p)
   })
+  const { atlas, transfers } = fixture
   await page.locator('canvas.atlas-canvas[data-lemmas="27"]').waitFor()
   await page.locator('#rm-search').fill(task.id)
   await page.locator(`button[data-lemma-id="${task.id}"]`).click()
@@ -270,43 +219,72 @@ test('live atlas uses CDN data and updates a pinned verdict when totals are unch
   atlas.proofs = proofs.toString('base64')
   await page.clock.fastForward(121000)
   await page.locator('.atlas-detail [data-status=proved]').waitFor()
-  assert.deepEqual(downloads.sort(), [atlas.core, atlas.zh].sort())
+  assert.deepEqual(transfers.sort(), [atlas.core, atlas.zh].sort())
 })
 
-test('a partial CDN outage retries only the missing file and respects a busy origin', async (t) => {
-  const atlas = { v: 1, environment: 'staging', origin: true }
-  const cdn = 'https://static.goldbach.tech/assets/site/staging/atlas/v1/'
-  const remote = []
-  const local = []
+test('a missing CDN descriptor or an origin-only receipt never starts a map download', async (t) => {
+  for (const descriptor of [null, 'atlas_origin']) {
+    let fixture
+    const { page } = await visit(t, '/?lang=zh#lemmas', 390, async (p) => {
+      fixture = await mockAtlas(p, { descriptor })
+    })
+    await page.locator('.atlas-loading').filter({ hasText: '地图' }).waitFor()
+    assert.equal(await page.locator('canvas.atlas-canvas').count(), 0)
+    assert.deepEqual(fixture.transfers, [])
+  }
+})
+
+test('a partial CDN outage shows an error and manual retry stays on the CDN', async (t) => {
+  let fixture
   const { page } = await visit(t, '/?lang=zh#lemmas', 390, async (p) => {
-    const files = await mockAtlasFiles(p, atlas)
-    const headers = { 'access-control-allow-origin': '*' }
-    p.on('request', (request) => {
-      const { pathname, searchParams } = new URL(request.url())
-      if (/^\/api\/(atlas|catalogue-status|task-page)$/.test(pathname))
-        local.push(searchParams.get('sha256') || pathname)
-    })
-    await p.route(cdn + '*', (route) => {
-      const hash = route.request().url().slice(cdn.length, -3)
-      remote.push(hash)
-      if (hash === atlas.zh) return route.fulfill({ status: 502, headers })
-      return route.fulfill({ body: files.get(hash), contentType: 'application/octet-stream', headers })
-    })
-    let busy = true
-    await p.route('**/api/atlas?**', (route) => {
-      if (busy) {
-        busy = false
-        return route.fulfill({ status: 503 })
-      }
-      return route.fulfill({ body: files.get(atlas.zh), contentType: 'application/octet-stream' })
-    })
+    await p.clock.install()
+    fixture = await mockAtlas(p)
+    await p.route(
+      '**/' + fixture.atlas.zh + '.gz',
+      (route) => route.fulfill({ status: 502, headers: { 'access-control-allow-origin': '*' } }),
+      { times: 1 },
+    )
   })
-  await page.getByText('地图服务繁忙，请稍后重试。').waitFor()
-  assert.deepEqual(local, [atlas.zh])
-  await page.locator('.atlas-loading button').click()
+  const { atlas, transfers } = fixture
+  const failure = page.locator('.atlas-loading').filter({ hasText: '地图' })
+  const retry = failure.getByRole('button', { name: '重试' })
+  await retry.waitFor()
+  await page.clock.fastForward(5000)
+  assert.equal(await page.locator('canvas.atlas-canvas').count(), 0)
+  assert.deepEqual(transfers.sort(), [atlas.core, atlas.zh].sort())
+  await retry.click()
   await page.locator('canvas.atlas-canvas[data-lemmas="27"]').waitFor()
-  assert.deepEqual(local, [atlas.zh, atlas.zh])
-  assert.deepEqual(remote.sort(), [atlas.core, atlas.zh].sort())
+  assert.deepEqual(transfers.sort(), [atlas.core, atlas.zh, atlas.zh].sort())
+})
+
+test('only a verified CDN baseline permits one request for the advertised atlas delta', async (t) => {
+  let fixture
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    fixture = await mockAtlas(p, { descriptor: 'atlas_delta' })
+    // A 200 response with the wrong hash is not a usable baseline.
+    await p.route(
+      '**/' + fixture.atlas.zh + '.gz',
+      (route) =>
+        route.fulfill({
+          body: 'invalid layer',
+          contentType: 'application/octet-stream',
+          headers: { 'access-control-allow-origin': '*' },
+        }),
+      { times: 1 },
+    )
+  })
+  const { atlas, rows, transfers } = fixture
+  const retry = page
+    .locator('.atlas-loading')
+    .filter({ hasText: '地图' })
+    .getByRole('button', { name: '重试' })
+  await retry.waitFor()
+  assert.deepEqual(transfers.slice().sort(), [atlas.core, atlas.zh].sort())
+  await retry.click()
+  await page.locator('canvas.atlas-canvas[data-lemmas="27"]').waitFor()
+  await page.locator('#rm-search').fill('新增引理')
+  await page.locator(`button[data-lemma-id="${rows.at(-1).id}"]`).waitFor()
+  assert.deepEqual(transfers.slice(2), [atlas.zh, '/api/atlas-delta?sha256=' + atlas.delta])
 })
 
 test('Goldbach opens the complete lemma atlas and lets readers inspect a lemma in place', async (t) => {
@@ -351,14 +329,13 @@ test('Goldbach opens the complete lemma atlas and lets readers inspect a lemma i
 })
 
 test('hover shows both directions through indirect lemma dependencies even with reduced motion', async (t) => {
-  let gaps
+  let rows
   const { page, requests } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
-    gaps = await mockAtlas(p)
+    rows = (await mockAtlas(p)).rows
   })
   const canvas = page.locator('canvas.atlas-canvas')
   await canvas.waitFor()
   assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
-  const rows = gaps.map((gap) => atlasEntry(gap, 'zh'))
   const programs = new Map(rows.map(({ program }) => [program, program]))
   const graph = atlasGraph(rows, programs, new Map())
   const [width, height] = await canvas.evaluate((el) => [el.clientWidth, el.clientHeight])

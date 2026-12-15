@@ -537,6 +537,7 @@ export default function MapBoard({
         {atlas ? (
           <div className="rm-visual" data-motion={motion}>
             <LemmaAtlas
+              openGuide={openGuide}
               overview={overview}
               programs={programs}
               openGap={openGap}

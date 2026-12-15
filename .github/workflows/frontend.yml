@@ -28,37 +28,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Sync the public Goldbach index once before staging
-        if: >-
-          github.repository == 'Goldbach-Proofs/goldbach-frontend' &&
-          github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        run: npm run atlas:sync
-      # Each promotion rebuilds the frontend. Reuse the exact staged graph even if
-      # new lemmas have appeared since dev was published, keeping the CDN digest stable.
-      - name: Read the staged asset inventory for promotion
-        id: staged
-        if: >-
-          github.repository == 'Goldbach-Proofs/goldbach-frontend' &&
-          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-           (github.base_ref == 'main' && github.head_ref == 'dev' &&
-            github.event.pull_request.head.repo.full_name == github.repository &&
-            !github.event.pull_request.draft))
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: staging-dist
-          path: staged
-          persist-credentials: false
-      - name: Restore the checked public atlas from staging
-        if: steps.staged.outcome == 'success'
-        env:
-          STAGED_REVISION: ${{ github.event.pull_request.head.sha }}
-        run: python3 deploy/staging/atlas.py restore staged "$STAGED_REVISION"
       - name: Test the same relative build that staging will serve
         run: |
           npm test
           npm run build -- --base=./ --manifest
           python3 deploy/staging/cdn.py dist
-          python3 deploy/staging/atlas.py check dist
           npm run test:e2e
       - run: python3 -m unittest discover -s deploy/staging -p 'test_*.py'
       - run: python3 -m unittest discover -s deploy/production -p 'test_*.py'

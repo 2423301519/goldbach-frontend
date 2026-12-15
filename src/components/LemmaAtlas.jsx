@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { lang, locale, topic, tr } from '../js/config.mjs'
 import { AtlasVersionError, loadAtlas } from '../js/atlas-data.mjs'
-import { AtlasBusyError, atlasDescriptor } from '../js/atlas-cdn.mjs'
+import { AtlasDeltaError, atlasDescriptor } from '../js/atlas-cdn.mjs'
 import { atlasGraph, atlasLayout, searchAtlas, traceAtlas } from '../js/atlas-layout.mjs'
 import { fitFocus, maxZoom } from '../js/atlas-camera.mjs'
 import { mountAtlas } from '../js/atlas-canvas.mjs'
@@ -610,7 +610,7 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   )
 }
 
-export function LemmaAtlas({ overview, programs, visible, ...props }) {
+export function LemmaAtlas({ overview, programs, visible, openGuide, ...props }) {
   const [progress, setProgress] = useState(null)
   const atlas = topic ? null : atlasDescriptor(overview)
   const { data, error, isError, refetch, isFetching } = useQuery({
@@ -623,7 +623,7 @@ export function LemmaAtlas({ overview, programs, visible, ...props }) {
       overview.counts.accepted,
       atlas,
     ],
-    enabled: visible,
+    enabled: (query) => visible && (!!topic || (!!atlas && query.state.status !== 'error')),
     queryFn: ({ signal }) =>
       loadAtlas({
         topic,
@@ -637,10 +637,17 @@ export function LemmaAtlas({ overview, programs, visible, ...props }) {
     // previous graph while new files load: a lemma may have been withdrawn.
     placeholderData: (previous, query) => {
       const prior = query?.queryKey.at(-1)
-      if (atlas?.core && prior?.core === atlas.core && prior[lang] === atlas[lang]) return previous
+      if (
+        atlas?.core &&
+        prior?.core === atlas.core &&
+        prior[lang] === atlas[lang] &&
+        prior.delta === atlas.delta &&
+        prior.count === atlas.count
+      )
+        return previous
     },
-    staleTime: 120000,
-    retry: (attempt, error) => attempt === 0 && error instanceof AtlasVersionError,
+    staleTime: topic ? 120000 : Infinity,
+    retry: (attempt, error) => !!topic && attempt === 0 && error instanceof AtlasVersionError,
   })
   const graph = useMemo(() => {
     if (!data) return null
@@ -651,25 +658,34 @@ export function LemmaAtlas({ overview, programs, visible, ...props }) {
     for (const [k, title] of programs) routes.set('program-' + k, title)
     return atlasGraph(data, programs, routes, !topic)
   }, [data, programs, overview.tracks])
+  const unavailable = !topic && (!atlas || !globalThis.crypto?.subtle)
+  if (!graph && (unavailable || (isError && !isFetching))) {
+    const waiting = unavailable || error instanceof AtlasDeltaError
+    const message = topic
+      ? tr('引理清单暂时无法同步。', 'The catalogue could not be synced.')
+      : !globalThis.crypto?.subtle
+        ? tr('请使用 HTTPS 打开页面以验证地图文件。', 'Open this page over HTTPS to verify the map files.')
+        : waiting
+          ? tr('引理地图暂时不可用，请稍后再看。', 'The lemma map is unavailable. Please check back shortly.')
+          : tr('引理地图加载失败，请稍后重试。', 'The lemma map could not be loaded. Please try again later.')
+    return (
+      <div className="atlas atlas-loading" role="alert">
+        <Scan size={32} aria-hidden="true" />
+        <span>{message}</span>
+        <button type="button" onClick={waiting ? openGuide : () => refetch()}>
+          {waiting ? tr('查看路线导览', 'Browse routes') : tr('重试', 'Retry')}
+        </button>
+      </div>
+    )
+  }
   if (!graph)
     return (
       <div className="atlas atlas-loading" role="status">
         <Scan size={32} />
-        {isError && !isFetching ? (
-          <>
-            {error instanceof AtlasBusyError
-              ? tr('地图服务繁忙，请稍后重试。', 'The map service is busy. Please try again shortly.')
-              : tr('引理清单暂时无法同步。', 'The catalogue could not be synced.')}{' '}
-            <button type="button" onClick={() => refetch()}>
-              {tr('重试', 'Retry')}
-            </button>
-          </>
-        ) : (
-          <span>
-            {tr('正在载入引理全图', 'Loading the lemma atlas')}{' '}
-            {progress ? progress.map(fmt).join(' / ') : fmt(overview.counts.published)}
-          </span>
-        )}
+        <span>
+          {tr('正在载入引理全图', 'Loading the lemma atlas')}{' '}
+          {progress ? progress.map(fmt).join(' / ') : fmt(overview.counts.published)}
+        </span>
       </div>
     )
   return <AtlasPlot graph={graph} programs={programs} {...props} />

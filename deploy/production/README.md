@@ -1,6 +1,6 @@
 # 生产前台静态资源
 
-本流程只发布 Vite 前台资源。生产 HTML、管理台、同源脚本、主站和镜像路由、Web 槽位、Nginx 与 DNS 仍由原服务管理。打开符合条件的 PR 就可能在生产 CDN 创建公开资源。需要提前讨论的版本请先使用草稿 PR。
+符合条件的 dev → main PR 只准备和验证 CDN 对象。合入 main 后独立发布 www.goldbach.tech 公开页面，其他 Host、镜像、管理台和 API 仍由原服务处理。入口发布不切 Web 槽位，不重启 Web，不改 DNS。打开符合条件的 PR 就可能在生产 CDN 创建公开资源。需要提前讨论的版本请先使用草稿 PR。
 
 ## 发布条件
 
@@ -10,9 +10,17 @@
 4. 验证后写入北京桶 `goldbach-web/assets/site/prod/<资源 SHA-256>/`。使用 Content-MD5、禁止覆盖请求头和一年不可变缓存，遇到拒绝授权时终止。只有 409 FileAlreadyExists 可以进入复用检查。已验收的同一包只做回读。未授予删除、刷新或改入口的任务。禁止覆盖头受[桶版本控制状态](https://help.aliyun.com/zh/oss/developer-reference/putobject)影响。
 5. 生产机和 `production/cdn-readback` 分别以 `https://www.goldbach.tech` 为 Origin 完整回读。检查 200、禁止跳转、SHA-256、MIME、CORS 和缓存头。CI 会等待独立发布器最多约 14 分钟，成功后保留 `production-readback` 报告 30 天。
 
+## main 入口
+
+1. 仅 main 推送在 CDN 回读成功后执行 `production/entry`，从本次已测试的构建生成 `entry.json`，只包含入口、公开资源清单和偏好脚本。独立的 `production-dist` 分支用于传递这个小文件。Actions 归档名固定了提交和文件摘要。不要将这个分支合并到源码分支。
+2. 原资源定时器看到 `production/live` 后校验运行、分支、清单和摘要，再次读取 CDN 和 Web 公开目录，生成中英文页面和同源偏好脚本。仅当 main 及运行批次仍匹配才原子更新 `current`。主机公网检查失败时恢复原指针。CI 独立确认版本、六类页面、脚本、旧版和健康状态。合并完成后以 `production/live` 通过为准。
+3. 一次性在 Nginx 的 http 上下文加载 [nginx-map.conf](nginx-map.conf)，在主站 HTTPS server 的 research-changes 正则之前加载 [nginx-entry.inc](nginx-entry.inc)，配置测试通过后再平滑加载。以后的前端发版无需重载 Nginx。只拦截主站明确列出的 GET/HEAD 文档，先由原 Web 判断页面状态并保留续期响应。缺少文件、未识别的 Web 响应、维护、交接和错误路径均回原服务。后续灰度可扩展这一处选择策略，目前只用 main 和旧版两个选择。
+
+在生产机快速退回旧版，执行 `sudo touch /var/lib/goldbach-frontend-live/hold`，再检查首页、镜像和健康状态。该标记同时阻止新入口晋级。单次查看旧版可访问 `/?entry=legacy`。排障后核对 current 及 previous 的目标和已验收的 main 版本，再用 `sudo rm /var/lib/goldbach-frontend-live/hold` 恢复 current。若 CI 已超时，重新运行 main 失败检查。保留原 Web 和历史哈希对象。不要用数据库或 Web 切槽回退前端。
+
 ## 独立部署
 
-将审核后的 `assets.py`、`publisher.py`、`compose.yaml` 安装到 `/usr/local/lib/goldbach-frontend-assets/production/`，将同一次审核的 [cdn.py](../staging/cdn.py) 安装到相邻的 `staging/`。代码由 root 持有，运行用户只读。创建 `/var/lib/goldbach-frontend-assets`，仅允许生产资源容器的 UID/GID 写入。安装同目录的 service 和 timer 到 systemd，先执行容器的 `--check` 检查，再启用 timer。脚本升级和主机安装需要单独审核。
+将审核后的 `assets.py`、`publisher.py`、`promote.py`、`entry.py`、`compose.yaml` 安装到 `/usr/local/lib/goldbach-frontend-assets/production/`，将同一次审核的 [cdn.py](../staging/cdn.py) 安装到相邻的 `staging/`。代码由 root 持有，运行用户只读。创建容器 UID/GID 持有的私有状态目录 `/var/lib/goldbach-frontend-assets` 和公开文件目录 `/var/lib/goldbach-frontend-live`（0755）。安装同目录的 service 和 timer 到 systemd，先执行容器的 `--check` 检查，再启用 timer。脚本升级和主机安装需要单独审核。
 
 Compose 使用现有生产运行镜像和主机环境文件，仅给发布容器传递列明的 OSS 变量，支持环境变量形式的发布身份和可选会话令牌。建议给独立发布身份限定 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/prod/*`。脚本中的路径限制无法收窄既有云端授权。容器不挂载 Web 服务目录、数据库、路由套接字或 Docker 套接字。宿主机从公共 GitHub API 获取任务，避免在故障时频繁手动重试耗尽匿名额度。
 
@@ -26,7 +34,7 @@ sudo journalctl -u goldbach-frontend-assets.service -n 30 --no-pager
 
 日志中的 `Poll` 记录扫描结果和最近的发布运行号，`Run` 显示各任务状态。缺少成功的计划、清单或预发健康检查时，等待下一次自动轮询。用 `LastTriggerUSec` 和 service 启动时间核对触发方式，再按运行号查找 `Production PUT`、`CDN OK` 和 `Verified run`。同一运行及尝试次数重复出现时会复用已验证的回执。
 
-回执位于独立状态目录的 `verified.json`，仅在生产机完整回读成功后原子更新。如果资源未齐，先核对预发版本、CI 状态和发布器日志，再重跑失败检查。需要暂停时停止独立 timer 及其 service，保留已发布的哈希目录。暂停不会切换 Web 槽位。
+资源回执位于独立状态目录的 `verified.json`，仅在生产机完整回读成功后原子更新。入口版本另看 `current` 和公网 HTML 的 `frontend-revision`。如果资源未齐，先核对预发版本、CI 状态和发布器日志，再重跑失败检查。暂停定时器不会改变当前入口。
 
 ## 本地只读核验
 

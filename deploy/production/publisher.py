@@ -13,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
 import assets
+import promote
 from assets import cdn, require
 
 REPO = 'Goldbach-Proofs/goldbach-frontend'
@@ -102,6 +103,18 @@ def candidate(run):
     print(f"Run {run['id']} checks={checks} plan={plan} readback={readback}", flush=True)
     if checks != 'success' or plan != 'success':
         print(f"Wait/skip run {run['id']}: required jobs not successful", flush=True)
+        return None
+    if run['event'] == 'push' and readback == 'success':
+        if state('production/entry') == 'success' and state('production/live') in ('queued', 'pending', 'in_progress'):
+            def confirm():
+                check_ref(run, 0, before_write=True)
+                current = api(path + '?phase=entry')
+                require(eligible(current) and all(current[k] == run[k] for k in
+                        ('id', 'run_attempt', 'event', 'head_branch', 'head_sha')), 'Main workflow changed')
+
+            promote.main_entry(run, api, get, confirm)
+        else:
+            print(f"Wait/skip main entry={state('production/entry')} live={state('production/live')}", flush=True)
         return None
     # The plan artifact is the handoff. The consumer may still be queued or unlisted.
     if readback not in ('missing', 'queued', 'pending', 'in_progress'):
@@ -219,7 +232,8 @@ def publish(record, content):
 
 def process(run):
     previous = json.loads(STAMP.read_text()) if STAMP.exists() else {}
-    if (previous.get('run_id'), previous.get('attempt'), previous.get('revision')) == (
+    # A main run still has an independent entry step after successful asset verification.
+    if run['event'] != 'push' and (previous.get('run_id'), previous.get('attempt'), previous.get('revision')) == (
             run['id'], run['run_attempt'], run['head_sha']):
         print(f"Skip run {run['id']} attempt {run['run_attempt']}: already verified", flush=True)
         return

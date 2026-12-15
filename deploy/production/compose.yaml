@@ -22,5 +22,6 @@ services:
     volumes:
       - /usr/local/lib/goldbach-frontend-assets:/publisher:ro
       - /var/lib/goldbach-frontend-assets:/state:rw
+      - /var/lib/goldbach-frontend-live:/entry:rw
     working_dir: /publisher/production
     entrypoint: ["python", "-EsBu", "/publisher/production/publisher.py"]

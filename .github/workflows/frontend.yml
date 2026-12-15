@@ -108,6 +108,49 @@ jobs:
           retention-days: 30
           overwrite: true
 
+  entry:
+    name: production/entry
+    needs: readback
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Goldbach-Proofs/goldbach-frontend'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      name: ${{ steps.publish.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: frontend
+          path: dist
+      - id: publish
+        run: bash deploy/production/publish-entry.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.publish.outputs.name }}
+          path: entry.json
+          if-no-files-found: error
+          retention-days: 30
+
+  live:
+    name: production/live
+    needs: entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.entry.outputs.name }}
+          path: audit
+      - name: Confirm live main revision, CDN references, preferences and legacy entry
+        run: python3 deploy/production/entry.py verify audit/entry.json "$GITHUB_SHA" "$GITHUB_RUN_ID"
+
   cdn:
     name: staging/cdn-upload
     needs: checks

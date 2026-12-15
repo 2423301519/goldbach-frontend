@@ -7,12 +7,12 @@ location = /__staging/frontend.json {
     add_header X-Robots-Tag "noindex, nofollow" always;
 }
 
-location ~ ^/(?:community|problems(?:/[a-z0-9-]+)?)$ {
+location ~ ^/(?:community|ratings|problems(?:/[a-z0-9-]+)?)$ {
     absolute_redirect off;
     return 308 $uri/$is_args$args;
 }
 
-location ~ ^/(?:index\.html|community/|problems/(?:[a-z0-9-]+/)?|research-changes/?|versions/?)?$ {
+location ~ ^/(?:index\.html|community/|ratings/|problems/(?:[a-z0-9-]+/)?|research-changes/?|versions/?)?$ {
     root /var/lib/goldbach-frontend/current;
     try_files /index.html =503;
     add_header Cache-Control "no-store" always;

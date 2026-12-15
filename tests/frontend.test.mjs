@@ -1,15 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeOverview, tracksForMap } from '../src/js/overview.mjs'
+import { filterRoutes, mergeOverview, researchMap, tracksForMap } from '../src/js/overview.mjs'
+import { branchPaths, chainOf, layoutNetwork } from '../src/js/route-graph.mjs'
 import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
 import { homePrompt, strings } from '../src/js/config.mjs'
 import { loadTaskDetail, invalidateTaskDetail } from '../src/js/api.mjs'
+import { feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
 
 test('desk links preserve the requested lemma, language and graph state', () => {
   assert.deepEqual(routeFor('/problems/legendre/'), { page: 'desk', topic: 'legendre' })
   assert.equal(routeFor('/problems/legendre/api/task').page, 'missing')
   assert.equal(routeFor('/problems/').page, 'directory')
+  assert.equal(routeFor('/ratings/').page, 'ratings')
+  assert.equal(routeFor('/', '?view=ratings&lang=zh').page, 'ratings')
   assert.equal(routeFor('/versions').page, 'versions')
   assert.equal(deskPath('goldbach'), '/')
   assert.equal(deskPath('abc'), '/problems/abc/')
@@ -35,6 +39,84 @@ test('map falls back to the other locale and ignores absent downstream routes', 
   assert.equal(tracks[0].title.en, '甲')
   assert.equal(tracks[1].title.zh, 'Second')
   assert.deepEqual(tracks[0].feeds, ['b'])
+})
+
+test('map filters match counts within the chosen area and keep navigation totals stable', () => {
+  const model = researchMap({
+    tracks: [
+      { id: 'weight', title: 'Prime weights', feeds: ['goal', 'removed', 'empty'] },
+      { id: 'goal', title: 'Target', feeds: ['weight'] },
+      { id: 'empty', title: 'No statements' },
+    ],
+    route_counts: {
+      weight: {
+        foundation: { total: 2, verified: 2 },
+        grh: { total: 4, verified: 1, open: 3, open_target: 1 },
+      },
+      goal: { foundation: { total: 2, open: 2 } },
+      empty: { grh: { total: 0 } },
+      __core: { grh: { total: 4 } },
+    },
+  })
+  const weight = model.byId.get('weight')
+  assert.deepEqual(weight.feeds, ['goal'])
+  assert.deepEqual(weight.upstream, ['goal'])
+  assert.equal(weight.counts.pct, 50)
+  assert.equal(weight.counts.total, 6)
+  assert.equal(model.core.total, 4)
+  assert.equal(model.goal.pct, 0)
+  const matches = (state, program = '', query = '') =>
+    filterRoutes(model.tracks, { state, program, query, lang: 'en' }).map((route) => route.id)
+  assert.deepEqual(matches('all'), ['weight', 'goal'])
+  assert.deepEqual(matches('open', 'foundation'), ['goal'])
+  assert.deepEqual(matches('target', 'foundation'), [])
+  assert.deepEqual(matches('target', 'grh', ' PRIME '), ['weight'])
+  assert.deepEqual(matches('all', '', 'goal'), ['goal'])
+})
+
+test('secondary desks reuse published summaries and translate links to map route IDs', () => {
+  const model = researchMap(
+    { tracks: [], route_counts: { 'program-a': { a: { total: 3 } }, 'program-b': { b: { total: 7 } } } },
+    new Map([
+      ['a', 'First'],
+      ['b', 'Second'],
+    ]),
+    [{ id: 'a', description: 'About the first route', feeds: [{ id: 'b' }] }],
+  )
+  assert.equal(model.tracks[0].description.en, 'About the first route')
+  assert.deepEqual(model.tracks[0].feeds, ['program-b'])
+  assert.deepEqual(model.tracks[1].upstream, ['program-a'])
+  assert.equal(model.tracks[1].title.zh, 'Second')
+})
+
+test('D3 preserves graph direction, excludes hidden edges and leaves the route snapshot intact', () => {
+  const tracks = [
+    { id: 'input', feeds: ['a', 'sibling'], upstream: [] },
+    { id: 'a', feeds: ['b'], upstream: ['input', 'b'] },
+    { id: 'b', feeds: ['a', 'output'], upstream: ['a'] },
+    { id: 'output', feeds: [], upstream: ['b'] },
+    { id: 'sibling', feeds: [], upstream: ['input'] },
+  ].map((t) => ({ ...t, counts: { total: 4 } }))
+  const model = { byId: new Map(tracks.map((t) => [t.id, t])) }
+  const before = structuredClone(tracks)
+  assert.deepEqual(chainOf(model, 'a'), new Set(['input', 'a', 'b', 'output']))
+  const graph = layoutNetwork(tracks.slice(0, 4), 720, 440)
+  assert.deepEqual(
+    graph.links.map(({ source, target }) => [source.id, target.id]),
+    [
+      ['input', 'a'],
+      ['a', 'b'],
+      ['b', 'a'],
+      ['b', 'output'],
+    ],
+  )
+  assert.deepEqual(tracks, before)
+  assert.ok(graph.nodes.every((node) => node.x > 0 && node.x < 720 && node.y > 0 && node.y < 440))
+  const single = layoutNetwork([tracks[3]], 320, 400)
+  assert.equal(single.nodes[0].x, 160)
+  assert.deepEqual(branchPaths([], true), [])
+  assert.equal(branchPaths(['input', 'a', 'b'], true).length, 3)
+  assert.ok(!branchPaths(['a'], false)[0].d.includes('NaN'))
 })
 
 test('ranking pagination handles both sources and stops on empty responses', () => {
@@ -80,4 +162,28 @@ test('task detail deduplicates in-flight requests, invalidates and retries error
   await assert.rejects(loadTaskDetail('L-test'))
   await loadTaskDetail('L-test')
   assert.equal(calls, 3)
+})
+
+test('rating summary badge and 100-char private feedback helpers normalize cleanly', () => {
+  const empty = ratingSummaryBadge(null)
+  assert.equal(empty.key, 'none')
+  assert.equal(empty.hasRatings, false)
+  const rated = ratingSummaryBadge({
+    rating_summary: {
+      rating_count: 5,
+      avg_stars: 4.6,
+      human_count: 3,
+      human_avg_stars: 4.67,
+      ai_count: 2,
+      ai_avg_stars: 4.5,
+      label_key: 'overwhelmingly_positive',
+      label_zh: '好评如潮',
+      label_en: 'Overwhelmingly Positive',
+    },
+  })
+  assert.equal(rated.key, 'overwhelmingly_positive')
+  assert.equal(rated.hasRatings, true)
+  assert.equal(rated.shortText, '★ 4.6 (5)')
+  assert.equal(normalizeFeedbackInput('  第一行\n\n第二行  '), '第一行 第二行')
+  assert.equal(feedbackCharLength('字'.repeat(100)), 100)
 })

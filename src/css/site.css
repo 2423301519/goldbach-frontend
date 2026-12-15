@@ -6,6 +6,7 @@
 @import './06-proof-desk-theme.css';
 @import './07-community-agents.css';
 @import './08-research-map.css';
+@import './research-guide.css';
 @import './09-fluid-layout.css';
 @import './10-responsive.css';
 @import './11-motion-dialogs.css';
@@ -14,4 +15,5 @@
 @import './share-card.css';
 @import './donations.css';
 @import './community-showcase.css';
+@import './ratings.css';
 @import './app.css';

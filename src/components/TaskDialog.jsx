@@ -21,18 +21,23 @@ import {
 import { renderMathIn } from '../js/latex.mjs'
 import { safeLink } from '../js/frontend.mjs'
 import { Failure, Formula, Loading, RunLink } from './Common'
+import { RatingLabelChip, TaskRatingPanel } from './RatingWidgets'
 
 export function Verdict({ gap }) {
   const { style, label } = gapStatus(gap)
   return <span className={'verdict' + (style ? ' verdict-' + style : '')}>{label}</span>
 }
 
-export function Badges({ gap, inline }) {
+export function Badges({ gap, inline, showNoRatings = false }) {
   const flag = hardFlagSummary(gap)
   const challenge = challengeOnlySummary(gap)
-  if (!flag && !challenge) return null
+  const hasRating = Number(gap?.rating_summary?.rating_count || 0) > 0
+  if (!flag && !challenge && !hasRating && !showNoRatings) return null
   return (
     <span className="hard-flag-inline">
+      {(hasRating || showNoRatings) && (
+        <RatingLabelChip summary={gap?.rating_summary} showScore={hasRating} alwaysShow={showNoRatings} />
+      )}
       {challenge && (
         <span className="challenge-only-chip" title={challenge.title}>
           {challenge.badge}
@@ -218,7 +223,7 @@ function Detail({ gap, programs }) {
       <div className="detail-identity">
         <code>{gap.id}</code>
         <Verdict gap={gap} />
-        <Badges gap={gap} />
+        <Badges gap={gap} showNoRatings />
       </div>
       <Formula as="h3">{localize(gap.plain_statement, lang)}</Formula>
       <Formula as="p" className="detail-context">
@@ -308,6 +313,7 @@ function Detail({ gap, programs }) {
               : strings.occupied}
         </p>
       )}
+      <TaskRatingPanel taskId={gap.id} initialSummary={gap.rating_summary} />
     </>
   )
 }

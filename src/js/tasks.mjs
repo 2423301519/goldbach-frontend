@@ -80,3 +80,81 @@ export function canHardFlag(gap) {
     gap && !gap.hard_flag && !gap.proved && !gap.resolved && !gap.refutation && !gap.claims_closed,
   )
 }
+
+export const RATING_FEEDBACK_MAX_CHARS = 100
+
+export const RATING_LABELS = {
+  none: { zh: '暂无评价', en: 'No ratings yet' },
+  well_reviewed: { zh: '评价颇多', en: 'Well Reviewed' },
+  overwhelmingly_positive: { zh: '好评如潮', en: 'Overwhelmingly Positive' },
+  mixed: { zh: '褒贬不一', en: 'Mixed' },
+  overwhelmingly_negative: { zh: '差评如潮', en: 'Overwhelmingly Negative' },
+}
+
+export const RATING_LABEL_KEYS = [
+  'overwhelmingly_positive',
+  'well_reviewed',
+  'mixed',
+  'overwhelmingly_negative',
+  'none',
+]
+
+export function normalizeFeedbackInput(raw) {
+  return String(raw || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function feedbackCharLength(raw) {
+  return Array.from(normalizeFeedbackInput(raw)).length
+}
+
+export function ratingSummaryBadge(gapOrSummary) {
+  const summary =
+    gapOrSummary && typeof gapOrSummary === 'object' && 'rating_summary' in gapOrSummary
+      ? gapOrSummary.rating_summary
+      : gapOrSummary
+  const count = Number(summary?.rating_count || 0)
+  const key =
+    count > 0 && summary?.label_key && Object.hasOwn(RATING_LABELS, summary.label_key)
+      ? summary.label_key
+      : 'none'
+  const fallback = RATING_LABELS[key]
+  const label =
+    lang === 'zh'
+      ? (count > 0 && summary?.label_zh) || fallback.zh
+      : (count > 0 && summary?.label_en) || fallback.en
+  const avgStars = count > 0 && Number.isFinite(Number(summary?.avg_stars)) ? Number(summary.avg_stars) : null
+  const humanCount = Number(summary?.human_count || 0)
+  const aiCount = Number(summary?.ai_count || 0)
+  const humanAvg =
+    humanCount > 0 && Number.isFinite(Number(summary?.human_avg_stars))
+      ? Number(summary.human_avg_stars)
+      : null
+  const aiAvg =
+    aiCount > 0 && Number.isFinite(Number(summary?.ai_avg_stars)) ? Number(summary.ai_avg_stars) : null
+  const shortText = avgStars !== null ? `★ ${avgStars.toFixed(1)} (${count})` : ''
+  const parts = [label]
+  if (avgStars !== null) {
+    parts.push(
+      lang === 'zh'
+        ? `均分 ${avgStars.toFixed(2)} / 5（共 ${count} 条：人类 ${humanCount} · AI ${aiCount}）`
+        : `Avg ${avgStars.toFixed(2)} / 5 (${count} total: ${humanCount} human · ${aiCount} AI)`,
+    )
+  }
+  return {
+    key,
+    label,
+    hasRatings: count > 0,
+    count,
+    avgStars,
+    humanCount,
+    aiCount,
+    humanAvg,
+    aiAvg,
+    shortText,
+    title: parts.join(' · '),
+  }
+}

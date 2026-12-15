@@ -25,11 +25,11 @@ function PrimePairs() {
           role="img"
           aria-label={pairs.map((prime) => prime + ' + ' + (100 - prime)).join(', ')}
         >
-          <path d="M8 112 H204 M106 21 V112" stroke="#91aa9b" strokeOpacity=".5" strokeDasharray="2 3" />
+          <path d="M8 112 H204 M106 21 V112" stroke="var(--green)" strokeOpacity=".5" strokeDasharray="2 3" />
           {pairs.map((prime, i) => {
             const start = 12 + (prime - 3) * 2,
               end = 212 - start,
-              color = i === 0 ? '#e6bd68' : '#91aa9b'
+              color = i === 0 ? 'var(--gold-text)' : 'var(--green)'
             return (
               <g key={prime} fill={color}>
                 <path
@@ -42,7 +42,7 @@ function PrimePairs() {
               </g>
             )
           })}
-          <g fill="#e6bd68" textAnchor="middle" fontSize="8">
+          <g fill="var(--gold-text)" textAnchor="middle" fontSize="8">
             <text x="12" y="126">
               3
             </text>

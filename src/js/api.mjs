@@ -95,3 +95,61 @@ export async function submitHardFlag(taskId, payload) {
   }
   return data
 }
+
+export async function fetchRatingBoard(params = {}, signal) {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && String(v) !== '') qs.set(k, String(v))
+  }
+  const url = controlPlaneUrl('/api/v1/task-ratings/board' + (qs.toString() ? '?' + qs : ''))
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const err = new Error(data.message || data.error || 'Rating board unavailable')
+    err.status = response.status
+    err.code = data.error || 'http_error'
+    throw err
+  }
+  return data
+}
+
+export async function fetchTaskRating(taskId, signal) {
+  const url = controlPlaneUrl('/api/v1/tasks/' + encodeURIComponent(taskId) + '/rating?optional=1')
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const err = new Error(data.message || data.error || 'Task rating unavailable')
+    err.status = response.status
+    err.code = data.error || 'http_error'
+    throw err
+  }
+  return data
+}
+
+export async function submitTaskRating(taskId, payload) {
+  const response = await fetch(controlPlaneUrl('/api/v1/tasks/' + encodeURIComponent(taskId) + '/rating'), {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const err = new Error(data.message || data.error || 'Rating submission failed')
+    err.status = response.status
+    err.code = data.error || 'http_error'
+    err.details = data.details
+    throw err
+  }
+  return data
+}

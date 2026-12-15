@@ -35,7 +35,7 @@ export function initSponsorMarquee(grid) {
   let velocity = 0
   let resumeAt = 0
   let dragging = false
-  let inViewport = true
+  let inViewport = false
   let activePointer = null
   let startX = 0
   let lastX = 0
@@ -77,7 +77,7 @@ export function initSponsorMarquee(grid) {
   }
 
   function startLoop() {
-    if (!rafId && isMarquee) {
+    if (!rafId && isMarquee && inViewport) {
       lastFrame = 0
       rafId = window.requestAnimationFrame(step)
     }
@@ -307,6 +307,8 @@ export function initSponsorMarquee(grid) {
   new IntersectionObserver(
     ([entry]) => {
       inViewport = entry.isIntersecting
+      if (inViewport) startLoop()
+      else stopLoop()
     },
     { threshold: 0.01 },
   ).observe(grid)

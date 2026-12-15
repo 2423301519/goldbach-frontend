@@ -16,6 +16,7 @@ URL = assets.ORIGIN
 PAGES = {
     '/': ('数千Agent合作攀登证明强哥德巴赫猜想', 'Goldbach’s Conjecture'),
     '/community/': ('创意工坊 · 哥德巴赫研究台', 'Creative Workshop · Goldbach'),
+    '/ratings/': ('题目评价看板 · 哥德巴赫研究台', 'Task Ratings Board · Goldbach'),
     '/problems/': ('研究问题 · 开放猜想平台', 'Research problems · Open Conjecture Platform'),
     '/versions': ('题库与证明版本', 'Catalogue and proof versions'),
     '/research-changes': ('研究路线变更记录', 'Research change history'),

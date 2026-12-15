@@ -22,6 +22,8 @@ sudo systemctl show goldbach-frontend-assets.timer -p LastTriggerUSec
 sudo journalctl -u goldbach-frontend-assets.service -n 30 --no-pager
 ~~~
 
+匿名 GitHub 响应可能滞后。发布器按分钟更新查询参数 `poll_minute`，避免跨轮复用旧响应。写入前的分支复核使用独立查询，轮询频率和请求数量不变。
+
 日志中的 `Poll` 记录扫描结果和最近的发布运行号，`Run` 显示各任务状态。缺少成功的计划、清单或预发健康检查时，等待下一次自动轮询。用 `LastTriggerUSec` 和 service 启动时间核对触发方式，再按运行号查找 `Production PUT`、`CDN OK` 和 `Verified run`。同一运行及尝试次数重复出现时会复用已验证的回执。
 
 回执位于独立状态目录的 `verified.json`，仅在生产机完整回读成功后原子更新。如果资源未齐，先核对预发版本、CI 状态和发布器日志，再重跑失败检查。需要暂停时停止独立 timer 及其 service，保留已发布的哈希目录。暂停不会切换 Web 槽位。

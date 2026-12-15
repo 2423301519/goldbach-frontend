@@ -87,8 +87,8 @@ function Board({ site, profile, query }) {
     initStageDialogs()
     if (!topic) {
       renderMathIn(document.getElementById('research-story'))
-      import('../js/share-card.js')
     }
+    import('../js/share-card.js')
   }, [])
   useInitialAnchor(Boolean(data || isError))
   return (
@@ -129,7 +129,7 @@ function Board({ site, profile, query }) {
       >
         <span aria-hidden="true">↑</span>
       </a>
-      {!topic && <ShareDialog />}
+      <ShareDialog />
     </>
   )
 }

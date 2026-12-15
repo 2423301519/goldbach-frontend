@@ -282,7 +282,7 @@ export function Rankings({ data, failed, snapshot, prompt = homePrompt }) {
           </p>
           <RankingCopy />
         </div>
-        {!topic && <RankingLinks />}
+        <RankingLinks topic={topic} />
       </div>
       <Switch options={modes} value={mode} change={setSelection} />
       {agents && (

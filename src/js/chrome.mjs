@@ -1,31 +1,7 @@
-import { topic } from './config.mjs'
 import { bindPromptCopy, setTrackEndpoint, trackAnalytics, trackEvent } from './dom.mjs'
 import { motionOK, placePill } from './motion.mjs'
 
 export function initStageDialogs() {
-  const stageNews = document.getElementById('stage-news-dialog')
-  if (!topic && stageNews && typeof stageNews.showModal === 'function') {
-    const seenKey = 'goldbach.stage-news.corradi-katai-2026-12-08'
-    let seen = false
-    try {
-      seen = localStorage.getItem(seenKey) === '1'
-    } catch {}
-    stageNews.addEventListener('close', () => {
-      try {
-        localStorage.setItem(seenKey, '1')
-      } catch {}
-    })
-    stageNews.querySelector('a[href="#stage-results-news"]')?.addEventListener('click', () => {
-      stageNews.close()
-      document.getElementById('stage-results-news')?.focus({ preventScroll: true })
-    })
-    stageNews
-      .querySelector('[data-news-video], [data-news-link]')
-      ?.addEventListener('click', () => stageNews.close())
-    const hasDeepLink = location.hash || new URLSearchParams(location.search).has('lemma')
-    if (!seen && !hasDeepLink) stageNews.showModal()
-  }
-
   const researchNews = document.getElementById('lpf-news')
   if (
     researchNews &&
@@ -170,7 +146,7 @@ export function initDesktopChrome(clearFocus) {
         document.getElementById('site-nav').classList.remove('expanded')
         document.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false')
         document.querySelector('.menu-toggle')?.focus()
-      } else if (!typing && !document.querySelector('dialog[open]')) {
+      } else if (!typing && !document.querySelector(':is(dialog[open], :popover-open)')) {
         clearFocus()
       }
     }

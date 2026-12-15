@@ -80,6 +80,66 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   await page.locator('[data-run="9/1"]').waitFor()
 })
 
+test('a new report is shown once and links to the latest update in both languages', async (t) => {
+  const { page } = await visit(t, '/?lang=zh', 1440, (page) =>
+    page.addInitScript(() => localStorage.setItem('goldbach.stage-news.corradi-katai-2026-12-08', '1')),
+  )
+  const dialog = page.locator('#stage-news-dialog')
+  const latest = page.locator('#stage-results-news')
+  const report = 'https://zhuanlan.zhihu.com/p/2115910517739082842'
+  await dialog.waitFor()
+  assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-14')
+  assert.equal(await dialog.locator('h2').textContent(), await latest.locator('h4').textContent())
+  for (const [section, placement] of [
+    [dialog, 'news_dialog'],
+    [latest, 'story_discussion'],
+  ]) {
+    const link = section.locator('[data-partner-id="zhihu"]')
+    assert.equal(await link.getAttribute('href'), report)
+    assert.equal(await link.getAttribute('data-placement-id'), placement)
+    assert.equal(await link.getAttribute('data-destination-id'), 'p2115910517739082842')
+  }
+  await dialog.getByText('查看近期进展').click()
+  await page.waitForURL((url) => url.hash === '#stage-results-news')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'stage-results-news')
+  await page.waitForFunction(
+    () => localStorage.getItem('goldbach.stage-news.zhihu-2115910517739082842') === '1',
+  )
+  await page.goto(base + '/?lang=en')
+  await page.locator('[data-track=prime]').waitFor()
+  assert.equal(await dialog.isVisible(), false)
+  assert.equal(await latest.locator('h4').getAttribute('lang'), 'zh-CN')
+  assert.match(await latest.locator('p').innerText(), /integer Skolem problem/)
+})
+
+test('recent results keep supplemental sources accessible on a narrow screen', async (t) => {
+  const { page } = await visit(t, '/?lang=en#stage-results-news', 390)
+  const items = page.locator('.story-news > li')
+  await items.first().waitFor()
+  assert.equal(await page.locator('#stage-news-dialog').isVisible(), false)
+  assert.deepEqual(
+    await items.evaluateAll((rows) => rows.map((row) => row.querySelectorAll('[popover] a').length)),
+    [2, 9, 0, 2, 2, 1, 1],
+  )
+  const heights = await items.evaluateAll((rows) => rows.map((row) => row.offsetHeight))
+  assert.ok(Math.max(...heights) - Math.min(...heights) <= 1)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  const sources = items.first().locator('[popover]')
+  assert.equal(await sources.isVisible(), false)
+  await items.first().getByRole('button', { name: 'More sources (2)' }).click()
+  await sources.waitFor()
+  assert.equal(
+    await sources.getByText('Independent reproduction report').getAttribute('href'),
+    'https://github.com/OurGoldbachProofs/char2-twin-primes-goldbach/discussions/2',
+  )
+  await sources.getByRole('button', { name: 'Close' }).click()
+  await sources.waitFor({ state: 'hidden' })
+  await items.nth(1).getByRole('button', { name: 'More sources (9)' }).click()
+  await items.nth(1).locator('[popover]').waitFor()
+  await page.keyboard.press('Escape')
+  await items.nth(1).locator('[popover]').waitFor({ state: 'hidden' })
+})
+
 test('map drill-down, lemma filters, pagination, detail and flag refresh', async (t) => {
   const { page } = await visit(t, '/?lang=zh#lemmas')
   await page.locator('[data-track=prime]').click()

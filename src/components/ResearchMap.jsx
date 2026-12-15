@@ -324,10 +324,28 @@ export default function MapBoard({
   }
   useLayoutEffect(() => {
     if (full || returnPosition.current === null) return
-    const top = returnPosition.current * window.innerHeight
+    const map = element.current
+    const overview = map.querySelector('#map-overview')
+    const position = returnPosition.current
     returnPosition.current = null
-    if (element.current.querySelector('#map-overview').hidden) return
-    window.scrollBy({ top: element.current.getBoundingClientRect().top - top, behavior: 'instant' })
+    if (overview.hidden) return
+    let restoredY = window.scrollY
+    const restore = () => {
+      if (overview.hidden || window.scrollY !== restoredY) return
+      const delta = map.getBoundingClientRect().top - position * window.innerHeight
+      if (Math.abs(delta) > 0.5) window.scrollBy({ top: delta, behavior: 'instant' })
+      restoredY = window.scrollY
+    }
+    restore()
+    // Pending reflows can finish after unlocking. Watch only during the exit
+    // transition, and never override navigation or a subsequent user scroll.
+    const resize = new ResizeObserver(restore)
+    resize.observe(document.body)
+    const timer = setTimeout(() => resize.disconnect(), 250)
+    return () => {
+      clearTimeout(timer)
+      resize.disconnect()
+    }
   }, [full])
 
   const model = useMemo(

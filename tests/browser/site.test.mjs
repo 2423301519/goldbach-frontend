@@ -571,15 +571,35 @@ test('exiting the full-screen atlas restores its place after rotation and page r
     await page.locator('[data-full=true] .atlas-plot[data-portrait=true]').waitFor()
     await settleLayout(page)
     if (escape) {
-      // Simulate content above the map growing while the page is locked.
-      await page.locator('#lemma-title').evaluate((el) => (el.style.paddingTop = '120px'))
+      // A late resize should be handled even without native scroll anchoring.
+      await page.locator('#lemma-title').evaluate((el) => {
+        document.documentElement.style.overflowAnchor = 'none'
+        document.addEventListener(
+          'keydown',
+          () => requestAnimationFrame(() => (el.style.paddingTop = '120px')),
+          {
+            once: true,
+          },
+        )
+      })
       await page.keyboard.press('Escape')
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector('#lemma-title')).paddingTop === '120px',
+      )
     } else await page.getByRole('button', { name: '退出全屏' }).tap()
     await expand.waitFor()
     await settleLayout(page)
     const after = await map.boundingBox()
     assert.ok(Math.abs(after.y - before.y) <= 1, `Atlas moved from ${before.y} to ${after.y}`)
   }
+  // A manual scroll after exiting takes precedence over any later reflow.
+  const scrolled = await page.evaluate(() => {
+    window.scrollBy({ top: 40, behavior: 'instant' })
+    document.querySelector('#lemma-title').style.paddingTop = '0'
+    return window.scrollY
+  })
+  await settleLayout(page)
+  assert.equal(await page.evaluate(() => window.scrollY), scrolled)
 })
 
 test('phone search can be dismissed and a pinned lemma can expand without leaving the map', async (t) => {

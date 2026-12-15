@@ -2,37 +2,33 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PAGE_SIZE, lang, locale, repository, strings, topic, tr } from '../js/config.mjs'
 import { hardFlagSummary, programOf } from '../js/tasks.mjs'
 import { taskHref, reportLabel } from '../js/dom.mjs'
+import { useQueryClient } from '@tanstack/react-query'
+import { mapQueries } from '../api/tasks.mjs'
+import { ModuleBoundary } from './ModuleBoundary'
+import { mainPrograms } from '../features/desks/profile'
 import { createResearchMap } from '../js/research-map.mjs'
 import { localize, tracksForMap } from '../js/overview.mjs'
 import { useDebounced, useTaskPage } from '../hooks'
 import { Badges, Verdict, TaskDialog } from './TaskDialog'
 import { Failure, Formula, Loading, RunLink } from './Common'
 
-const mainPrograms = new Map([
-  ['foundation', tr('素数权重', 'Prime weights')],
-  ['grh', tr('黎曼猜想与素数分布', 'GRH & prime distribution')],
-  ['correlation', tr('二元加法相关', 'Binary correlations')],
-  ['exceptions', tr('例外集合', 'Exceptional sets')],
-])
-
 function MapBoard({ overview, programs, program, select, showMatches, openGap, map }) {
+  const client = useQueryClient()
   const element = useRef(null)
   useEffect(() => {
-    const graph = createResearchMap(element.current, { programs, openGap, showMatches })
+    const graph = createResearchMap(element.current, { queries: mapQueries(client), openGap, showMatches })
     map.current = graph
     return () => {
       graph.destroy()
       map.current = null
     }
-  }, [programs, openGap, showMatches, map])
+  }, [client, openGap, showMatches, map])
+  const tracks = overview?.tracks
+  const counts = overview?.route_counts
+  const published = overview?.counts.published
   useEffect(() => {
-    if (overview)
-      map.current.update(
-        tracksForMap(overview.tracks),
-        overview.route_counts || {},
-        overview.counts.published,
-      )
-  }, [overview, programs, map])
+    if (tracks) map.current.update(tracksForMap(tracks), counts || {}, published, programs)
+  }, [tracks, counts, published, programs, map])
   useEffect(() => {
     map.current.setProgram(program)
   }, [map, program, programs])
@@ -333,7 +329,7 @@ function RoutePanel({ id, title, panel, counts, openGap }) {
   )
 }
 
-export function Research({ profile, overview, map, children }) {
+export function Research({ profile, overview, map, children, retry }) {
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('lemma'))
   const [filters, setFilters] = useState({ q: '', state: 'all', program: '', page: 1 })
   const disclosure = useRef(null)
@@ -346,6 +342,7 @@ export function Research({ profile, overview, map, children }) {
   const showMatches = useCallback(
     (q) => {
       update({ program: '', q, state: 'all' })
+      if (!disclosure.current) return
       disclosure.current.open = true
       disclosure.current.scrollIntoView({ block: 'start' })
     },
@@ -379,24 +376,32 @@ export function Research({ profile, overview, map, children }) {
             </div>
           )}
         </div>
-        <MapBoard
-          overview={overview}
-          programs={programs}
-          program={filters.program}
-          select={(program) => update({ program })}
-          map={map}
-          openGap={setSelected}
-          showMatches={showMatches}
-        />
-        <LemmaTable
-          programs={programs}
-          filters={filters}
-          update={update}
-          disclosure={disclosure}
-          openGap={setSelected}
-        />
+        {profile.features.researchMap && (
+          <ModuleBoundary version={overview?.tracks} retry={retry}>
+            <MapBoard
+              overview={overview}
+              programs={programs}
+              program={filters.program}
+              select={(program) => update({ program })}
+              map={map}
+              openGap={setSelected}
+              showMatches={showMatches}
+            />
+          </ModuleBoundary>
+        )}
+        <ModuleBoundary version={overview?.catalogue_revision}>
+          <LemmaTable
+            programs={programs}
+            filters={filters}
+            update={update}
+            disclosure={disclosure}
+            openGap={setSelected}
+          />
+        </ModuleBoundary>
       </section>
-      <TaskDialog id={selected} onClose={() => setSelected(null)} programs={programs} />
+      <ModuleBoundary version={selected}>
+        <TaskDialog id={selected} onClose={() => setSelected(null)} programs={programs} />
+      </ModuleBoundary>
       {children}
       {topic && (
         <section className="section road-section" id="roadmap">

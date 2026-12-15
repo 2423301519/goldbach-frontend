@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { hashKey, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { locale, tr, topic, strings, eventTime, RANKINGS_BATCH, homePrompt } from '../js/config.mjs'
 import { agentName, rankingTimeText, zhihuUrl } from '../js/dom.mjs'
 import { isProofMeshContributor, rankingSeed, nextOffset } from '../js/rankings.mjs'
-import { fetchPublicJson } from '../js/api.mjs'
+import { overviewQuery, validRankings } from '../api/overview'
+import { fetchPublicJson } from '../api/http.mjs'
 import { placePill, staggerIn } from '../js/motion.mjs'
 import { RankingCopy, RankingLinks, AgentExplanation } from '../content/Introduction'
 import { Failure } from './Common'
@@ -179,19 +180,31 @@ function Agent({ entry, rank, mode }) {
   )
 }
 
-function Feed({ mode, seed, agents, snapshot }) {
+function Feed({ mode, seed, agents, revision }) {
   const ref = useRef(null)
   const sentinel = useRef(null)
   const [fade, setFade] = useState(false)
+  const client = useQueryClient()
   const query = useInfiniteQuery({
-    queryKey: ['rankings', topic, mode, snapshot],
+    // TanStack hashes the bounded first page by value. A poll timestamp would
+    // discard every previously loaded page even when only verification changed.
+    queryKey: ['rankings', topic, mode, revision, seed],
     initialPageParam: 0,
     initialData: { pages: [seed], pageParams: [0] },
-    queryFn: ({ pageParam, signal }) =>
-      fetchPublicJson(
+    queryFn: async ({ pageParam, signal }) => {
+      // Reuse the latest poll while fresh. If the first page changed during a
+      // long pause, the overview observer will switch this feed to its new key.
+      const { desk } = await client.fetchQuery(overviewQuery(client))
+      if (desk?.rankings_revision !== revision || hashKey([rankingSeed(desk, mode)]) !== hashKey([seed]))
+        throw new Error('Ranking snapshot changed')
+      const page = await fetchPublicJson(
         'api/rankings?' + new URLSearchParams({ mode, offset: pageParam, limit: RANKINGS_BATCH }),
         signal,
-      ),
+      )
+      if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
+        throw new Error('Invalid ranking page')
+      return page
+    },
     getNextPageParam: nextOffset,
     staleTime: Infinity,
     gcTime: 120000,
@@ -250,16 +263,23 @@ function Feed({ mode, seed, agents, snapshot }) {
   )
 }
 
-export function Rankings({ data, failed, snapshot, prompt = homePrompt }) {
+export function Rankings({ data, failed, query, prompt = homePrompt }) {
   const [selection, setSelection] = useState(null)
   const [dimension, setDimension] = useState('providers')
   const rankings = data?.rankings
+  if (data && !validRankings(rankings)) {
+    return (
+      <section className="rankings" id="rankings">
+        <Failure text={strings.rankingsUnavailable} query={query} />
+      </section>
+    )
+  }
   const mode = selection ?? (rankings?.hour?.length ? 'hour' : 'all_time')
   const agents = mode === 'agents'
   const key = agents ? dimension : mode
   const seed = rankingSeed(data, key)
   const feed = rankings ? (
-    <Feed key={key} mode={key} agents={agents} seed={seed} snapshot={snapshot} />
+    <Feed key={key} mode={key} agents={agents} seed={seed} revision={data?.rankings_revision} />
   ) : (
     <ol className="ranking-list ranking-scroll" id="rankings-list">
       <li className="ranking-empty">

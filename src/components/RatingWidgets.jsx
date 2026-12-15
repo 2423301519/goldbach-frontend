@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lang, topic, tr } from '../js/config.mjs'
-import { fetchTaskRating, invalidateTaskDetail, submitTaskRating } from '../js/api.mjs'
+import { lang, tr } from '../js/config.mjs'
+import { invalidateTasks } from '../api/tasks.mjs'
+import { fetchTaskRating, submitTaskRating } from '../js/api.mjs'
 import {
   RATING_FEEDBACK_MAX_CHARS,
   feedbackCharLength,
@@ -114,7 +115,7 @@ export function StarDistribution({ summary }) {
   )
 }
 
-export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer, onRated }) {
+export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer, onRated, unavailable }) {
   const client = useQueryClient()
   const account = useFrontend('account')
   const detailQuery = useQuery({
@@ -149,11 +150,9 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
   const mutation = useMutation({
     mutationFn: (payload) => submitTaskRating(taskId, payload),
     onSuccess(data) {
-      invalidateTaskDetail(taskId)
+      invalidateTasks(client, taskId)
       client.invalidateQueries({ queryKey: ['task-rating', taskId] })
       client.invalidateQueries({ queryKey: ['rating-board'] })
-      client.invalidateQueries({ queryKey: ['task', topic, taskId] })
-      client.invalidateQueries({ queryKey: ['tasks'] })
       setNotice(
         data.action === 'updated'
           ? tr(
@@ -171,6 +170,7 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
 
   function handleSubmit(event) {
     event.preventDefault()
+    if (unavailable) return
     if (!authenticated) {
       setNotice(tr('请先登录后再给题目打分。', 'Please sign in before rating this task.'))
       return
@@ -305,7 +305,11 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
             type="submit"
             className="button button-primary"
             disabled={
-              !authenticated || mutation.isPending || stars < 1 || fbLength > RATING_FEEDBACK_MAX_CHARS
+              unavailable ||
+              !authenticated ||
+              mutation.isPending ||
+              stars < 1 ||
+              fbLength > RATING_FEEDBACK_MAX_CHARS
             }
           >
             {mutation.isPending
@@ -323,7 +327,7 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
   )
 }
 
-export function TaskRatingPanel({ taskId, initialSummary }) {
+export function TaskRatingPanel({ taskId, initialSummary, unavailable }) {
   const [open, setOpen] = useState(false)
   const info = ratingSummaryBadge(initialSummary)
   return (
@@ -342,7 +346,7 @@ export function TaskRatingPanel({ taskId, initialSummary }) {
         </span>
       </summary>
       <div className="rating-detail-body">
-        {open && <TaskRatingForm taskId={taskId} initialSummary={initialSummary} />}
+        {open && <TaskRatingForm unavailable={unavailable} taskId={taskId} initialSummary={initialSummary} />}
       </div>
     </details>
   )

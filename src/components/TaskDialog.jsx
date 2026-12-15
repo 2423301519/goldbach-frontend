@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { lang, repository, strings, topic, tr } from '../js/config.mjs'
-import { fetchHardFlagPermission, invalidateTaskDetail, loadTaskDetail, submitHardFlag } from '../js/api.mjs'
+import { lang, repository, strings, tr } from '../js/config.mjs'
+import { invalidateTasks, taskQuery } from '../api/tasks.mjs'
+import { fetchHardFlagPermission, submitHardFlag } from '../js/api.mjs'
 import {
   canClaim,
   canHardFlag,
@@ -56,7 +57,7 @@ export function Badges({ gap, inline, showNoRatings = false }) {
   )
 }
 
-function FlagForm({ id }) {
+function FlagForm({ id, unavailable, setEditing }) {
   const client = useQueryClient()
   const [reason, setReason] = useState('')
   const [message, setMessage] = useState('')
@@ -71,9 +72,8 @@ function FlagForm({ id }) {
   const flag = useMutation({
     mutationFn: (payload) => submitHardFlag(id, payload),
     onSuccess() {
-      invalidateTaskDetail(id)
-      client.invalidateQueries({ queryKey: ['task', topic, id] })
-      client.invalidateQueries({ queryKey: ['tasks'] })
+      setEditing(false)
+      invalidateTasks(client, id)
       client.invalidateQueries({ queryKey: ['flag-permission'] })
     },
   })
@@ -82,6 +82,7 @@ function FlagForm({ id }) {
   const blocked = info?.authenticated && (!info.can_flag || info.pending_count >= info.max_pending)
   function submit(event) {
     event.preventDefault()
+    if (unavailable) return
     const fields = new FormData(event.currentTarget)
     const model = fields.get('model').trim()
     if (length < 4 || length > 15)
@@ -122,7 +123,7 @@ function FlagForm({ id }) {
             {info.revoked_reason}
           </p>
         )}
-        <form className="hard-flag-form" onSubmit={submit}>
+        <form className="hard-flag-form" onInput={() => setEditing(true)} onSubmit={submit}>
           <label>
             {tr('说明理由（4–15 字）', 'Short reason (4–15 chars)')}
             <input
@@ -148,7 +149,7 @@ function FlagForm({ id }) {
             <button
               className="button"
               type="submit"
-              disabled={!info?.authenticated || blocked || flag.isPending || flag.isSuccess}
+              disabled={unavailable || !info?.authenticated || blocked || flag.isPending || flag.isSuccess}
             >
               {tr('提交超难题标记', 'Submit ultra-hard flag')}
             </button>
@@ -201,7 +202,9 @@ function Join({ gap }) {
   )
 }
 
-function Detail({ gap, programs }) {
+function Detail({ gap, programs, unavailable }) {
+  const [editingFlag, setEditingFlag] = useState(false)
+  const canFlag = canClaim(gap) && canHardFlag(gap)
   const flag = hardFlagSummary(gap)
   const ref = gap.refutation
   const refUrl =
@@ -295,7 +298,6 @@ function Detail({ gap, programs }) {
             </p>
           )}
           <Join gap={gap} />
-          {canHardFlag(gap) && <FlagForm id={gap.id} />}
         </>
       ) : ref ? (
         !ref.handle &&
@@ -313,14 +315,17 @@ function Detail({ gap, programs }) {
               : strings.occupied}
         </p>
       )}
-      <TaskRatingPanel taskId={gap.id} initialSummary={gap.rating_summary} />
+      {(canFlag || editingFlag) && (
+        <FlagForm id={gap.id} unavailable={unavailable || !canFlag} setEditing={setEditingFlag} />
+      )}
+      <TaskRatingPanel unavailable={unavailable} taskId={gap.id} initialSummary={gap.rating_summary} />
     </>
   )
 }
 
 export function TaskDialog({ id, onClose, programs }) {
   const ref = useRef(null)
-  const query = useQuery({ queryKey: ['task', topic, id], queryFn: () => loadTaskDetail(id), enabled: !!id })
+  const query = useQuery(taskQuery(id))
   useEffect(() => {
     const dialog = ref.current
     if (id && !dialog.open) dialog.showModal()
@@ -342,14 +347,25 @@ export function TaskDialog({ id, onClose, programs }) {
         </form>
       </div>
       <div className="lemma-detail-content" id="lemma-detail-content">
-        {id &&
-          (query.isError ? (
-            <Failure query={query} />
-          ) : query.data ? (
-            <Detail key={id} gap={query.data} programs={programs} />
-          ) : (
-            <Loading />
-          ))}
+        {id && query.isError && (
+          <Failure
+            query={query}
+            text={
+              query.error.status === 404
+                ? tr('该引理已不可用。', 'This lemma is no longer available.')
+                : undefined
+            }
+          />
+        )}
+        {id && query.data && (
+          <Detail
+            key={id}
+            gap={query.data}
+            programs={programs}
+            unavailable={query.isError || query.isFetching}
+          />
+        )}
+        {id && query.isPending && <Loading />}
       </div>
     </dialog>
   )

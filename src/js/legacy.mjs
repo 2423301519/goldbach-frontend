@@ -2,7 +2,7 @@
 // templates is mounted. Extract individual values into the same public schema.
 import { lang, topic, tr } from './config.mjs'
 import { route, deskPath } from './routes.mjs'
-import { fetchPublicJson } from './api.mjs'
+import { fetchPublicJson } from '../api/http.mjs'
 
 function parse(source) {
   const template = document.createElement('template')

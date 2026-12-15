@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test, before, after } from 'node:test'
 import { loadEnv, preview } from 'vite'
 import { chromium } from 'playwright-core'
-import { mockBackend, task } from './fixtures.mjs'
+import { mockBackend, task, overview } from './fixtures.mjs'
 
 let server, browser, base
 before(async () => {
@@ -14,6 +14,7 @@ before(async () => {
 })
 after(async () => {
   await browser?.close()
+  server?.httpServer.closeAllConnections()
   await server?.close()
 })
 
@@ -320,4 +321,225 @@ test('task ratings board shows 5-tier labels, ordered tasks, and lets signed-in 
     .getByText('评价颇多')
     .waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+})
+
+// Drive the real two-minute polling interval against deterministic snapshots.
+async function pollingDesk(t, configure = () => {}) {
+  const snapshots = []
+  const board = structuredClone(overview)
+  let currentTask = task
+  const { page, requests } = await visit(
+    t,
+    '/?lang=zh#lemmas',
+    1440,
+    async (p) => {
+      await p.clock.install()
+      await p.route('**/api/overview?*', (route) => {
+        snapshots.push(new URL(route.request().url()))
+        return route.fulfill({ json: board })
+      })
+      await p.route('**/api/task?*', (route) =>
+        currentTask ? route.fulfill({ json: currentTask }) : route.fulfill({ status: 404, json: {} }),
+      )
+      await configure(p, board)
+    },
+    (path) => path === '/api/task',
+  )
+  await page.locator('[data-track=prime]').waitFor()
+  async function poll() {
+    board.counts.attempts++
+    const received = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/overview')
+    await page.clock.fastForward(120000)
+    await received
+    await page.waitForFunction(
+      (n) => document.querySelector('#count-attempts')?.textContent === String(n),
+      board.counts.attempts,
+    )
+  }
+  return {
+    board,
+    page,
+    requests,
+    poll,
+    snapshots,
+    setTask(value) {
+      currentTask = value
+    },
+  }
+}
+
+test('catalogue refresh preserves search, page, open detail and draft even if a task disappears', async (t) => {
+  const { board, page, poll, snapshots, setTask } = await pollingDesk(t)
+  await page.locator('.desk-disclosure summary').click()
+  const filtered = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === 'prime')
+  await page.locator('#lemma-search').fill('prime')
+  await filtered
+  await page.locator('.statement-link').click()
+  await page.locator('.hard-flag-panel summary').click()
+  const draft = page.locator('.hard-flag-form input').first()
+  await draft.fill('尚未提交的草稿')
+  await page.locator('input[name=model]').fill('human')
+  await page.locator('textarea[name=evidence]').fill('supplement')
+  board.catalogue_revision = 'catalogue-2'
+  setTask({ ...task, statement: 'theorem refreshed : True := by trivial' })
+  await poll()
+  await page
+    .locator('#lemma-detail-content pre')
+    .getByText(/refreshed/)
+    .waitFor({ timeout: 2500 })
+  assert.equal(snapshots.length, 2)
+  assert.equal(snapshots[1].searchParams.get('known_tracks'), 'tracks-1')
+  assert.equal(await page.locator('#lemma-search').inputValue(), 'prime')
+  assert.equal(await page.locator('#lemma-detail[open]').count(), 1)
+  assert.equal(await draft.inputValue(), '尚未提交的草稿')
+  assert.equal(await page.locator('input[name=model]').inputValue(), 'human')
+  assert.equal(await page.locator('textarea[name=evidence]').inputValue(), 'supplement')
+  setTask(null)
+  board.catalogue_revision = 'catalogue-3'
+  await poll()
+  await page.locator('#lemma-detail .load-error').waitFor()
+  assert.ok(await page.locator('.hard-flag-form button').isDisabled())
+  assert.equal(await draft.inputValue(), '尚未提交的草稿')
+  setTask(task)
+  await page.locator('#lemma-detail .load-error button').click()
+  await page.locator('#lemma-detail .load-error').waitFor({ state: 'hidden' })
+  assert.equal(await draft.inputValue(), '尚未提交的草稿')
+  assert.ok(await page.locator('.hard-flag-form button').isEnabled())
+  await page.keyboard.press('Escape')
+  await page.locator('#lemma-next').click()
+  await page.locator('#lemma-rows').getByText('L-page-two').waitFor()
+  board.catalogue_revision = 'catalogue-4'
+  await poll()
+  await page.locator('#lemma-rows').getByText('L-page-two').waitFor()
+})
+
+test('unchanged ranking seed preserves pagination without replaying the second page', async (t) => {
+  const pages = []
+  const { page, board, poll } = await pollingDesk(t, async (p, data) => {
+    const rows = Array.from({ length: 36 }, (_, i) => ({
+      handle: 'guest-' + i,
+      points: 100 - i,
+      accepted: 3,
+    }))
+    Object.assign(data.desk.rankings, { contributors: rows.length, all_time: rows.slice(0, 12) })
+    await p.route('**/api/rankings?*', (route) => {
+      const offset = Number(new URL(route.request().url()).searchParams.get('offset'))
+      pages.push(offset)
+      return route.fulfill({
+        json: {
+          items: rows.slice(offset, offset + 12),
+          total: rows.length,
+          has_more: offset + 12 < rows.length,
+        },
+      })
+    })
+  })
+  const list = page.locator('#rankings-list')
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await list.getByText('@guest-23', { exact: true }).waitFor()
+  const scroll = await list.evaluate((el) => el.scrollTop)
+  await poll()
+  await page.waitForLoadState('networkidle')
+  assert.deepEqual(pages, [12])
+  assert.equal(await list.locator('.ranking-row').count(), 24)
+  assert.equal(await list.evaluate((el) => el.scrollTop), scroll)
+  // Between polls, continuing a previously opened list checks freshness first.
+  board.desk.rankings.all_time[0].handle = 'new-leader'
+  await page.clock.fastForward(31000)
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await list.getByText('@new-leader').waitFor()
+  assert.ok(!pages.includes(24))
+})
+
+test('malformed rankings fail locally and recover independently of the map and task filter', async (t) => {
+  const { page, board, poll } = await pollingDesk(t)
+  await page.locator('.desk-disclosure summary').click()
+  await page.locator('#lemma-search').fill('prime')
+  delete board.desk.rankings.contributors
+  await poll()
+  await page.locator('#rankings .load-error').waitFor()
+  assert.equal(await page.locator('[data-track=prime]').count(), 1)
+  assert.equal(await page.locator('#lemma-search').inputValue(), 'prime')
+  board.desk.rankings.contributors = 1
+  await page.locator('#rankings .load-error button').click()
+  await page.locator('#rankings-list .ranking-row').waitFor()
+  assert.equal(await page.locator('#lemma-search').inputValue(), 'prime')
+})
+
+test('map and dialog share task details and update together after a hard flag', async (t) => {
+  const { page, requests } = await visit(t, '/?lang=zh#route=prime')
+  const detailCalls = () => requests.filter((u) => u.pathname === '/api/task').length
+  await page.locator('[data-row]').click()
+  await page.locator('.detail-inline pre').first().waitFor()
+  await page.locator('.desk-disclosure summary').click()
+  await page.locator('.statement-link').click()
+  await page.locator('.hard-flag-panel summary').click()
+  assert.equal(detailCalls(), 1)
+  await page.locator('.hard-flag-form input').first().fill('同步测试')
+  await page.locator('input[name=model]').fill('human')
+  await page.locator('.hard-flag-form button').click()
+  await page.locator('.hard-flag-banner').getByText('审核测试').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.detail-inline .hard-flag-pending').waitFor()
+  assert.equal(detailCalls(), 2)
+})
+
+test('track search and history page survive unrelated updates; a removed track returns to the map', async (t) => {
+  const { page, board, poll, requests } = await pollingDesk(t)
+  await page.locator('[data-track=prime]').click()
+  await page.locator('[data-track=prime] .enter-small').click()
+  const searched = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === 'prime')
+  await page.locator('#track-search').fill('prime')
+  await searched
+  await page.locator('#records').scrollIntoViewIfNeeded()
+  await page.locator('#record-next').click()
+  await page.locator('[data-run="9/1"]').waitFor()
+  const historyCount = () => requests.filter((r) => r.pathname === '/api/records').length
+  const before = historyCount()
+  board.results[0].run_id++
+  await poll()
+  assert.equal(await page.locator('#track-search').inputValue(), 'prime')
+  assert.equal(await page.locator('[data-run="9/1"]').count(), 1)
+  assert.equal(historyCount(), before)
+  board.tracks_revision = 'tracks-2'
+  board.tracks = [{ ...board.tracks[0], id: 'next' }]
+  board.route_counts = { next: board.route_counts.prime }
+  await poll()
+  await page.locator('[data-track=next]').waitFor()
+  assert.equal(new URL(page.url()).hash, '')
+})
+
+test('a configurable desk can hide the map and ranking without losing its lemma list', async (t) => {
+  const { page } = await visit(t, '/problems/new/?lang=en', 1280, async (p) => {
+    await p.route('**/api/frontend/desks/new?*', (route) =>
+      route.fulfill({
+        json: {
+          slug: 'new',
+          title: 'New desk',
+          routes: [],
+          features: { rankings: false, researchMap: false },
+        },
+      }),
+    )
+  })
+  await page.locator('#page-title').getByText('New desk').waitFor()
+  await page.locator('.desk-disclosure summary').click()
+  await page.locator('.statement-link').waitFor()
+  assert.equal(await page.locator('#rankings, #research-map-v4').count(), 0)
+})
+
+test('a failing map renderer leaves search, rankings and navigation available and can recover', async (t) => {
+  const { page, board, poll } = await pollingDesk(t)
+  const good = board.tracks
+  board.tracks = [null]
+  await poll()
+  await page.locator('#lemmas .load-error').waitFor()
+  assert.equal(await page.locator('#rankings-list .ranking-row').count(), 1)
+  assert.equal(await page.locator('#site-nav').count(), 1)
+  await page.locator('.desk-disclosure summary').click()
+  await page.locator('.statement-link').waitFor()
+  board.tracks = good
+  await page.locator('#lemmas .load-error button').click()
+  await page.locator('[data-track=prime]').waitFor()
+  assert.ok(await page.locator('.statement-link').isVisible())
 })

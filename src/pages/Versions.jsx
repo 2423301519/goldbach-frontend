@@ -1,3 +1,4 @@
+import { request } from '../api/http.mjs'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigation } from '../components/Navigation'
@@ -11,8 +12,10 @@ function useVersion(route, params) {
     enabled: !!params,
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await fetch('/api/versions/' + route + '?' + new URLSearchParams(params), { signal })
-      if (!response.ok) throw new Error(tr('找不到该版本或路径', 'Version or path not found'))
+      const response = await request('/api/versions/' + route + '?' + new URLSearchParams(params), {
+        signal,
+        fallback: tr('找不到该版本或路径', 'Version or path not found'),
+      })
       return route === 'source' ? response.text() : response.json()
     },
   })

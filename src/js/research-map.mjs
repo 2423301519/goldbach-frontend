@@ -1,4 +1,4 @@
-import { loadDisclosure, loadTaskDetail, loadTaskPage } from './api.mjs'
+import { loadDisclosure } from './map-detail.mjs'
 import { PAGE_SIZE, lang, locale, repository, strings, topic } from './config.mjs'
 import { closedClaimLabel, element, reportLabel, routeDescription, runLink, taskHref } from './dom.mjs'
 import { cutEvidence, taskClaimMetrics } from './evidence.mjs'
@@ -8,7 +8,7 @@ import { assigned, challengeOnlySummary, hardFlagSummary, ratingSummaryBadge } f
 
 // The graph owns its SVG, measured layout and keyboard interactions.
 // React owns the selected program, full list and task dialog.
-export function createResearchMap(root, { openGap, showMatches, programs }) {
+export function createResearchMap(root, { openGap, showMatches, queries }) {
   const controller = new AbortController()
   const listen = (target, type, listener) =>
     target.addEventListener(type, listener, { signal: controller.signal })
@@ -22,10 +22,8 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
     totalTasks = 0,
     trackData = null,
     trackPage = 1,
-    trackRequest = 0
-  let trackSearchTimer,
-    globalSearchTimer,
-    globalSearchRequest = 0
+    stopTrack
+  let trackSearchTimer, globalSearchTimer, stopSearch
   function metrics(id, programName = null) {
     const grouped = routeMetrics[id] || {}
     const result = { total: 0, open: 0, open_target: 0, verified: 0, available: 0, target: 0, progress: 0 }
@@ -159,6 +157,8 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
     else renderRoute()
   }
   function renderRoute() {
+    stopTrack?.()
+    clearTimeout(trackSearchTimer)
     let wasTrack = currentTrack
     let m = location.hash.match(/^#route=(.+)$/),
       id = m ? new URLSearchParams(location.hash.slice(1)).get('route') : null
@@ -176,6 +176,7 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
       pendingGap = null
       trackPage = 1
       trackData = null
+      G.clear()
       root.querySelector('#map-overview').hidden = true
       root.querySelector('#map-route-view').hidden = false
       root
@@ -455,38 +456,37 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
           : `<pre>${esc(g.statement || tr('未提供', 'Not provided'))}</pre>`
     return `<div class="detail-inline"><div class="detail-title"><b>${esc(g.id)}</b><span class="state ${status(g)}">● ${statusText(g)} ${esc(reportLabel(g))}</span><span class="role">${esc(roleName[g.role] || tr('命题', 'Statement'))}</span>${rowBadgesHtml(g)}<button type="button" class="open-detail-btn" data-open-gap="${esc(g.id)}">${tr('打开详情弹窗 ↗', 'Open detail modal ↗')}</button></div><p>${esc(g.plain_statement?.[lang] || tr('无中文说明', 'No statement available'))}</p>${g.brief?.[lang] ? `<p class="muted">${esc(g.brief[lang])}</p>` : ''}${taskClaimMetrics(g).outerHTML}<div class="related"><b>${tr('上游依赖：', 'Prerequisites: ')}</b>${links(g.depends_on || [])}<br><b>${tr('下游影响：', 'Supports: ')}</b>${links(parents)}</div><p class="muted">${tr('文件路径：', 'File: ')}${esc(g.file || tr('未指定', 'Not specified'))}</p><b>${tr('Lean 表述', 'Lean statement')}</b>${g.latest ? runLink(g.latest, strings.latestRun).outerHTML : ''}${refutationBadgeHtml(g)}${g.source && /^https?:\/\//i.test(g.source) ? ` <a href="${esc(g.source)}" rel="noopener noreferrer">${tr('阅读来源 ↗', 'Read source ↗')}</a>` : ''}${statementBlock}${cutEvidence(g).outerHTML}</div>`
   }
-  async function refreshTrack({ focus: task = null, preserve = false } = {}) {
+  function refreshTrack({ focus: task = null } = {}) {
     if (!currentTrack) return
     const route = currentTrack
-    const request = ++trackRequest
-    const hadData = Boolean(trackData)
-    try {
-      const data = await loadTaskPage({
+    stopTrack?.()
+    stopTrack = queries.watchPage(
+      {
         route,
         page: trackPage,
         state: localFilter,
         q: localSearch.trim().slice(0, 500),
         ...(task ? { focus: task } : {}),
-      })
-      if (request !== trackRequest || route !== currentTrack) return
-
-      trackData = data
-      trackPage = data.page
-      groups.set(route, data.gaps)
-      G = new Map(data.gaps.map((gap) => [gap.id, gap]))
-      renderTrack()
-      if (task && !preserve)
-        root.querySelector(`[data-item="${CSS.escape(task)}"]`)?.scrollIntoView({ block: 'center' })
-    } catch {
-      if (request !== trackRequest || route !== currentTrack) return
-      if (hadData) return
-      trackData = null
-      const back = element('button', tr('返回研究地图', 'Back to research map'))
-      back.id = 'back-overview'
-      const retry = element('button', tr('重试', 'Retry'))
-      retry.onclick = () => refreshTrack({ focus: task })
-      root.querySelector('#map-route-view').replaceChildren(back, element('p', strings.failure), retry)
-    }
+      },
+      (data) => {
+        trackData = data
+        trackPage = data.page
+        groups.set(route, data.gaps)
+        G = new Map(data.gaps.map((gap) => [gap.id, gap]))
+        renderTrack()
+        if (task) {
+          root.querySelector(`[data-item="${CSS.escape(task)}"]`)?.scrollIntoView({ block: 'center' })
+          task = null
+        }
+      },
+      () => {
+        const back = element('button', tr('返回研究地图', 'Back to research map'))
+        back.id = 'back-overview'
+        const retry = element('button', tr('重试', 'Retry'))
+        retry.onclick = () => refreshTrack({ focus: task })
+        root.querySelector('#map-route-view').replaceChildren(back, element('p', strings.failure), retry)
+      },
+    )
   }
 
   function renderTrack() {
@@ -552,7 +552,7 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
       const summary = G.get(expanded)
       loadDisclosure(
         detailTarget,
-        () => loadTaskDetail(summary.id),
+        () => queries.detail(summary.id),
         (detail) => {
           const parent = detailTarget.parentElement
           detailTarget.outerHTML = resolvedDetails({ ...summary, ...detail })
@@ -638,7 +638,8 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
   }
   async function jumpGap(id) {
     try {
-      const gap = G.get(id) || (await loadTaskDetail(id))
+      const gap = G.get(id) || (await queries.detail(id))
+      if (controller.signal.aborted) return
       if (!groups.has(gap.map_route)) {
         openGap(id)
         return
@@ -650,9 +651,9 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
       localFilter = 'all'
       localSearch = ''
       expanded = id
-      await refreshTrack({ focus: id })
+      refreshTrack({ focus: id })
     } catch {
-      openGap(id)
+      if (!controller.signal.aborted) openGap(id)
     }
   }
   listen(root, 'click', (e) => {
@@ -786,6 +787,7 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
   listen(root, 'input', (e) => {
     if (e.target.id === 'track-search') {
       localSearch = e.target.value
+      stopTrack?.()
       trackPage = 1
       clearTimeout(trackSearchTimer)
       trackSearchTimer = setTimeout(() => refreshTrack(), 250)
@@ -793,34 +795,37 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
     if (e.target.id !== 'rm-search') return
     const q = e.target.value.trim().toLowerCase().slice(0, 500)
     const box = root.querySelector('#rm-search-results')
-    const request = ++globalSearchRequest
+    stopSearch?.()
     clearTimeout(globalSearchTimer)
     box.replaceChildren()
     if (!q) return
-    globalSearchTimer = setTimeout(async () => {
-      try {
-        const data = await loadTaskPage({ q, limit: 24 })
-        if (request !== globalSearchRequest) return
-        const routes = tracks.filter((t) => (t.id + ' ' + t.title[lang]).toLowerCase().includes(q))
-        box.append(element('span', data.total + ' ' + tr('条命题匹配', 'matching lemmas')))
-        for (const [label, key, id] of [
-          ...routes.map((t) => [t.title[lang], 'resultTrack', t.id]),
-          ...data.gaps.map((gap) => [gap.id, 'resultGap', gap.id]),
-        ]) {
-          const button = element('button', label)
-          button.dataset[key] = id
-          box.append(button)
-        }
+    globalSearchTimer = setTimeout(() => {
+      stopSearch = queries.watchPage(
+        { q, limit: PAGE_SIZE },
+        (data) => {
+          box.replaceChildren()
+          const routes = tracks.filter((t) => (t.id + ' ' + t.title[lang]).toLowerCase().includes(q))
+          box.append(element('span', data.total + ' ' + tr('条命题匹配', 'matching lemmas')))
+          for (const [label, key, id] of [
+            ...routes.map((t) => [t.title[lang], 'resultTrack', t.id]),
+            ...data.gaps.map((gap) => [gap.id, 'resultGap', gap.id]),
+          ]) {
+            const button = element('button', label)
+            button.dataset[key] = id
+            box.append(button)
+          }
 
-        if (data.total > data.gaps.length) {
-          const more = element('button', tr('查看全部匹配', 'See all matches'))
-          more.onclick = () => showMatches(q)
-          box.append(more)
-        }
-        renderMathIn(box, { inlineOnly: true })
-      } catch {
-        if (request === globalSearchRequest) box.textContent = strings.failure
-      }
+          if (data.total > data.gaps.length) {
+            const more = element('button', tr('查看全部匹配', 'See all matches'))
+            more.onclick = () => showMatches(q)
+            box.append(more)
+          }
+          renderMathIn(box, { inlineOnly: true })
+        },
+        () => {
+          box.textContent = strings.failure
+        },
+      )
     }, 250)
   })
   listen(window, 'hashchange', () => {
@@ -843,7 +848,7 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
     else drawBoard()
   })
 
-  function update(incoming, counts, total) {
+  function update(incoming, counts, total, programs) {
     routeMetrics = counts
     totalTasks = total
     tracks = incoming.length
@@ -855,7 +860,12 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
           feeds: [],
         }))
     T = new Map(tracks.map((t) => [t.id, t]))
-    for (const key of [...T.keys(), '__core', '__goal']) if (!groups.has(key)) groups.set(key, [])
+    groups = new Map([...T.keys(), '__core', '__goal'].map((id) => [id, groups.get(id) || []]))
+    if (hover && !T.has(hover)) hover = null
+    if (focus && !T.has(focus)) {
+      focus = null
+      onlyChain = false
+    }
     upstream = new Map(tracks.map((t) => [t.id, []]))
     for (const t of tracks) for (const f of t.feeds || []) upstream.get(f)?.push(t.id)
     distance.clear()
@@ -875,7 +885,8 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
       return
     }
     if (currentTrack) {
-      if (document.activeElement?.id !== 'track-search') refreshTrack({ preserve: true })
+      if (!groups.has(currentTrack)) goOverview()
+      else if (trackData && document.activeElement?.id !== 'track-search') renderTrack()
     } else {
       renderBoard()
       renderFocus()
@@ -887,8 +898,8 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
       controller.abort()
       observer?.disconnect()
       currentTrack = null
-      trackRequest++
-      globalSearchRequest++
+      stopTrack?.()
+      stopSearch?.()
       for (const timer of [trackSearchTimer, globalSearchTimer, enterTimer, expandTimer]) clearTimeout(timer)
     },
     setProgram(value) {

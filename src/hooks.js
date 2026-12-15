@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchPublicJson, loadTaskPage } from './js/api.mjs'
-import { lang, topic, OVERVIEW_MIN_INTERVAL } from './js/config.mjs'
+import { invalidateTasks, taskPageQuery } from './api/tasks.mjs'
+import { overviewQuery } from './api/overview'
+import { lang, topic } from './js/config.mjs'
 import { frontendData } from './js/frontend.mjs'
-import { mergeOverview } from './js/overview.mjs'
 
 export function useFrontend(resource, params = {}) {
   return useQuery({
@@ -17,38 +17,29 @@ export function useFrontend(resource, params = {}) {
 
 export function useOverview(enabled = true) {
   const client = useQueryClient()
-  const queryKey = ['overview', topic, lang]
-  const result = useQuery({
-    queryKey,
-    enabled,
-    queryFn: async ({ signal }) => {
-      const previous = client.getQueryData(queryKey)
-      const params = new URLSearchParams({ lang })
-      const known = previous?.tracks_revision || previous?.catalogue_revision
-      if (known) params.set('known_tracks', known)
-      const next = await fetchPublicJson('api/overview?' + params, signal, 30000)
-      return mergeOverview(previous, next)
-    },
-    refetchInterval: 120000,
-    staleTime: OVERVIEW_MIN_INTERVAL,
-    refetchOnWindowFocus: true,
-  })
+  const result = useQuery({ ...overviewQuery(client), enabled })
   const revision = result.data?.catalogue_revision
-  const lastRevision = useRef()
+  const tracks = result.data?.tracks_revision
+  const latest = result.data?.results[0]
+  const run = latest && latest.run_id + '/' + latest.run_attempt
+  const previous = useRef()
   useEffect(() => {
-    if (!revision) return
-    if (lastRevision.current && lastRevision.current !== revision) window.location.reload()
-    lastRevision.current = revision
-  }, [revision])
+    if (!result.data) return
+    const old = previous.current
+    previous.current = { revision, tracks, run, routes: result.data.route_counts }
+    if (!old) return
+    const catalogueChanged = old.revision !== revision || old.tracks !== tracks
+    if (catalogueChanged) {
+      client.invalidateQueries({ queryKey: ['frontend', 'desks/' + (topic || 'goldbach'), lang] })
+    }
+    if (catalogueChanged || old.run !== run || old.routes !== result.data.route_counts)
+      invalidateTasks(client)
+  }, [client, revision, tracks, run, result.data])
   return result
 }
 
 export function useTaskPage(params, enabled = true) {
-  return useQuery({
-    queryKey: ['tasks', topic, lang, params],
-    enabled,
-    queryFn: ({ signal }) => loadTaskPage(params, signal),
-  })
+  return useQuery({ ...taskPageQuery(params), enabled })
 }
 
 export function useDebounced(value, delay = 250) {

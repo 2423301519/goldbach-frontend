@@ -131,7 +131,7 @@ export function Overview({ query, site, profile }) {
   const { counts, desk } = data || {}
   const { title, formula, question, summary } = profile
   const hero = useRef(null)
-  const exponent = topic === 'quadratic-primes'
+  const exponent = profile.features.metric === 'exponent'
   useEffect(() => {
     document.documentElement.classList.toggle('is-live', desk?.active > 0)
   }, [desk?.active])

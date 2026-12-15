@@ -1,6 +1,6 @@
 # Goldbach Frontend
 
-数学猜想协作平台的公开研究台和管理控制台。两套入口共用 React 19、Vite 8 和 npm 锁文件。公开页面使用 JSX 和 TanStack Query，控制台沿用 TypeScript。安装、开发、构建和常规测试只需本仓库。
+数学猜想协作平台的公开研究台和管理控制台。两套入口共用 React 19、Vite 8 和 npm 锁文件。公开页面使用 JSX、TypeScript 和 TanStack Query，控制台沿用 TypeScript。安装、开发、构建和常规测试只需本仓库。
 
 ## 本地预览
 
@@ -33,6 +33,7 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 | --- | --- | --- |
 | `/`、`/problems/<slug>/` | 研究进度、榜单、地图、引理检索和详情、验证日志、参与指引 | [Desk.jsx](src/pages/Desk.jsx) |
 | `/problems/` | 猜想目录 | [Directory.jsx](src/pages/Directory.jsx) |
+| `/ratings/` | 题目评价看板与星级评分 | [Ratings.jsx](src/pages/Ratings.jsx) |
 | `/community/` | 创意工坊、社区日报和投稿 | [Community.jsx](src/pages/Community.jsx) |
 | `/research-changes` | 研究路线变更及历史分页 | [Changes.jsx](src/pages/Changes.jsx) |
 | `/versions` | 版本差异和历史源码 | [Versions.jsx](src/pages/Versions.jsx) |
@@ -41,6 +42,8 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 
 切换语言保留查询参数和锚点，包括 `?lemma=…` 与 `#route=…`。子研究台的任务、榜单和日志使用当前路径下的 `api/`，控制平面使用根路径 `/api/v1/`。
 
+- [src/api](src/api) 集中管理公开请求、接口类型和任务查询。地图、列表、详情共用当前研究台的查询缓存。概览轮询仅在相关数据变化时更新已打开的查询。榜单按首批数据、总数和可选的排名版本区分分页缓存。继续翻页时先检查概览是否过期，防止混用不同版本的名次。管理台仍有独立的请求和登录态。
+- [src/features/desks](src/features/desks) 将研究台资料转换成页面配置。`features.rankings` 和 `features.researchMap` 默认为开启，`features.metric` 可指定 `exponent`。未配置时保留原有研究台展示。
 - [src/components](src/components) 管理页面渲染、分页、筛选、难题标记和弹窗。数据刷新和请求取消见 [hooks.js](src/hooks.js)。
 - [src/js](src/js) 保留了原站数学解析、SVG 研究地图、证明证据、分享图、二维码和赞助墙等专用模块。地图通过 React 组件接收筛选、搜索和弹窗回调。KaTeX 和字体由 Vite 按需加载。
 - [src/content](src/content) 包含双语内容和公开参与提示词。CLI 规则更新时，请同步核对后端的 `deploy/web/prompts.py` 与本仓库的 [prompts.mjs](src/content/prompts.mjs)。
@@ -53,7 +56,7 @@ npm run check
 npm run preview
 ```
 
-`check` 依次运行 Node 单元测试、控制台 TypeScript 检查、Vite 生产构建和 Chrome 浏览器测试。浏览器测试使用本地数据，不需要官网账号。可通过 `CHROME_PATH` 指定已安装的 Chrome 或 Chromium 可执行文件。单独构建用 `npm run build`，结果写入 `dist/`。
+`check` 依次运行 Node 单元测试、控制台和公开数据层的 TypeScript 检查、Vite 生产构建和 Chrome 浏览器测试。浏览器测试使用本地数据，不需要官网账号。可通过 `CHROME_PATH` 指定已安装的 Chrome 或 Chromium 可执行文件。单独构建用 `npm run build`，结果写入 `dist/`。
 
 完整集成测试另需一份提供 `/api/frontend/` 和 `admin/tests/server.py` 的 goldbach-web 源码及其 Python 环境。构建后运行以下命令，脚本会启动仅监听本机的临时服务，确认公开页面全程通过 JSON 获取数据，并在一次性数据库上验证管理流程。
 
@@ -61,7 +64,20 @@ npm run preview
 GOLDBACH_WEB_DIR=../goldbach-web PYTHON=python3 npm run test:console
 ```
 
-[GitHub Actions](.github/workflows/frontend.yml) 在 PR 和合入 `dev` 时执行检查。只有 `dev` 的成功构建会发布到[预发站](https://staging.goldbach.tech/)。[前端部署记录](https://staging.goldbach.tech/__staging/frontend.json) 与后端 `/health` 分别标记两个仓库的版本。详见[预发流程与回滚](deploy/staging/README.md)。
+[GitHub Actions](.github/workflows/frontend.yml) 在 PR 和合入 `dev` 时执行检查。只有 `dev` 的成功构建会发布到[预发站](https://staging.goldbach.tech/)。[前端部署记录](https://staging.goldbach.tech/__staging/frontend.json) 与后端 `/health` 分别标记两个仓库的版本。详见[预发流程与回滚](deploy/staging/README.md)和[生产入口与发布流程](deploy/production/README.md)。
+
+## 研究台本地性能基线 · 2026-12-15
+
+以 `dev` 的 `1a0e385` 为对照，关闭旧页面兼容读取，使用 Vite 8.4.3 按 CI 参数构建。用本机 Chrome 159 和[模拟接口](tests/browser/fixtures.mjs)访问中文首页，视口 1440 × 900，开启减少动态效果。两个版本各预热一次，再交替使用新浏览器上下文各测 9 次。下表为中位数。
+
+| 指标 | 修改前 | 修改后 |
+| --- | ---: | ---: |
+| 首次内容绘制 FCP | 44 ms | 48 ms |
+| 发布计数和首个地图节点出现后的下一帧 | 460 ms | 453 ms |
+| 首屏采样期间的 API 请求 | 6 | 6 |
+| 同期 `/assets/` 下资源的 `transferSize` 合计 | 331,798 B | 333,140 B |
+
+采样截至计数和地图节点就绪且浏览器报告 FCP 后约 300 ms。时间差落在本地测量波动范围内，线上延迟和服务负载仍需独立测量。另用 36 人榜单加载到第二页，仅增加验证次数后，第二页的额外请求从 1 次降至 0 次，详见[浏览器回归测试](tests/browser/site.test.mjs)。
 
 ## 前端数据接口与部署
 

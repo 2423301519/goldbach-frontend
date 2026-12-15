@@ -328,6 +328,62 @@ test('Goldbach opens the complete lemma atlas and lets readers inspect a lemma i
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
 })
 
+// Let the browser apply media query changes and the resulting resize/paint.
+const settleLayout = (page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+
+test('theme changes repaint the atlas in place and keep the focused lemma and zoom', async (t) => {
+  let fixture
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.emulateMedia({ colorScheme: 'light' })
+    fixture = await mockAtlas(p)
+  })
+  const canvas = page.locator('canvas.atlas-canvas')
+  await canvas.waitFor()
+  await page.locator('#rm-search').fill(task.id)
+  await page.locator(`button[data-lemma-id="${task.id}"]`).click()
+  await page.locator('.atlas-detail').waitFor()
+  const scale = await page.locator('.atlas-scale').innerText()
+  const appearance = async (mode) => {
+    await page.locator(`html[data-theme="${mode}"]`).waitFor()
+    await settleLayout(page)
+    assert.equal(await page.locator('.atlas-detail code').innerText(), task.id)
+    assert.equal(await page.locator('.atlas-scale').innerText(), scale)
+    const { surfaces, marker, painted } = await canvas.evaluate((el) => {
+      const panels = ['.atlas-detail', '.atlas-header', '.target-card', '.contribute', '.prompt-box']
+      const surfaces = panels.map((selector) => {
+        const css = getComputedStyle(document.querySelector(selector))
+        const brightness = (color) => {
+          const [r, g, b] = color.match(/\d+/g).map(Number)
+          return 0.299 * r + 0.587 * g + 0.114 * b
+        }
+        return brightness(css.backgroundColor) - brightness(css.color)
+      })
+      // The selected, unproved lemma must be drawn in the legend's colour.
+      const key = document.querySelector('.atlas-key [data-status=rest]')
+      const marker = getComputedStyle(key, '::before').backgroundColor
+      const [r, g, b] = marker.match(/\d+/g).map(Number)
+      const ctx = el.getContext('2d')
+      const pixels = ctx.getImageData(0, 0, el.width, el.height).data
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] === 255 && pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b)
+          return { surfaces, marker, painted: true }
+      }
+      return { surfaces, marker, painted: false }
+    })
+    assert.ok(painted, `Missing ${marker} node after switching to ${mode}`)
+    assert.ok(surfaces.every((diff) => (mode === 'light' ? diff > 100 : diff < -100)))
+    return marker
+  }
+  const light = await appearance('light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const dark = await appearance('dark')
+  assert.notEqual(dark, light)
+  await page.locator('[data-theme-toggle]').click()
+  assert.equal(await appearance('light'), light)
+  assert.equal(fixture.transfers.length, 2)
+})
+
 test('hover shows both directions through indirect lemma dependencies even with reduced motion', async (t) => {
   let rows
   const { page, requests } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
@@ -362,8 +418,11 @@ test('hover shows both directions through indirect lemma dependencies even with 
       const px = Math.round((x * layer.width) / layer.clientWidth)
       const py = Math.round((y * layer.height) / layer.clientHeight)
       const { data } = ctx.getImageData(px - 8, py - 8, 17, 17)
-      // Ignore alpha so a dark overlay by itself cannot satisfy this check.
-      return data.some((value, i) => i % 4 !== 3 && value > 128)
+      // Look for a coloured marker, not the pale or dark wash behind it.
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.abs(data[i] - data[i + 2]) > 70) return true
+      }
+      return false
     })
   }, endpoints.map(point))
   assert.deepEqual(lit, [true, true, true])
@@ -491,6 +550,36 @@ test('phone gestures scroll the page at rest, pinch both maps and keep the full-
   await page.setViewportSize({ width: 375, height: 667 })
   await page.getByRole('button', { name: '路线全景图', exact: true }).tap()
   await checkGestures('.rm-plot')
+})
+
+test('exiting the full-screen atlas restores its place after rotation and page reflow', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 390, mockAtlas, undefined, true)
+  const portrait = { width: 390, height: 844 }
+  await page.setViewportSize(portrait)
+  await page.locator('.atlas-canvas').waitFor()
+  const map = page.locator('#research-map-v4')
+  await map.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await settleLayout(page)
+  const before = await map.boundingBox()
+  const expand = page.getByRole('button', { name: '全屏查看' })
+  for (const escape of [false, true]) {
+    await expand.tap()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.locator('[data-full=true] .atlas-plot[data-portrait=false]').waitFor()
+    await settleLayout(page)
+    await page.setViewportSize(portrait)
+    await page.locator('[data-full=true] .atlas-plot[data-portrait=true]').waitFor()
+    await settleLayout(page)
+    if (escape) {
+      // Simulate content above the map growing while the page is locked.
+      await page.locator('#lemma-title').evaluate((el) => (el.style.paddingTop = '120px'))
+      await page.keyboard.press('Escape')
+    } else await page.getByRole('button', { name: '退出全屏' }).tap()
+    await expand.waitFor()
+    await settleLayout(page)
+    const after = await map.boundingBox()
+    assert.ok(Math.abs(after.y - before.y) <= 1, `Atlas moved from ${before.y} to ${after.y}`)
+  }
 })
 
 test('phone search can be dismissed and a pinned lemma can expand without leaving the map', async (t) => {

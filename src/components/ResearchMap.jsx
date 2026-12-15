@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Atom,
   ArrowRight,
@@ -314,6 +314,22 @@ export default function MapBoard({
   const [full, setFull] = useState(false)
   const [atlasQuery, setAtlasQuery] = useState('')
   const [path, setPath] = useState([])
+
+  // Preserve the map's position in the viewport. Rotation can reflow the
+  // preceding sections and change the browser's scroll anchor in full screen.
+  const returnPosition = useRef(null)
+  function toggleFull(next) {
+    if (next) returnPosition.current = element.current.getBoundingClientRect().top / window.innerHeight
+    setFull(next)
+  }
+  useLayoutEffect(() => {
+    if (full || returnPosition.current === null) return
+    const top = returnPosition.current * window.innerHeight
+    returnPosition.current = null
+    if (element.current.querySelector('#map-overview').hidden) return
+    window.scrollBy({ top: element.current.getBoundingClientRect().top - top, behavior: 'instant' })
+  }, [full])
+
   const model = useMemo(
     () => researchMap(overview, programs, profile.routes),
     [overview, programs, profile.routes],
@@ -401,6 +417,7 @@ export default function MapBoard({
     const graph = createRouteView(element.current, {
       openGap,
       onFocus: (id) => {
+        setFull(false)
         setMode('guide')
         setPath([{ id }])
       },
@@ -546,7 +563,7 @@ export default function MapBoard({
               query={atlasQuery}
               setQuery={setAtlasQuery}
               full={full}
-              setFull={setFull}
+              setFull={toggleFull}
             />
           </div>
         ) : (

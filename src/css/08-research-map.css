@@ -30,7 +30,18 @@
 .research-map-v4 .toolbar input{margin-left:auto;min-width:180px;font-size:12px}
 .research-map-v4 .countline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:12px 0}
 .research-map-v4 .proof{display:flex;gap:14px;align-items:stretch}
-.research-map-v4 .rail{position:relative;flex:0 0 160px;width:160px;background:#183126;border-radius:var(--r-md);overflow:hidden}
+.research-map-v4 .rail {
+  --rail-bg: #183126;
+  --rail-edge: #a4b9a5;
+  --rail-node: #d8e5d8;
+  --rail-accent: #e3c580;
+  position: relative;
+  flex: 0 0 160px;
+  width: 160px;
+  background: var(--rail-bg);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
 .research-map-v4 .rail svg{position:absolute;inset:0;width:100%}
 .research-map-v4 .items{position:relative;min-width:0;flex:1}
 .research-map-v4 .item{position:relative}
@@ -101,5 +112,31 @@
 .research-map-v4 .track-header{padding:15px}
 }
 .research-map-v4 .track-header .header-progress { min-width:0; }
+:root[data-theme="light"] .research-map-v4 {
+  --map-ver-ink: var(--green);
+  --map-prog-ink: var(--progress-ink);
+  --map-target-text: var(--map-target-ink);
+  --map-chip-p-ink: var(--progress-ink);
+  --map-chip-v-ink: var(--green);
+}
+:root[data-theme="light"] .research-map-v4 .track-header {
+  background: linear-gradient(110deg, var(--sheet), var(--green-pale));
+  border-color: var(--map-detail-border);
+  color: var(--ink);
+}
+:root[data-theme="light"] .research-map-v4 :is(.track-header h1, .header-progress > b) { color: var(--blue); }
+:root[data-theme="light"] .research-map-v4 :is(.track-header p, .header-progress) { color: var(--body); border-color: var(--line); }
+:root[data-theme="light"] .research-map-v4 .header-progress .bar { background: var(--map-track-bar); }
+:root[data-theme="light"] .research-map-v4 .header-progress .bar i { background: var(--green); }
+:root[data-theme="light"] .research-map-v4 :is(.available, .closed) { color: var(--muted); }
+:root[data-theme="light"] .research-map-v4 :is(.track-flows, .header-progress .target) { color: var(--gold-text); }
+:root[data-theme="light"] .research-map-v4 .track-flows button { background: var(--sheet); border-color: var(--line-strong); color: var(--green); }
+:root[data-theme="light"] .research-map-v4 .track-flows button:hover { background: var(--green-pale); border-color: var(--green); }
+:root[data-theme="light"] .research-map-v4 .rail {
+  --rail-bg: var(--green-pale);
+  --rail-edge: #69887a;
+  --rail-node: var(--green);
+  --rail-accent: #855210;
+}
 .desk-disclosure { margin-top:1rem; }
 .desk-disclosure > summary { cursor:pointer; font-weight:600; padding:.7rem; }

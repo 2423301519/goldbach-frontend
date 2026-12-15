@@ -236,8 +236,8 @@ const PathDiagram = memo(function PathDiagram({ trace }) {
       <svg viewBox="0 0 310 88" aria-hidden="true">
         <FlowSide depths={trace.before} upstream />
         <FlowSide depths={trace.after} />
-        <circle cx="155" cy="44" r="10" fill="#112e2b" stroke="#fff1bc" />
-        <circle cx="155" cy="44" r="5" fill="#fff3ca" className="atlas-core" />
+        <circle cx="155" cy="44" r="10" fill="var(--atlas-surface)" stroke="var(--atlas-focus)" />
+        <circle cx="155" cy="44" r="5" fill="var(--atlas-focus)" className="atlas-core" />
       </svg>
     </div>
   )

@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 import assets
 import entry
@@ -171,3 +172,74 @@ class EntryTests(unittest.TestCase):
         with patch.object(entry, 'wait'):
             promote.refresh_catalogue(self.live_data)
         self.assertTrue((self.root/'current/zh/problems/new/index.html').exists())
+
+    def public_read(self, path, mime):
+        if mime == 'application/json':
+            data = self.live_data(path)
+            if path == '/health':
+                data['static_stylesheet_url'] = '/site.css'
+            return json.dumps(data).encode()
+        if path == entry.prefs_path(self.data):
+            return self.data['preferences'].encode()
+        if path == '/?entry=legacy':
+            return b'<link href="/site.css">'
+        route, lang = path.split('?lang=')
+        leaf = route + ('index.html' if route.endswith('/') else '.html')
+        page = self.root/'current'/(lang + leaf)
+        if not page.exists():
+            raise HTTPError(entry.URL + path, 404, 'Not Found', None, None)
+        return page.read_bytes()
+
+    def test_catalogue_readback_rolls_back_if_either_language_still_serves_old_html(self):
+        self.activate(Mock())
+        original = os.readlink(self.root/'current')
+        old = dict(entry.pages(self.data, self.catalogues))
+        for lang in ('zh', 'en'):
+            self.catalogues[lang]['items'][0]['title'] = f'New {lang}'
+        for stale in ('zh', 'en'):
+            def read(path, mime):
+                if path == '/problems/twin-primes/?lang=' + stale:
+                    return old[stale + '/problems/twin-primes/index.html'].encode()
+                return self.public_read(path, mime)
+            with self.subTest(stale=stale), patch.object(entry, 'read', side_effect=read), \
+                    patch.object(entry, 'time') as clock:
+                clock.monotonic.side_effect = [0, 36]
+                with self.assertRaisesRegex(ValueError, 'Wrong catalogue'):
+                    promote.refresh_catalogue(self.live_data)
+                self.assertEqual(os.readlink(self.root/'current'), original)
+
+    def test_catalogue_readback_checks_added_and_removed_pages_in_both_languages(self):
+        self.activate(Mock())
+        original = os.readlink(self.root/'current')
+        old = dict(entry.pages(self.data, self.catalogues))
+        for lang in ('zh', 'en'):
+            self.catalogues[lang]['items'] = [dict(slug='new', title=f'New {lang}')]
+
+        def stale_removal(path, mime):
+            if path == '/problems/twin-primes/?lang=en':
+                return old['en/problems/twin-primes/index.html'].encode()
+            return self.public_read(path, mime)
+
+        with patch.object(entry, 'read', side_effect=stale_removal), patch.object(entry, 'time') as clock:
+            clock.monotonic.side_effect = [0, 36]
+            with self.assertRaisesRegex(ValueError, 'Removed catalogue'):
+                promote.refresh_catalogue(self.live_data)
+        self.assertEqual(os.readlink(self.root/'current'), original)
+
+        with patch.object(entry, 'read', side_effect=self.public_read) as read:
+            promote.refresh_catalogue(self.live_data)
+        self.assertNotEqual(os.readlink(self.root/'current'), original)
+        for lang in ('zh', 'en'):
+            for slug in ('new', 'twin-primes'):
+                read.assert_any_call(f'/problems/{slug}/?lang={lang}', 'text/html')
+
+    def test_catalogue_removal_needs_a_definitive_missing_response(self):
+        path = '/problems/removed/?lang=en'
+        for code in (404, 410, 503):
+            error = HTTPError(entry.URL + path, code, 'Test response', None, None)
+            with self.subTest(code=code), patch.object(entry, 'read', side_effect=error):
+                if code == 503:
+                    with self.assertRaises(HTTPError):
+                        entry.check_catalogue({path: None})
+                else:
+                    entry.check_catalogue({path: None})

@@ -110,7 +110,26 @@ def _prepare(data, files, target):
         folder.rename(ROOT/target)
 
 
-def activate(data, previous, target):
+def catalogue_changes(folder, files):
+    """Public paths that must serve new bytes or disappear after activation."""
+    changes = {}
+    for name, html in files.items():
+        path = folder/name
+        if path.is_file() and path.read_bytes() == html.encode():
+            continue
+        lang, leaf = name.split('/', 1)
+        route = leaf.removesuffix('index.html').removesuffix('.html')
+        changes[f'/{route}?lang={lang}'] = html.encode()
+    for path in folder.glob('*/problems/*/index.html'):
+        name = path.relative_to(folder).as_posix()
+        if name not in files:
+            match = re.fullmatch(r'(zh|en)/problems/([a-z0-9-]{1,100})/index\.html', name)
+            require(match, 'Invalid previous catalogue path')
+            changes[f'/problems/{match[2]}/?lang={match[1]}'] = None
+    return changes
+
+
+def activate(data, previous, target, changes=None):
     require(not (ROOT/'hold').exists(), 'Entry on hold')
     live = os.readlink(ROOT/'current') if (ROOT/'current').is_symlink() else None
     require(live == previous, 'Current entry changed')
@@ -118,7 +137,7 @@ def activate(data, previous, target):
     pointer('current', target)
     print(f'Activated {target}, previous {previous or "legacy"}', flush=True)
     try:
-        entry.wait(data, 35)
+        entry.wait(data, 35, changes)
     except Exception:
         if os.readlink(ROOT/'current') == target:
             pointer('current', previous)
@@ -149,7 +168,7 @@ def refresh_catalogue(get):
     target = match[1] + '-' + digest
     require(target != previous, 'Active entry differs from its digest')
     prepare(data, files, target)
-    activate(data, previous, target)
+    activate(data, previous, target, catalogue_changes(folder, files))
 
 
 def main_entry(run, api, get, confirm):

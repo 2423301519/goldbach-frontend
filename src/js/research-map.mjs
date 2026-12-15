@@ -4,7 +4,7 @@ import { closedClaimLabel, element, reportLabel, routeDescription, runLink, task
 import { cutEvidence, taskClaimMetrics } from './evidence.mjs'
 import { plainTextOf, renderMathIn } from './latex.mjs'
 import { motionOK, settle } from './motion.mjs'
-import { assigned, challengeOnlySummary, hardFlagSummary } from './tasks.mjs'
+import { assigned, challengeOnlySummary, hardFlagSummary, ratingSummaryBadge } from './tasks.mjs'
 
 // The graph owns its SVG, measured layout and keyboard interactions.
 // React owns the selected program, full list and task dialog.
@@ -412,7 +412,13 @@ export function createResearchMap(root, { openGap, showMatches, programs }) {
   function rowBadgesHtml(g) {
     const parts = [],
       ch = challengeOnlySummary(g),
-      hf = hardFlagSummary(g)
+      hf = hardFlagSummary(g),
+      rt = ratingSummaryBadge(g)
+    if (rt.hasRatings) {
+      parts.push(
+        `<span class="rating-chip rating-chip-${esc(rt.key)}" title="${esc(rt.title)}"><span class="rating-chip-score">${esc(rt.avgStars.toFixed(1))}★</span><span>${esc(rt.label)}</span></span>`,
+      )
+    }
     if (ch) parts.push(`<span class="challenge-only-chip" title="${esc(ch.title)}">${esc(ch.badge)}</span>`)
     if (hf) {
       parts.push(`<span class="hard-flag-chip" title="${esc(hf.title)}">${esc(hf.badge)}</span>`)

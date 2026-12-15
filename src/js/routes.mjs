@@ -1,6 +1,11 @@
-export function routeFor(path) {
-  if (path === '/' || path === '/index.html') return { page: 'desk' }
+export function routeFor(path, search = '') {
+  const params = search ? new URLSearchParams(search) : null
+  if (path === '/' || path === '/index.html') {
+    if (params?.get('view') === 'ratings') return { page: 'ratings' }
+    return { page: 'desk' }
+  }
   if (path === '/problems/') return { page: 'directory' }
+  if (path === '/ratings/') return { page: 'ratings' }
   if (path === '/community/') return { page: 'community' }
   if (/^\/versions\/?$/.test(path)) return { page: 'versions' }
   if (/^\/research-changes\/?$/.test(path)) return { page: 'changes' }
@@ -19,4 +24,7 @@ export function deskPath(slug) {
   return !slug || slug === 'goldbach' ? '/' : '/problems/' + encodeURIComponent(slug) + '/'
 }
 
-export const route = routeFor(typeof location === 'undefined' ? '/' : location.pathname)
+export const route = routeFor(
+  typeof location === 'undefined' ? '/' : location.pathname,
+  typeof location === 'undefined' ? '' : location.search,
+)

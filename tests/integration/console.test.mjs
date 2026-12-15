@@ -188,7 +188,7 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   assert.equal(await metrics.count(), 0)
   assert.equal(await modal.getByText('作业结果').count(), 0)
   await page.keyboard.press('Escape')
-  for (const id of ['tokens', 'audit', 'permissions', 'exchange', 'records'])
+  for (const id of ['tokens', 'audit', 'permissions', 'ratings', 'exchange', 'records'])
     assert.equal(await nav(id).count(), 0)
   await page.evaluate(() => {
     location.hash = 'tokens'
@@ -232,6 +232,7 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
     'policy',
     'tokens',
     'permissions',
+    'ratings',
     'exchange',
     'records',
     'audit',
@@ -461,6 +462,9 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   await modal.waitFor({ state: 'hidden' })
   await page.getByLabel('标记权范围').selectOption('1')
   await page.locator('tbody').getByText('已恢复', { exact: true }).waitFor()
+  await visit('ratings')
+  await page.getByText('题干清晰，拆解粒度很适合形式化入门。').waitFor()
+  await page.getByText('边界条件明确，仅依赖基础数论引理。').waitFor()
   await visit('exchange')
   await page.getByText('主弧估计思路').waitFor()
   await button('编辑').click()

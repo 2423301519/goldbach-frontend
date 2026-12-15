@@ -1,0 +1,15 @@
+[Unit]
+Description=Publish verified Goldbach frontend assets only
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/usr/local/lib/goldbach-frontend-assets/production
+ExecStart=/usr/bin/docker compose --project-name goldbach-frontend-assets --env-file /etc/goldbach-web-compose/prod.env -f compose.yaml run --rm --no-deps -T publisher
+TimeoutStartSec=7min
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

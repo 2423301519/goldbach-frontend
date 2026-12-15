@@ -339,6 +339,9 @@ export function Research({ profile, overview, map, children, retry }) {
     return new Map(Object.keys(overview?.program_counts || {}).map((key) => [key, key]))
   }, [profile.programs, overview?.program_counts])
   const update = useCallback((changes) => setFilters((current) => ({ ...current, page: 1, ...changes })), [])
+  if (filters.program && !programs.has(filters.program)) {
+    setFilters({ ...filters, program: '', page: 1 })
+  }
   const showMatches = useCallback(
     (q) => {
       update({ program: '', q, state: 'all' })

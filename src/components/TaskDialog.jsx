@@ -183,7 +183,7 @@ function Join({ gap }) {
   const ref = useRef(null)
   useEffect(() => {
     const el = ref.current
-    bindPromptCopy(
+    return bindPromptCopy(
       el.querySelector('button'),
       el.querySelector('p'),
       el.querySelector('span'),
@@ -202,7 +202,7 @@ function Join({ gap }) {
   )
 }
 
-function Detail({ gap, programs, unavailable }) {
+function Detail({ gap, programs, unavailable, stale }) {
   const [editingFlag, setEditingFlag] = useState(false)
   const canFlag = canClaim(gap) && canHardFlag(gap)
   const flag = hardFlagSummary(gap)
@@ -225,7 +225,7 @@ function Detail({ gap, programs, unavailable }) {
     <>
       <div className="detail-identity">
         <code>{gap.id}</code>
-        <Verdict gap={gap} />
+        {stale ? <span>{tr('上次加载的详情', 'Last loaded details')}</span> : <Verdict gap={gap} />}
         <Badges gap={gap} showNoRatings />
       </div>
       <Formula as="h3">{localize(gap.plain_statement, lang)}</Formula>
@@ -269,7 +269,7 @@ function Detail({ gap, programs, unavailable }) {
           {tr('阅读来源 ↗', 'Read the source ↗')}
         </a>
       )}
-      {gap.parallel && canClaim(gap) && (
+      {!stale && gap.parallel && canClaim(gap) && (
         <p className="detail-context">
           {tr(
             '此问题开放给多个参与者独立试证。',
@@ -285,7 +285,7 @@ function Detail({ gap, programs, unavailable }) {
       )}
       {gap.latest && <RunLink run={gap.latest} label={strings.latestRun} />}
       <Evidence gap={gap} build={additionalProofEvidence} />
-      {canClaim(gap) ? (
+      {stale ? null : canClaim(gap) ? (
         <>
           {gap.readiness === 'awaiting_premises' && (
             <p className="detail-context">
@@ -362,6 +362,7 @@ export function TaskDialog({ id, onClose, programs }) {
             key={id}
             gap={query.data}
             programs={programs}
+            stale={query.isError}
             unavailable={query.isError || query.isFetching}
           />
         )}

@@ -47,17 +47,6 @@ export function initPromptControls() {
     document.getElementById('proofmesh-copy-announcement'),
   )
 
-  const rankingsPrompt = document.getElementById('rankings-prompt')
-  if (rankingsPrompt) {
-    bindPromptCopy(
-      document.getElementById('copy-rankings'),
-      rankingsPrompt,
-      document.getElementById('rankings-copy-announcement'),
-      undefined,
-      'copy-home-prompt',
-    )
-  }
-
   const participation = document.getElementById('participation')
   if (participation) {
     const prompt = document.getElementById('participation-prompt')

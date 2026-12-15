@@ -19,7 +19,7 @@ import { Contribute } from '../content/Participation'
 import { Story } from '../content/Story'
 import { TwinPreview } from '../features/desks/TwinPreview'
 
-function Board({ site, profile, query }) {
+function Board({ site, profile, query, desk }) {
   const graph = useRef(null)
   const { data, isError } = query
   useTitle(
@@ -43,11 +43,20 @@ function Board({ site, profile, query }) {
   useInitialAnchor(Boolean(data || isError))
   return (
     <>
-      <Navigation desk title={profile.title} formula={profile.formula} />
+      <Navigation desk title={profile.title} formula={profile.formula} rankings={profile.features.rankings} />
       <ModuleBoundary version={data} retry={query.refetch}>
         <Status data={data} site={site} prompt={profile.prompt} />
       </ModuleBoundary>
       <main id="main" className="shell">
+        {desk.data && desk.isError && (
+          <Failure
+            query={desk}
+            text={tr(
+              '研究台资料更新失败，当前显示上次加载的内容。',
+              'Showing the previous desk information because the refresh failed.',
+            )}
+          />
+        )}
         <ModuleBoundary version={data} retry={query.refetch}>
           <Overview query={query} site={site} profile={profile} />
         </ModuleBoundary>
@@ -132,5 +141,5 @@ export default function Desk() {
       </>
     )
   if (profile.preview) return <TwinPreview profile={profile} site={site.data} />
-  return <Board site={site.data} profile={profile} query={query} />
+  return <Board site={site.data} profile={profile} query={query} desk={desk} />
 }

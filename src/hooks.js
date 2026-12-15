@@ -5,9 +5,13 @@ import { overviewQuery } from './api/overview'
 import { lang, topic } from './js/config.mjs'
 import { frontendData } from './js/frontend.mjs'
 
+function frontendKey(resource, params = {}) {
+  return ['frontend', resource, lang, params]
+}
+
 export function useFrontend(resource, params = {}) {
   return useQuery({
-    queryKey: ['frontend', resource, lang, params],
+    queryKey: frontendKey(resource, params),
     queryFn: ({ signal }) => frontendData(resource, params, signal),
     retry: false,
     staleTime: Infinity,
@@ -20,21 +24,21 @@ export function useOverview(enabled = true) {
   const result = useQuery({ ...overviewQuery(client), enabled })
   const revision = result.data?.catalogue_revision
   const tracks = result.data?.tracks_revision
-  const latest = result.data?.results[0]
-  const run = latest && latest.run_id + '/' + latest.run_attempt
   const previous = useRef()
   useEffect(() => {
-    if (!result.data) return
+    if (!result.dataUpdatedAt || !enabled) return
     const old = previous.current
-    previous.current = { revision, tracks, run, routes: result.data.route_counts }
-    if (!old) return
+    previous.current = { revision, tracks, updatedAt: result.dataUpdatedAt }
+    if (!old || old.updatedAt === result.dataUpdatedAt) return
+    const key = frontendKey('desks/' + (topic || 'goldbach'))
     const catalogueChanged = old.revision !== revision || old.tracks !== tracks
-    if (catalogueChanged) {
-      client.invalidateQueries({ queryKey: ['frontend', 'desks/' + (topic || 'goldbach'), lang] })
+    if (catalogueChanged || client.getQueryState(key)?.status === 'error') {
+      client.invalidateQueries({ queryKey: key })
     }
-    if (catalogueChanged || old.run !== run || old.routes !== result.data.route_counts)
-      invalidateTasks(client)
-  }, [client, revision, tracks, run, result.data])
+    // A release and a claim can cancel out in route totals. Only active
+    // observers refetch, including the map and any open task dialog.
+    invalidateTasks(client)
+  }, [client, enabled, revision, tracks, result.dataUpdatedAt])
   return result
 }
 

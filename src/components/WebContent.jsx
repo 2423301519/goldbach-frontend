@@ -25,6 +25,44 @@ export function Account() {
   )
 }
 
+function TeamWordmark() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 107 13"
+      width="214"
+      height="26"
+      role="img"
+      aria-label="OurGoldbachProofs"
+    >
+      <title>OurGoldbachProofs</title>
+      <rect width="107" height="13" rx="3" fill="#0b3431" />
+      <rect
+        x=".45"
+        y=".45"
+        width="106.1"
+        height="12.1"
+        rx="2.6"
+        fill="none"
+        stroke="#dbb669"
+        strokeWidth=".45"
+      />
+      <path
+        fill="#fff2d6"
+        d="M5 3h3v1h-3zM5 9h3v1h-3zM4 4h2v5h-2zM7 4h2v5h-2zM10 5h2v4h-2zM13 5h2v4h-2zM11 9h4v1h-4zM16 5h2v1h-2zM16 7h2v3h-2zM19 5h1v1h-1zM16 6h3v1h-3z"
+      />
+      <path
+        fill="#ffcf75"
+        d="M23 3h4v1h-4zM23 9h4v1h-4zM22 4h2v5h-2zM25 6h2v1h-2zM26 7h1v2h-1zM29 5h3v1h-3zM29 9h3v1h-3zM28 6h2v3h-2zM31 6h2v3h-2zM34 3h2v6h-2zM35 9h2v1h-2zM41 3h2v2h-2zM41 6h2v3h-2zM39 5h4v1h-4zM39 9h4v1h-4zM38 6h2v3h-2zM44 3h2v2h-2zM44 6h2v3h-2zM44 5h4v1h-4zM44 9h4v1h-4zM47 6h2v3h-2zM51 5h3v1h-3zM53 6h2v1h-2zM53 8h2v1h-2zM51 7h4v1h-4zM51 9h4v1h-4zM50 8h2v1h-2zM57 5h4v1h-4zM57 9h4v1h-4zM56 6h2v3h-2zM62 3h2v2h-2zM62 6h2v4h-2zM62 5h4v1h-4zM65 6h2v4h-2z"
+      />
+      <path
+        fill="#fff2d6"
+        d="M69 3h4v1h-4zM69 6h4v1h-4zM69 4h2v2h-2zM69 7h2v3h-2zM72 4h2v2h-2zM75 5h2v1h-2zM75 7h2v3h-2zM78 5h1v1h-1zM75 6h3v1h-3zM81 5h3v1h-3zM81 9h3v1h-3zM80 6h2v3h-2zM83 6h2v3h-2zM87 5h3v1h-3zM87 9h3v1h-3zM86 6h2v3h-2zM89 6h2v3h-2zM94 3h3v1h-3zM93 4h2v1h-2zM93 6h2v4h-2zM92 5h4v1h-4zM99 5h4v1h-4zM98 6h2v1h-2zM99 7h3v1h-3zM101 8h2v1h-2zM98 9h4v1h-4z"
+      />
+    </svg>
+  )
+}
+
 export function CreditsLine({ credits, footer = false }) {
   if (!credits) return null
   const placement = footer ? 'footer_colophon' : 'hero_colophon'
@@ -33,30 +71,14 @@ export function CreditsLine({ credits, footer = false }) {
     <div className={footer ? 'footer-credit-line' : 'hero-colophon'}>
       <div className="colophon-credits">
         <span className="colophon-party">
-          <span className="colophon-role">{tr('发起人', 'Initiator')}</span>
+          <span className="colophon-role">{tr('发起团队:', 'Founding team:')}</span>
           <a
             className="colophon-person"
-            href={safeLink(credits.profile_url)}
+            href="https://github.com/OurGoldbachProofs"
             target="_blank"
             rel="noopener"
-            data-partner-id="zhihu"
-            data-placement-id={placement}
-            data-destination-id="initiator"
           >
-            <span className="author-avatar" aria-hidden="true">
-              L
-              {safeLink(credits.avatar_url) && (
-                <img
-                  src={safeLink(credits.avatar_url)}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.hidden = true
-                  }}
-                />
-              )}
-            </span>
-            <strong>@lifesize</strong>
+            <TeamWordmark />
           </a>
         </span>
         <span className="colophon-sep" aria-hidden="true" />

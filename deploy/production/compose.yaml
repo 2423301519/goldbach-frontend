@@ -1,0 +1,26 @@
+# Independent one-shot publisher. Only the asset-specific variables enter the container.
+services:
+  publisher:
+    image: ${PROD_IMAGE:-goldbach-prod:runtime}
+    pull_policy: never
+    restart: "no"
+    read_only: true
+    user: "${PROD_UID:?}:${PROD_GID:?}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: bridge
+    mem_limit: 256m
+    cpus: 0.75
+    pids_limit: 48
+    environment:
+      GOLDBACH_OSS_BUCKET: ${GOLDBACH_OSS_BUCKET:-goldbach-web}
+      GOLDBACH_OSS_ENDPOINT: ${GOLDBACH_OSS_ENDPOINT:-oss-cn-beijing.aliyuncs.com}
+      GOLDBACH_CDN_BASE_URL: ${GOLDBACH_CDN_BASE_URL:-https://static.goldbach.tech}
+      OSS_ACCESS_KEY_ID: ${OSS_ACCESS_KEY_ID:-}
+      OSS_ACCESS_KEY_SECRET: ${OSS_ACCESS_KEY_SECRET:-}
+      OSS_SESSION_TOKEN: ${OSS_SESSION_TOKEN:-}
+    volumes:
+      - /usr/local/lib/goldbach-frontend-assets:/publisher:ro
+      - /var/lib/goldbach-frontend-assets:/state:rw
+    working_dir: /publisher/production
+    entrypoint: ["python", "-EsBu", "/publisher/production/publisher.py"]

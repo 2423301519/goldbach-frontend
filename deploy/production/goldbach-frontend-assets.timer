@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for approved production frontend asset builds
+
+[Timer]
+OnActiveSec=25s
+OnUnitInactiveSec=3min
+AccuracySec=10s
+Unit=goldbach-frontend-assets.service
+
+[Install]
+WantedBy=timers.target

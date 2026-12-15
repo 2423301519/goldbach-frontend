@@ -61,8 +61,12 @@ def host_settings(path):
         cdn.require(sep and key in keys and key not in values, 'Invalid staging OSS configuration')
         values[key] = value.strip()
     cdn.require(all(values.get(k) == v for k, v in TARGET.items()), 'Unexpected staging OSS target')
-    if not all(values.get(k) for k in ('OSS_ACCESS_KEY_ID', 'OSS_ACCESS_KEY_SECRET', 'OSS_SESSION_TOKEN')):
-        raise NoSession('Waiting for temporary staging OSS credentials')
+    key_id = values.get('OSS_ACCESS_KEY_ID')
+    if not key_id or not values.get('OSS_ACCESS_KEY_SECRET'):
+        raise NoSession('Waiting for staging OSS credentials')
+    # Never interpret a temporary ID with a missing token as a long-lived key.
+    if key_id.startswith(('STS', 'TMP')) and not values.get('OSS_SESSION_TOKEN'):
+        raise NoSession('Missing token for temporary staging OSS credentials')
     return values
 
 
@@ -72,7 +76,8 @@ def host_client():
     settings = host_settings(Path(directory) / 'oss.env')
     import alibabacloud_oss_v2 as oss
     provider = oss.credentials.StaticCredentialsProvider(
-        settings['OSS_ACCESS_KEY_ID'], settings['OSS_ACCESS_KEY_SECRET'], settings['OSS_SESSION_TOKEN'])
+        settings['OSS_ACCESS_KEY_ID'], settings['OSS_ACCESS_KEY_SECRET'],
+        settings.get('OSS_SESSION_TOKEN') or None)
     return oss_client(provider)
 
 

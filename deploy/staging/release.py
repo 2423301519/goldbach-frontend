@@ -247,10 +247,10 @@ def publish_assets(dist, record):
             try:
                 upload.publish_from_host(dist, record)
                 return
-            except upload.NoSession:
+            except upload.NoSession as error:
                 # A trusted publisher may have delivered this exact artifact separately.
                 # The same content and CORS checks must pass, with no origin fallback.
-                print('No temporary OSS session, verifying prepublished assets', flush=True)
+                print(f'{error}. Verifying prepublished assets', flush=True)
     print('Verifying existing CDN bundle', flush=True)
     cdn.check_files(record)
 

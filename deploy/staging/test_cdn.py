@@ -88,14 +88,44 @@ class StagingCDNTests(unittest.TestCase):
         template = Path(__file__).with_name('oss.env.example').read_text()
         path = self.credential()
         for contents in (template, template.replace('OSS_ACCESS_KEY_ID=', 'OSS_ACCESS_KEY_ID=test-only'),
-                         path.read_text().replace('test-session', '')):
+                         template.replace('OSS_ACCESS_KEY_SECRET=', 'OSS_ACCESS_KEY_SECRET=local-fixture'),
+                         path.read_text().replace('test-only', 'STS.test-only').replace('test-session', '')):
             path.write_text(contents)
             with patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent), 'OSS_ACCESS_KEY_ID': 'ambient',
-                                         'OSS_ACCESS_KEY_SECRET': 'ambient'}, clear=True), \
+                                         'OSS_ACCESS_KEY_SECRET': 'ambient', 'OSS_SESSION_TOKEN': 'ambient'}, clear=True), \
                  patch.object(upload, 'oss_client') as client:
-                with self.assertRaisesRegex(RuntimeError, 'Waiting for temporary staging OSS credentials'):
+                with self.assertRaises(upload.NoSession):
                     upload.publish_from_host(path.parent, self.record)
                 client.assert_not_called()
+
+    def test_host_ram_key_works_with_blank_or_absent_token(self):
+        path = self.credential()
+        contents = path.read_text()
+        for token_line in ('OSS_SESSION_TOKEN=\n', ''):
+            path.write_text(contents.replace('OSS_SESSION_TOKEN=test-session\n', token_line))
+            sdk = MagicMock()
+            with self.subTest(token_line=token_line), \
+                 patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent),
+                                         'OSS_SESSION_TOKEN': 'ambient'}, clear=True), \
+                 patch.dict('sys.modules', alibabacloud_oss_v2=sdk), \
+                 patch.object(upload, 'oss_client') as client:
+                upload.host_client()
+                sdk.credentials.StaticCredentialsProvider.assert_called_once_with(
+                    'test-only', 'local-fixture', None)
+                client.assert_called_once_with(sdk.credentials.StaticCredentialsProvider.return_value)
+
+    def test_host_key_cannot_replace_a_github_role_session(self):
+        path = self.credential()
+        with patch.dict(os.environ, {'CREDENTIALS_DIRECTORY': str(path.parent), 'GITHUB_ACTIONS': 'true',
+                                     'GITHUB_REPOSITORY': 'Goldbach-Proofs/goldbach-frontend',
+                                     'GITHUB_REF': 'refs/heads/dev', 'GITHUB_EVENT_NAME': 'push'}, clear=True), \
+             patch.dict('sys.modules', alibabacloud_oss_v2=MagicMock()), \
+             patch.object(upload, 'oss_client') as client:
+            with self.assertRaisesRegex(ValueError, 'systemd credential'):
+                upload.host_client()
+            with self.assertRaisesRegex(ValueError, 'staging role session'):
+                upload.staging_client()
+            client.assert_not_called()
 
     def test_no_unknown_or_repeated_keys_or_target_overrides(self):
         for line in ('OSS_SESSION_TOKEN=second', 'SHELL=anything', 'echo do-not-execute'):
@@ -160,6 +190,7 @@ class StagingCDNTests(unittest.TestCase):
 
     def test_host_upload_checks_payload_and_cdn_without_build_recipe(self):
         path = self.credential()
+        path.write_text(path.read_text().replace('test-only', 'STS.test-only'))
         dist = path.parent / 'dist'
         (dist / 'assets').mkdir(parents=True)
         payloads = {'assets/site-A.js': b'entry', 'assets/site-B.css': b'styles',
@@ -171,7 +202,7 @@ class StagingCDNTests(unittest.TestCase):
              patch.dict('sys.modules', alibabacloud_oss_v2=sdk), \
              patch.object(upload, 'put', return_value=True) as put, patch.object(cdn, 'check_files') as check:
             upload.publish_from_host(dist, self.record)
-            sdk.credentials.StaticCredentialsProvider.assert_called_once_with('test-only', 'local-fixture', 'test-session')
+            sdk.credentials.StaticCredentialsProvider.assert_called_once_with('STS.test-only', 'local-fixture', 'test-session')
             check.assert_called_once_with(self.record)
             self.assertEqual({c.args[1]:c.args[2] for c in put.call_args_list},
                              {cdn.prefix(self.spec)+n:b for n,b in payloads.items()})

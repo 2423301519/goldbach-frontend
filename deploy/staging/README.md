@@ -19,14 +19,16 @@
 
 GitHub 负责构建和测试。新资源随 `staging-dist` 一起交付，`release.json` 中的 `cdn_upload: "staging"` 指示预发机上传。预发发布器仅运行由运维安装的软件。它会先核对 `dev`、CI 记录、归档内容和摘要，再把列入前台清单的文件上传到固定目录。与当前版本相同的资源只做 CDN 回读。此模式无需 GitHub Actions 变量，`staging/cdn-upload` 在 Actions 中显示为跳过。
 
-1. 将预发临时会话的授权限制为 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/staging/*`。发布器根据 OSS 的实际响应判断能否写入，不要求特定 RAM 用户名。一次成功写入只证明能够上传这个对象，其他目录的权限由云端策略约束。不要在预发机保存生产密钥。
-2. 首次安装时，从 [oss.env.example](oss.env.example) 建立 `/etc/goldbach-frontend/oss.env`，属主为 root，权限为 0600。升级时保留原文件。主机直传需要同一次临时会话的 `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` 和 `OSS_SESSION_TOKEN`，由凭据提供方在到期前更新。[systemd LoadCredential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredential=) 在每次启动时提供只读副本。
+1. 使用预发专用 RAM 用户或 STS 临时会话，将授权限制为 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/staging/*`。一次成功写入只证明能够上传这个对象，其他目录的权限由云端策略约束。不要在预发机保存生产密钥。
+2. 首次安装时，从 [oss.env.example](oss.env.example) 建立 `/etc/goldbach-frontend/oss.env`，属主为 root，权限为 0600。升级时保留原文件。[systemd LoadCredential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredential=) 在每次启动时提供只读副本。主机上传器只读取这份配置。
+   - 使用 RAM 用户的长期 AccessKey 时，填写 `OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`，留空或省略 `OSS_SESSION_TOKEN`。定期轮换密钥。
+   - 使用 STS 时，三项必须来自同一次临时会话，需在到期前一起更新。上传器始终携带已配置的令牌，鉴权失败时不会去掉令牌重试。
 3. 直传时，先串行尝试发布清单中的实际对象，首次收到 HTTP 200 后才并发上传余下对象。409 FileAlreadyExists 只计入复用数量。401、403 或内容不一致会中止发布。相同提交出现上传或 CDN 校验失败后等待五分钟再重试，新提交不受这段等待影响。
-4. 没有完整临时会话时，主机不会使用长期密钥。只有通过独立发布渠道上传的同一批文件在 CDN 上全部校验通过，才会切换版本。GitHub 健康检查若已超时，以公网版本接口确认后续结果。
+4. 凭据缺失或临时凭据缺少令牌时，主机仅校验已预上传的资源。所有文件通过 CDN 校验后才会切换版本。GitHub 健康检查若已超时，以公网版本接口确认后续结果。
 
 ### 单独验证主机写入权限
 
-在已配置预发临时会话的服务器上执行以下检查。每次会在预发目录下新建一个带随机标识的小 SVG，只做一次写入及公网回读。测试无需删除权限，会保留测试对象。遇到已有对象、写入被拒或 CDN 回读不符均返回失败。正常发布直接使用业务资源，不额外生成测试文件。
+在已配置预发上传凭据的服务器上执行以下检查。每次会在预发目录下新建一个带随机标识的小 SVG，只做一次写入及公网回读。测试无需删除权限，会保留测试对象。遇到已有对象、写入被拒或 CDN 回读不符均返回失败。正常发布直接使用业务资源，不额外生成测试文件。
 
 ```sh
 sudo systemd-run --wait --pipe --collect -p User=goldbach-frontend \

@@ -18,6 +18,7 @@ from assets import cdn, require
 REPO = 'Goldbach-Proofs/goldbach-frontend'
 API = 'https://api.github.com/repos/' + REPO
 WORKFLOW = '.github/workflows/frontend.yml'
+RECENT_RUNS = '/actions/workflows/frontend.yml/runs?per_page=30'
 BUCKET = 'goldbach-web'
 ENDPOINT = 'oss-cn-beijing.aliyuncs.com'
 STAMP = Path('/state/verified.json')
@@ -37,7 +38,11 @@ def retry_read(load, *args):
 
 
 def _read_json(url):
-    with cdn.urlopen(Request(url, headers={'User-Agent': 'Goldbach-Asset-Publisher/1'}), timeout=20) as res:
+    headers = {'User-Agent': 'Goldbach-Asset-Publisher/2', 'Cache-Control': 'no-cache'}
+    with cdn.urlopen(Request(url, headers=headers), timeout=20) as res:
+        if url.startswith(API + '/'):
+            print(f"GitHub {url[len(API):]} HTTP {res.status} date={res.headers.get('Date')} "
+                  f"remaining={res.headers.get('X-RateLimit-Remaining')}", flush=True)
         require(res.status == 200 and res.url == url, 'Metadata fetch failed')
         body = res.read(2_000_001)
     require(len(body) <= 2_000_000, 'Oversized response')
@@ -52,11 +57,16 @@ def api(path):
     return get(API + path)
 
 
-def eligible(run):
-    return (run['path'] == WORKFLOW and run['status'] == 'in_progress'
-            and run['repository']['full_name'] == REPO and run['head_repository']['full_name'] == REPO
+def release_source(run):
+    return (run['path'] == WORKFLOW
+            and run['repository']['full_name'] == REPO
+            and (run.get('head_repository') or {}).get('full_name') == REPO
             and (run['event'], run['head_branch']) in [('pull_request', 'dev'), ('push', 'main')]
             and re.fullmatch('[0-9a-f]{40}', run['head_sha']) is not None)
+
+
+def eligible(run):
+    return release_source(run) and run['status'] == 'in_progress' and not run.get('conclusion')
 
 
 def check_ref(run, number):
@@ -76,15 +86,30 @@ def check_ref(run, number):
 def candidate(run):
     require(eligible(run), 'Untrusted workflow')
     path = f"/actions/runs/{int(run['id'])}"
-    jobs = {j['name']: j for j in api(path + '/jobs')['jobs'] if j['head_sha'] == run['head_sha']}
-    if not all(jobs.get(name, {}).get('conclusion') == 'success'
-               for name in ('frontend/checks', 'production/plan')):
+    jobs = {j['name']: j for j in api(path + '/jobs?filter=latest&per_page=100')['jobs']
+            if j['head_sha'] == run['head_sha']}
+
+    def state(name):
+        job = jobs.get(name, {})
+        return job.get('conclusion') or job.get('status', 'missing')
+
+    checks, plan, readback = map(state, ('frontend/checks', 'production/plan', 'production/cdn-readback'))
+    print(f"Run {run['id']} checks={checks} plan={plan} readback={readback}", flush=True)
+    if checks != 'success' or plan != 'success':
+        print(f"Wait/skip run {run['id']}: required jobs not successful", flush=True)
         return None
-    if jobs.get('production/cdn-readback', {}).get('status') != 'in_progress':
+    # The plan artifact is the handoff. The consumer may still be queued or unlisted.
+    if readback not in ('missing', 'queued', 'pending', 'in_progress'):
+        print(f"Skip run {run['id']}: readback={readback}", flush=True)
         return None
     tags = [re.fullmatch(r'production-([0-9]+)-([0-9a-f]{64})', a['name'])
-            for a in api(path + '/artifacts')['artifacts'] if not a['expired']]
+            for a in api(path + '/artifacts')['artifacts'] if not a['expired']
+            and a['workflow_run']['id'] == run['id']
+            and a['workflow_run']['head_sha'] == run['head_sha']]
     tags = [tag for tag in tags if tag]
+    if not tags:
+        print(f"Wait run {run['id']}: matching plan artifact not visible", flush=True)
+        return None
     require(len(tags) == 1, 'Expected one CI asset inventory')
     number, bundle = tags[0].groups()
     check_ref(run, int(number))
@@ -100,22 +125,26 @@ def staged(bundle, required_sha):
     require(data['branch'] == receipt['branch'] == 'dev' and receipt['environment'] == 'staging'
             and data['frontend_revision'] == receipt['frontend_revision']
             and (not required_sha or required_sha == data['frontend_revision'])
-            and data['run_id'] == receipt['run_id'] and data['cdn']['bundle'] == bundle
+            and data['run_id'] == receipt['run_id']
             and cdn.base(data['cdn']) == receipt['cdn_base'], 'Build differs from live staging')
+    record = assets.plan(data['files'], data['cdn'])
+    require(record['bundle'] == bundle, 'Production plan differs from live staging')
+    require(len(record['files']) == receipt['cdn_objects'], 'Staging count mismatch')
     jobs = api(f"/actions/runs/{int(data['run_id'])}/jobs")['jobs']
     passed = {job['name'] for job in jobs if job['head_sha'] == data['frontend_revision']
               and job['head_branch'] == 'dev' and job['conclusion'] == 'success'}
-    require({'frontend/checks', 'staging/publish', 'staging/health'} <= passed,
-            'Missing successful staging gates')
-    record = assets.plan(data['files'], data['cdn'])
-    require(len(record['files']) == receipt['cdn_objects'], 'Staging count mismatch')
+    missing = {'frontend/checks', 'staging/publish', 'staging/health'} - passed
+    if missing:
+        print(f"Wait for staging run {data['run_id']}: {sorted(missing)} not successful", flush=True)
+        return None
     return record
 
 
 def collect(record):
     assets.validate(record)
+    source = cdn.base({'bundle': record['source_bundle']})
     def fetch(name):
-        url = cdn.base(record) + name
+        url = source + name
         _, body = retry_read(cdn.fetch, url)
         require(0 < len(body) and assets.digest(body) == record['files'][name],
                 'Staging object mismatch')
@@ -184,12 +213,16 @@ def publish(record, content):
 
 
 def process(run):
+    previous = json.loads(STAMP.read_text()) if STAMP.exists() else {}
+    if (previous.get('run_id'), previous.get('attempt'), previous.get('revision')) == (
+            run['id'], run['run_attempt'], run['head_sha']):
+        print(f"Skip run {run['id']} attempt {run['run_attempt']}: already verified", flush=True)
+        return
     request = candidate(run)
     if not request:
         return
     number, bundle = request
     print(f"Checking run {run['id']}, PR {number}, {run['head_sha']}, {bundle}", flush=True)
-    previous = json.loads(STAMP.read_text()) if STAMP.exists() else {}
     if previous.get('bundle') == bundle:
         # A main merge normally reuses a PR bundle. Always re-read it.
         record = previous['record']
@@ -197,35 +230,53 @@ def process(run):
         written = 0
     else:
         record = staged(bundle, run['head_sha'] if number else None)
+        if not record:
+            return
         content = collect(record)
         check_ref(run, number)
-        require(api(f"/actions/runs/{int(run['id'])}")['status'] == 'in_progress',
-                'Workflow stopped')
+        current = api(f"/actions/runs/{int(run['id'])}")
+        if not eligible(current) or any(current[key] != run[key] for key in
+                                        ('id', 'run_attempt', 'event', 'head_branch', 'head_sha')):
+            print(f"Skip run {run['id']}: workflow stopped or changed before PUT", flush=True)
+            return
         written = publish(record, content)
     report = assets.verify(record, wait=90)
     tmp = STAMP.with_suffix('.tmp')
     tmp.write_text(json.dumps(dict(bundle=bundle, run_id=run['id'], revision=run['head_sha'],
-                                   pr=number, written=written, record=record, report=report)) + '\n')
+                                   attempt=run['run_attempt'], pr=number, written=written,
+                                   record=record, report=report)) + '\n')
     tmp.replace(STAMP)
+    print(f"Verified run {run['id']} attempt {run['run_attempt']}, written={written}", flush=True)
+
+
+def poll():
+    # The repo-wide in_progress search can lag the workflow and jobs endpoints.
+    runs = api(RECENT_RUNS)['workflow_runs']
+    active = [run for run in runs if eligible(run)]
+    latest = [f"{r['id']}:{r.get('conclusion') or r['status']}" for r in runs if release_source(r)]
+    print(f"Poll: {len(runs)} recent frontend runs, {len(active)} eligible, "
+          f"latest release runs={latest[:3]}", flush=True)
+    for run in active:
+        process(run)
 
 
 def main():
     if sys.argv[1:] == ['--check']:
         # No write or credential output. Exercise GitHub and installed runtime support.
         client()
-        api('/actions/runs?per_page=1')
+        api(RECENT_RUNS)
         print('Publisher runtime ready')
         return
     require(len(sys.argv) == 1, 'Unexpected arguments')
-    runs = api('/actions/runs?status=in_progress&per_page=10')['workflow_runs']
-    for run in runs:
-        if eligible(run):
-            process(run)
+    poll()
 
 
 if __name__ == '__main__':
     try:
         main()
+    except HTTPError as error:
+        sys.exit(f"Production publisher stopped: HTTP {error.code}, "
+                 f"remaining={error.headers.get('X-RateLimit-Remaining')}")
     except (ValueError, RuntimeError) as error:
         sys.exit(str(error) if type(error) in (ValueError, RuntimeError) else type(error).__name__)
     except Exception as error:

@@ -52,7 +52,7 @@ export function VerificationRing({ counts, motion }) {
     <div className="rm-dial">
       <svg viewBox="-78 -78 156 156" aria-hidden="true">
         <circle r="73" strokeDasharray="1 3.59" stroke="currentColor" fill="none" opacity=".55" />
-        <path d={fill(100)} fill="#ffffff20" />
+        <path d={fill(100)} fill="var(--dial-track)" />
         <path fill="currentColor" ref={path} />
       </svg>
       <b>
@@ -247,7 +247,7 @@ export function NetworkGraph({ model, visible, selected, choose, inspect, chain,
           style={{ touchAction: scale > 1 ? 'none' : 'pan-y' }}
         >
           <defs>
-            {['mint', 'gold'].map((tone) => (
+            {['upstream', 'gold'].map((tone) => (
               <marker
                 key={tone}
                 id={'rm-arrow-' + tone}
@@ -264,7 +264,7 @@ export function NetworkGraph({ model, visible, selected, choose, inspect, chain,
           </defs>
           <g ref={graph}>
             {links.map(({ source: a, target: b }) => {
-              const color = a.id === emphasis ? 'gold' : b.id === emphasis ? 'mint' : null
+              const color = a.id === emphasis ? 'gold' : b.id === emphasis ? 'upstream' : null
               const gap = (b.r + 2) / (Math.hypot(a.x - b.x, a.y - b.y) || 1)
               const ends = { x1: a.x, y1: a.y, x2: b.x + (a.x - b.x) * gap, y2: b.y + (a.y - b.y) * gap }
               return (
@@ -275,7 +275,7 @@ export function NetworkGraph({ model, visible, selected, choose, inspect, chain,
                     {...ends}
                     className={color ? 'is-linked' : ''}
                     markerEnd={color ? 'url(#rm-arrow-' + color + ')' : undefined}
-                    stroke={color ? 'var(--' + color + ')' : '#b5d9cb'}
+                    stroke={color ? 'var(--' + color + ')' : 'var(--route-edge)'}
                     opacity={color ? 0.94 : emphasis ? 0.07 : 0.23}
                   />
                   {color && motion && (
@@ -325,7 +325,7 @@ export function NetworkGraph({ model, visible, selected, choose, inspect, chain,
                   <circle
                     r={n.r}
                     fill={n.track.counts.open_target ? 'var(--gold)' : 'var(--mint)'}
-                    stroke="#10251c"
+                    stroke="var(--route-outline)"
                     strokeWidth="1.5"
                   />
                 </g>

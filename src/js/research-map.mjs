@@ -442,14 +442,15 @@ export function createRouteView(root, { openGap, onFocus }) {
             b = n,
             mid = (a.y + b.y) / 2,
             on = rel.has(key) && rel.has(dep)
-          paths += `<path data-from="${esc(dep)}" data-to="${esc(key)}" d="M${a.x} ${a.y} L${a.x} ${mid} C${a.x} ${mid - 10},${b.x} ${mid + 10},${b.x} ${mid} L${b.x} ${b.y}" stroke="${on ? '#e3c580' : '#a4b9a5'}" stroke-opacity="${expanded && !on ? 0.2 : 0.75}" stroke-width="${on ? 2 : 1}" fill="none"/>`
+          paths += `<path data-from="${esc(dep)}" data-to="${esc(key)}" d="M${a.x} ${a.y} L${a.x} ${mid} C${a.x} ${mid - 10},${b.x} ${mid + 10},${b.x} ${mid} L${b.x} ${b.y}" stroke="${on ? 'var(--rail-accent)' : 'var(--rail-edge)'}" stroke-opacity="${expanded && !on ? 0.2 : 0.75}" stroke-width="${on ? 2 : 1}" fill="none"/>`
         }
     for (const [key, n] of map) {
       let target = G.get(key).role === 'target'
-      if (key === expanded) paths += `<path d="M${n.x} ${n.y}H${w}" stroke="#e3c580" stroke-width="1.5"/>`
+      if (key === expanded)
+        paths += `<path d="M${n.x} ${n.y}H${w}" stroke="var(--rail-accent)" stroke-width="1.5"/>`
       if (target)
-        paths += `<circle cx="${n.x}" cy="${n.y}" r="8" fill="#183126" stroke="#e3c580"/><path d="M${n.x} ${n.y - 9}v-8 m-3 3 3-3 3 3" fill="none" stroke="#e3c580"/>`
-      paths += `<circle data-node="${esc(key)}" cx="${n.x}" cy="${n.y}" r="${target ? 5 : 3.5}" fill="${rel.has(key) || target ? '#e3c580' : '#d8e5d8'}"/>`
+        paths += `<circle cx="${n.x}" cy="${n.y}" r="8" fill="var(--rail-bg)" stroke="var(--rail-accent)"/><path d="M${n.x} ${n.y - 9}v-8 m-3 3 3-3 3 3" fill="none" stroke="var(--rail-accent)"/>`
+      paths += `<circle data-node="${esc(key)}" cx="${n.x}" cy="${n.y}" r="${target ? 5 : 3.5}" fill="${rel.has(key) || target ? 'var(--rail-accent)' : 'var(--rail-node)'}"/>`
     }
     rail.style.height = h + 'px'
     svg.style.height = h + 'px'

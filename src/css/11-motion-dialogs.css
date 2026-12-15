@@ -155,7 +155,7 @@ html:has(dialog[open]) { overflow: hidden; }
 
 /* Live figures. */
 .metrics dd { transition: color var(--t-3); }
-.metrics dd.is-zero { color: #a2a79b; }
+.metrics dd.is-zero { color: var(--muted); }
 .is-updated { animation: tick .9s var(--ease-out); border-radius: var(--r-xs); }
 .is-arriving { animation: arrive var(--t-3) var(--ease-out); }
 @keyframes tick { from { background-color: rgba(227, 197, 128, .45); } to { background-color: transparent; } }
@@ -192,25 +192,25 @@ html:has(dialog[open]) { overflow: hidden; }
   to { opacity: 1; clip-path: inset(-25%); transform: none; }
 }
 .target-progress { position: relative; }
-.target-progress progress, .target-progress progress::-webkit-progress-bar { height: 6px; border-radius: var(--r-pill); background: #24392f; }
+.target-progress progress, .target-progress progress::-webkit-progress-bar { height: 6px; border-radius: var(--r-pill); }
 .target-progress progress { margin-top: .9rem; }
 .target-progress progress::-webkit-progress-value {
   border-radius: var(--r-pill);
-  background: linear-gradient(90deg, #b8964f, var(--desk-gold));
+  background: var(--target-progress-fill);
   transition: width var(--t-4) var(--ease-ink);
 }
-.target-progress progress::-moz-progress-bar { border-radius: var(--r-pill); background: linear-gradient(90deg, #b8964f, var(--desk-gold)); }
+.target-progress progress::-moz-progress-bar { border-radius: var(--r-pill); background: var(--target-progress-fill); }
 .target-progress::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
   height: 11px;
   background:
-    linear-gradient(to right, transparent calc(50% - .5px), rgba(227, 197, 128, .62) 0 calc(50% + .5px), transparent 0) 0 0 / 100% 100% no-repeat,
-    linear-gradient(to right, transparent calc(100% - 1px), rgba(227, 197, 128, .3) 0) 0 5px / 10% 6px repeat-x;
+    linear-gradient(to right, transparent calc(50% - .5px), color-mix(in srgb, var(--gold-text) 62%, transparent) 0 calc(50% + .5px), transparent 0) 0 0 / 100% 100% no-repeat,
+    linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, var(--gold-text) 30%, transparent) 0) 0 5px / 10% 6px repeat-x;
   pointer-events: none;
 }
-.target-progress[data-empty] label::after { content: " · 等待第一份证明"; color: var(--desk-gold); font: italic 1em var(--serif); }
+.target-progress[data-empty] label::after { content: " · 等待第一份证明"; color: var(--gold-text); font: italic 1em var(--serif); }
 .target-progress[data-empty] label:lang(en)::after { content: " · Awaiting first proof"; }
 
 /* Leaderboard. */

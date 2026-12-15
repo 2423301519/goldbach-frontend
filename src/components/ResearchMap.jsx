@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Atom,
   ArrowRight,
@@ -314,6 +314,40 @@ export default function MapBoard({
   const [full, setFull] = useState(false)
   const [atlasQuery, setAtlasQuery] = useState('')
   const [path, setPath] = useState([])
+
+  // Preserve the map's position in the viewport. Rotation can reflow the
+  // preceding sections and change the browser's scroll anchor in full screen.
+  const returnPosition = useRef(null)
+  function toggleFull(next) {
+    if (next) returnPosition.current = element.current.getBoundingClientRect().top / window.innerHeight
+    setFull(next)
+  }
+  useLayoutEffect(() => {
+    if (full || returnPosition.current === null) return
+    const map = element.current
+    const overview = map.querySelector('#map-overview')
+    const position = returnPosition.current
+    returnPosition.current = null
+    if (overview.hidden) return
+    let restoredY = window.scrollY
+    const restore = () => {
+      if (overview.hidden || window.scrollY !== restoredY) return
+      const delta = map.getBoundingClientRect().top - position * window.innerHeight
+      if (Math.abs(delta) > 0.5) window.scrollBy({ top: delta, behavior: 'instant' })
+      restoredY = window.scrollY
+    }
+    restore()
+    // Pending reflows can finish after unlocking. Watch only during the exit
+    // transition, and never override navigation or a subsequent user scroll.
+    const resize = new ResizeObserver(restore)
+    resize.observe(document.body)
+    const timer = setTimeout(() => resize.disconnect(), 250)
+    return () => {
+      clearTimeout(timer)
+      resize.disconnect()
+    }
+  }, [full])
+
   const model = useMemo(
     () => researchMap(overview, programs, profile.routes),
     [overview, programs, profile.routes],
@@ -401,6 +435,7 @@ export default function MapBoard({
     const graph = createRouteView(element.current, {
       openGap,
       onFocus: (id) => {
+        setFull(false)
         setMode('guide')
         setPath([{ id }])
       },
@@ -546,7 +581,7 @@ export default function MapBoard({
               query={atlasQuery}
               setQuery={setAtlasQuery}
               full={full}
-              setFull={setFull}
+              setFull={toggleFull}
             />
           </div>
         ) : (

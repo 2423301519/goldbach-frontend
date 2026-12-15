@@ -1,5 +1,6 @@
 """Immutable staging upload from a checked build or a verified release archive."""
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -7,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import uuid
 
 import cdn
 
@@ -15,7 +17,14 @@ ENDPOINT = 'oss-cn-beijing.aliyuncs.com'
 CACHE = 'public, max-age=31536000, immutable'
 TARGET = {'GOLDBACH_OSS_BUCKET': BUCKET, 'GOLDBACH_OSS_ENDPOINT': ENDPOINT,
           'GOLDBACH_CDN_BASE_URL': cdn.HOST}
-HOST_IDENTITY = 'goldbach-frontend-staging'
+
+
+class PublishError(RuntimeError):
+    """Only fixed, public diagnostics may cross the service log boundary."""
+
+
+class NoSession(PublishError):
+    """The host can still verify an independently published bundle."""
 
 
 def staging_client():
@@ -52,59 +61,72 @@ def host_settings(path):
         cdn.require(sep and key in keys and key not in values, 'Invalid staging OSS configuration')
         values[key] = value.strip()
     cdn.require(all(values.get(k) == v for k, v in TARGET.items()), 'Unexpected staging OSS target')
-    cdn.require(values.get('OSS_ACCESS_KEY_ID') and values.get('OSS_ACCESS_KEY_SECRET'),
-                'Waiting for staging OSS credentials')
+    if not all(values.get(k) for k in ('OSS_ACCESS_KEY_ID', 'OSS_ACCESS_KEY_SECRET', 'OSS_SESSION_TOKEN')):
+        raise NoSession('Waiting for temporary staging OSS credentials')
     return values
-
-
-def caller_identity(values):
-    from alibabacloud_sts20150401.client import Client
-    from alibabacloud_tea_openapi.models import Config
-
-    config = Config(access_key_id=values['OSS_ACCESS_KEY_ID'],
-                    access_key_secret=values['OSS_ACCESS_KEY_SECRET'],
-                    security_token=values.get('OSS_SESSION_TOKEN') or None,
-                    protocol='HTTPS', endpoint='sts.cn-beijing.aliyuncs.com', region_id='cn-beijing',
-                    connect_timeout=6000, read_timeout=10000)
-    return Client(config).get_caller_identity().body
 
 
 def host_client():
     directory = os.getenv('CREDENTIALS_DIRECTORY')
     cdn.require(directory and not os.getenv('GITHUB_ACTIONS'), 'Host upload requires a systemd credential')
     settings = host_settings(Path(directory) / 'oss.env')
-    try:
-        identity = caller_identity(settings)
-    except Exception:
-        raise RuntimeError('Unable to confirm staging RAM identity') from None
-    # An application prefix limits this uploader, not the privileges of a shared key.
-    name = re.escape(HOST_IDENTITY)
-    allowed = {'RAMUser': f'user/{name}', 'AssumedRoleUser': f'role/{name}/[^/]+'}
-    kind = identity.identity_type
-    cdn.require(kind in allowed and re.fullmatch(r'acs:ram::[0-9]+:' + allowed[kind], identity.arn or ''),
-                'A dedicated staging RAM identity is required')
     import alibabacloud_oss_v2 as oss
     provider = oss.credentials.StaticCredentialsProvider(
-        settings['OSS_ACCESS_KEY_ID'], settings['OSS_ACCESS_KEY_SECRET'],
-        settings.get('OSS_SESSION_TOKEN') or None)
+        settings['OSS_ACCESS_KEY_ID'], settings['OSS_ACCESS_KEY_SECRET'], settings['OSS_SESSION_TOKEN'])
     return oss_client(provider)
 
 
+def put_request(key, data, mime):
+    folder, sep, name = key.removeprefix(cdn.PREFIX).partition('/')
+    cdn.require(key.startswith('assets/site/staging/') and key.startswith(cdn.PREFIX)
+                and sep and re.fullmatch('[a-f0-9]{64}', folder)
+                and (name == 'goldbach-icon.svg' or cdn.STATIC.fullmatch(name))
+                and not name.startswith('assets/admin-')
+                and cdn.MIME.get(Path(name).suffix) == mime, 'Invalid staging object')
+    import alibabacloud_oss_v2 as oss
+    # OSS uses Content-MD5 for transport integrity. The signed release uses SHA-256.
+    return oss.PutObjectRequest(bucket=BUCKET, key=key, body=data, content_type=mime,
+                                content_md5=base64.b64encode(hashlib.md5(data, usedforsecurity=False).digest()).decode('ascii'),
+                                forbid_overwrite=True, cache_control=CACHE)
+
+
 def put(client, key, data, mime):
-    cdn.require(re.fullmatch(re.escape(cdn.PREFIX) + r'[a-f0-9]{64}/(?:assets/[A-Za-z0-9_-]+\.[a-z0-9]+|goldbach-icon\.svg)', key)
-                and not key.split('/')[-1].startswith('admin-')
-                and cdn.MIME.get(Path(key).suffix) == mime, 'Invalid staging object')
+    """True only for a successful PUT. A collision still needs a CDN content check."""
+    req = put_request(key, data, mime)
     import alibabacloud_oss_v2 as oss
     try:
-        client.put_object(oss.PutObjectRequest(bucket=BUCKET, key=key, body=data, content_type=mime,
-                                              forbid_overwrite=True, cache_control=CACHE))
+        result = client.put_object(req)
     except (oss.exceptions.OperationError, oss.exceptions.ServiceError) as exc:
         cause = exc.unwrap() if isinstance(exc, oss.exceptions.OperationError) else exc
         code = getattr(cause, 'code', None)
         status = getattr(cause, 'status_code', None)
         if (status, code) == (409, 'FileAlreadyExists'):
-            return  # The mandatory public read-back checks any existing bytes.
-        raise RuntimeError(f'Upload failed for {key}: HTTP {status} ({code})') from None
+            return False
+        if status in (401, 403):
+            raise PublishError('OSS rejected staging PutObject authorization') from None
+        raise PublishError('Staging PutObject failed') from None
+    if result.status_code != 200:
+        raise PublishError('Unexpected response to staging PutObject')
+    return True
+
+
+def probe_data(nonce):
+    """A unique, inert object. No credentials, host details or application data."""
+    cdn.require(re.fullmatch('[0-9a-f]{32}', nonce), 'Invalid probe identifier')
+    body = f'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><!--{nonce}--></svg>'.encode()
+    key = cdn.PREFIX + hashlib.sha256(body).hexdigest() + '/assets/write-check.svg'
+    return key, body
+
+
+def check_write(client, nonce=None):
+    key, body = probe_data(nonce or uuid.uuid4().hex)
+    if not put(client, key, body, cdn.MIME['.svg']):
+        raise PublishError('Probe already exists, no new write confirmed')
+    url = cdn.HOST + '/' + key
+    _, actual = cdn.fetch(url)
+    if actual != body:
+        raise PublishError('Staging write probe failed CDN verification')
+    print(f'Confirmed staging PutObject and CDN read-back: {url}', flush=True)
 
 
 def build_record(dist):
@@ -126,12 +148,16 @@ def publish(dist, record, write, *, client_factory=staging_client):
         def upload(name):
             body = (dist / name).read_bytes()
             cdn.require(hashlib.sha256(body).hexdigest() == record['files'][name], f'Build changed at {name}')
-            put(client, cdn.prefix(spec) + name, body, cdn.MIME[Path(name).suffix])
-        # First use one actual asset, then upload the remaining immutable objects.
-        first, *others = spec['names']
-        upload(first)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(upload, others))
+            return put(client, cdn.prefix(spec) + name, body, cdn.MIME[Path(name).suffix])
+        # Require a real write before enabling parallel PUTs, including on retries.
+        pending = iter(spec['names'])
+        written = 0
+        for name in pending:
+            if upload(name):
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    written = 1 + sum(pool.map(upload, pending))
+                break
+        print(f"OSS staging: {written} written, {len(spec['names']) - written} already present", flush=True)
     cdn.check_files(record)
     print('All public objects passed SHA-256, MIME and staging CORS checks.', flush=True)
 
@@ -140,23 +166,28 @@ def publish_from_host(dist, record):
     # This is invoked by the installed release controller, never by downloaded code.
     try:
         publish(dist, record, True, client_factory=host_client)
-    except Exception as error:
-        # Raw SDK errors may contain sensitive request details.
-        safe = ('Waiting for staging OSS credentials', 'A dedicated staging RAM identity is required',
-                'Unable to confirm staging RAM identity', 'Unexpected staging OSS target',
-                'Invalid staging OSS configuration', 'Host upload requires a systemd credential')
-        reason = str(error) if str(error) in safe else 'Staging OSS upload or CDN verification failed'
-        raise RuntimeError(reason) from None
+    except PublishError:
+        raise
+    except Exception:
+        raise PublishError('Staging OSS upload or CDN verification failed') from None
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('dist', type=Path)
+    parser.add_argument('dist', type=Path, nargs='?')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--upload', action='store_true')
     modes.add_argument('--verify', action='store_true')
+    modes.add_argument('--check-write', action='store_true', help='Write and verify one unique staging object')
     parser.add_argument('--receipt', action='store_true', help='Record the verified digest on a release workstation')
     args = parser.parse_args()
+    if args.check_write:
+        if args.dist or args.receipt:
+            parser.error('--check-write takes no distribution or receipt')
+        check_write(host_client())
+        return
+    if not args.dist:
+        parser.error('dist is required')
     record = build_record(args.dist)
     if not args.upload and not args.verify:
         cdn.require(not args.receipt, 'A receipt requires verification')
@@ -170,7 +201,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, RuntimeError, OSError) as error:
+    except PublishError as error:
         sys.exit(str(error))
     except Exception as error:
         sys.exit(f'Staging publication stopped ({type(error).__name__})')

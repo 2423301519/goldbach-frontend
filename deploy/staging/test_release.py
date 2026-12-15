@@ -130,6 +130,26 @@ class StagingTests(unittest.TestCase):
                 release.publish_assets(self.dist, record)
             publish.assert_not_called()
 
+    def test_no_session_requires_verified_prepublished_objects(self):
+        record = self.host_record()
+        with patch.object(release, 'current_dev', return_value=self.sha), \
+             patch.object(upload, 'publish_from_host', side_effect=upload.NoSession('unavailable')), \
+             patch.object(cdn, 'check_files') as check:
+            release.publish_assets(self.dist, record)
+            check.assert_called_once_with(record)
+            check.side_effect = ValueError('wrong content')
+            with self.assertRaisesRegex(ValueError, 'wrong content'):
+                release.publish_assets(self.dist, record)
+
+    def test_oss_denial_cannot_be_masked_by_a_readable_cdn(self):
+        record = self.host_record()
+        with patch.object(release, 'current_dev', return_value=self.sha), \
+             patch.object(upload, 'publish_from_host', side_effect=upload.PublishError('denied')), \
+             patch.object(cdn, 'check_files') as check:
+            with self.assertRaisesRegex(upload.PublishError, 'denied'):
+                release.publish_assets(self.dist, record)
+            check.assert_not_called()
+
     def test_upload_error_keeps_current_then_retry_can_activate(self):
         record = self.host_record()
         archive = self.archive().read_bytes()
@@ -148,7 +168,11 @@ class StagingTests(unittest.TestCase):
             self.assertEqual(release.revision('current'), self.old)
             self.assertFalse((self.base/'releases'/self.sha).exists())
             verified.assert_not_called()
-            release.update()
+            release.update()  # Same failed SHA does not exhaust the GitHub API budget.
+            publish.assert_called_once()
+            with patch.object(release.time, 'time', return_value=release.time.time()+301):
+                release.update()
+            self.assertFalse((self.base/'cdn-retry').exists())
             self.assertEqual(publish.call_count, 2)
             self.assertEqual(release.revision('current'), self.sha)
             self.assertEqual(release.revision('previous'), self.old)

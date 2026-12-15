@@ -244,8 +244,13 @@ def publish_assets(dist, record):
         live = json.loads(active.read_text()) if active.is_file() else {}
         if live.get('cdn_base') != cdn.base(spec):
             require(current_dev() == record['frontend_revision'], 'dev advanced before CDN upload')
-            upload.publish_from_host(dist, record)
-            return
+            try:
+                upload.publish_from_host(dist, record)
+                return
+            except upload.NoSession:
+                # A trusted publisher may have delivered this exact artifact separately.
+                # The same content and CORS checks must pass, with no origin fallback.
+                print('No temporary OSS session, verifying prepublished assets', flush=True)
     print('Verifying existing CDN bundle', flush=True)
     cdn.check_files(record)
 
@@ -260,6 +265,11 @@ def update():
     sha, run = record['frontend_revision'], record['run_id']
     require(record['branch'] == 'dev' and SHA.fullmatch(sha) and isinstance(run, int), 'Invalid release')
     if sha == revision('current'):
+        return
+    # Reserve the anonymous GitHub API budget during repeated OSS/CDN failures.
+    retry = BASE / 'cdn-retry'
+    if retry.is_file() and retry.read_text() == sha and time.time() - retry.stat().st_mtime < 300:
+        print('Waiting to retry CDN publication')
         return
     if current_dev() != sha:
         print('Waiting for dev to finish CI')
@@ -276,7 +286,12 @@ def update():
         archive.write_bytes(download(f'https://codeload.github.com/{REPO}/tar.gz/{ref}', 16000000, 180))
         unpack(archive, dist, record)
         require('cdn' in record, 'Missing staging CDN plan')
-        publish_assets(dist, record)
+        try:
+            publish_assets(dist, record)
+        except (RuntimeError, ValueError, OSError):
+            retry.write_text(sha)
+            raise
+        retry.unlink(missing_ok=True)
         prepare(dist, sha, run, record['cdn'])
         activate(sha)
         clean()

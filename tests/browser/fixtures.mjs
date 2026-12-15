@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
+import { atlasEntry } from '../../src/js/atlas-data.mjs'
+
 export const task = {
   id: 'L-prime-weight',
   plain_statement: { zh: '证明 $p + q = n$', en: 'Prove $p + q = n$' },
@@ -56,6 +60,100 @@ export const overview = {
     },
   },
 }
+// The public graph includes a core lemma outside the route directory and an
+// input published on another desk. Serve real hashed gzip files to the browser.
+export async function mockAtlas(page, { descriptor = 'atlas', scale = 1 } = {}) {
+  const route_counts = {
+    prime: {
+      foundation: { total: 10, verified: 5, open: 5, open_target: 1 },
+      correlation: { total: 4, verified: 1 },
+    },
+    extra: { grh: { total: 2 }, exceptions: { total: 5 }, correlation: { total: 4, verified: 4 } },
+    __core: { foundation: { total: 2, verified: 1 } },
+  }
+  const gaps = []
+  const proved = []
+  for (const [route, groups] of Object.entries(route_counts)) {
+    for (const [program, group] of Object.entries(groups)) {
+      for (const key of Object.keys(group)) group[key] *= scale
+      const verified = group.verified || 0
+      for (let i = 0; i < group.total; i++) {
+        const id = `L-${route}-${program}-${i}`
+        if (i < verified) proved.push(gaps.length)
+        gaps.push({ id, program, map_route: route, proved: i < verified, plain_statement: { zh: id } })
+      }
+    }
+  }
+  const core = gaps.find((g) => g.map_route === '__core')
+  core.depends_on = ['L-twin-primes-external']
+  const input = gaps.find((g) => g.map_route === 'extra')
+  input.depends_on = [core.id]
+  const target = gaps.find((g) => g.program === 'foundation' && !g.proved)
+  Object.assign(target, task, { depends_on: [input.id] })
+  const tracks = [...overview.tracks, { id: 'extra', title: '关联路线', feeds: ['prime'] }]
+  const counts = {
+    ...overview.counts,
+    published: gaps.length,
+    accepted: proved.length,
+    open: gaps.length - proved.length,
+  }
+  const cdn = 'https://static.goldbach.tech/assets/site/staging/atlas/v1/'
+  const files = new Map()
+  const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+  const add = (data) => {
+    const bytes = gzipSync(JSON.stringify(data))
+    const hash = digest(bytes)
+    files.set(cdn + hash + '.gz', bytes)
+    return hash
+  }
+  const rows = gaps.map((gap) => atlasEntry(gap, 'zh'))
+  const base = descriptor === 'atlas_delta' ? rows.slice(0, -1) : rows
+  const proofs = Buffer.alloc(Math.ceil(rows.length / 8))
+  for (const i of proved) proofs[i >> 3] |= 1 << (i & 7)
+  const atlas = {
+    v: 1,
+    environment: 'staging',
+    count: rows.length,
+    core: add(base.map(({ text, proved, ...node }) => node)),
+    zh: add(base.map((row) => row.text)),
+    en: add(base.map((row) => 'Lemma ' + row.id)),
+    proofs: proofs.toString('base64'),
+  }
+  if (descriptor === 'atlas_delta') {
+    const { text, proved, ...node } = rows.at(-1)
+    const bytes = gzipSync(JSON.stringify([{ index: base.length, ...node, zh: '新增引理', en: 'New lemma' }]))
+    atlas.base_count = base.length
+    atlas.delta = digest(bytes)
+    await page.route('**/api/atlas-delta?sha256=' + atlas.delta, (route) =>
+      route.fulfill({ body: bytes, contentType: 'application/octet-stream' }),
+    )
+  } else {
+    // Older receipts may advertise a full origin copy. It must never be fetched.
+    atlas.origin = true
+  }
+  const response = { ...overview, counts, tracks, route_counts }
+  if (descriptor) response[descriptor] = atlas
+  await page.route('**/api/overview?**', (route) => route.fulfill({ json: response }))
+  await page.route(cdn + '*', (route) =>
+    route.fulfill({
+      body: files.get(route.request().url()),
+      contentType: 'application/octet-stream',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  // Record attempts even when another route intercepts them or they are aborted.
+  const transfers = []
+  page.on('request', (request) => {
+    const url = request.url()
+    const { pathname, search } = new URL(url)
+    if (files.has(url)) transfers.push(url.slice(cdn.length, -3))
+    else if (/^\/api\/(atlas|atlas-delta|catalogue-status|task-page)$/.test(pathname))
+      transfers.push(pathname + search)
+    else if (/\/atlas\/v1\/|\/assets\/goldbach-(core|zh|en)-/.test(pathname)) transfers.push(url)
+  })
+  return { atlas, rows, transfers }
+}
+
 const legendre = {
   slug: 'legendre',
   title: 'Legendre',

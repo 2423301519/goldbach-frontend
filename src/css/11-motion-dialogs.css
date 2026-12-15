@@ -56,21 +56,21 @@
 .is-landed { animation: tick 1.2s var(--ease-out); border-radius: var(--r-xs); }
 
 /* Hover lifts, press settles, arrows lead. */
-.button, .pager-btn, .page-controls button, .rankings-modes button, .rm-segments button, .map-program-button,
-.join-pill button, .ranking-copy, .focus-actions button, .toolbar button, .backbar button, .track-flows button,
+.button, .pager-btn, .page-controls button, .rankings-modes button, .rm-views button, .map-program-button,
+.join-pill button, .ranking-copy, .toolbar button, .backbar button, .track-flows button,
 .lemma-detail-header button, .rankings-dialog-heading button {
   transition: background-color var(--t-1), border-color var(--t-1), color var(--t-1), opacity var(--t-2),
     box-shadow var(--t-2) var(--ease-out), transform var(--t-1) var(--ease-out);
 }
 .button:hover, .ranking-candidate .ranking-copy:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
 .button:active, .ranking-candidate .ranking-copy:active, .pager-btn:active:not(:disabled), .rankings-modes button:active,
-.rm-segments button:active, .map-program-button:active, .join-pill button:active, .focus-actions button:active,
+.rm-views button:active, .map-program-button:active, .join-pill button:active,
 .toolbar button:active:not(:disabled), .backbar button:active, .page-controls button:active:not(:disabled) {
   transform: scale(.985);
   box-shadow: var(--shadow-1);
   transition-duration: 60ms;
 }
-.page-controls button, .lemma-detail-header button, .rankings-dialog-heading button, .research-map-v4 .focus-actions button { border-color: var(--line-strong); }
+.page-controls button, .lemma-detail-header button, .rankings-dialog-heading button { border-color: var(--line-strong); }
 .page-controls button:hover:not(:disabled), .lemma-detail-header button:hover { border-color: var(--ink); }
 .page-controls button:disabled { opacity: .45; cursor: not-allowed; }
 .pager-btn:disabled { cursor: not-allowed; }
@@ -161,10 +161,20 @@ html:has(dialog[open]) { overflow: hidden; }
 @keyframes tick { from { background-color: rgba(227, 197, 128, .45); } to { background-color: transparent; } }
 @keyframes arrive { from { opacity: .25; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(4px); } }
-.is-live .live-light { animation: breathe 2.4s var(--ease-in-out) infinite; }
+/* Animate a separate pulse so the page behind it does not repaint. */
+.is-live .live-light { position: relative; }
+.is-live .live-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  opacity: 0;
+  animation: breathe 2.4s var(--ease-in-out) infinite;
+}
 @keyframes breathe {
-  0% { box-shadow: 0 0 0 0 rgba(70, 150, 101, .5); }
-  70%, 100% { box-shadow: 0 0 0 .4rem rgba(70, 150, 101, 0); }
+  0% { transform: scale(1); opacity: .5; }
+  70%, 100% { transform: scale(2.6); opacity: 0; }
 }
 .frontier-entry.is-new { animation: rise-in var(--t-3) var(--ease-out) both, tick 1.2s var(--ease-out); }
 
@@ -234,26 +244,7 @@ html:has(dialog[open]) { overflow: hidden; }
   transition: transform var(--t-2) var(--ease-in-out), width var(--t-2) var(--ease-in-out), height var(--t-2) var(--ease-in-out);
 }
 .rankings-modes.pill-ready button[aria-pressed="true"] { border-color: transparent; background: transparent; }
-.research-map-v4 .rm-segments.seg-pill::before { border-radius: 0; background: #1b3a2c; }
-.research-map-v4 .rm-segments.pill-ready { background: #fffdf8; }
-.research-map-v4 .rm-segments.pill-ready button, .research-map-v4 .rm-segments.pill-ready button.active { background: transparent; }
-
 /* Research map. */
-.research-map-v4 .track:hover { transform: translateY(-1px); border-color: #cfc7ad; box-shadow: 0 .5rem 1.25rem -.5rem rgba(0, 0, 0, .55); }
-.research-map-v4 .track.selected:hover { border-color: var(--gold); box-shadow: var(--gold-ring), 0 0 18px rgba(227, 197, 128, .35); }
-.research-map-v4 .track .bar i { transform-origin: left; transition: transform var(--t-4) var(--ease-ink); }
-.research-map-v4 .rm-board.rm-pending .track .bar i { transform: scaleX(0); }
-.research-map-v4 .rm-board-svg path[data-from] {
-  fill: none;
-  stroke: #a0c6a1;
-  stroke-width: .85;
-  stroke-opacity: .2;
-  marker-end: url(#arr-mint);
-  transition: opacity var(--t-2) var(--ease-out), stroke-opacity var(--t-2) var(--ease-out), stroke-width var(--t-2) var(--ease-out), stroke var(--t-2);
-}
-.research-map-v4 .rm-board-svg.has-active path[data-from] { opacity: 0; }
-.research-map-v4 .rm-board-svg.has-active path.on { opacity: 1; stroke-opacity: .95; stroke-width: 2; }
-.research-map-v4 .rm-board-svg.has-active path.on-down { stroke: #e3c580; marker-end: url(#arr-gold); }
 .rm-entering :is(#map-overview, .track-header, .track-content) { animation: rise-in var(--t-3) var(--ease-out) both; }
 .rm-entering .track-content { animation-delay: 60ms; }
 .rm-expanding .detail-inline:not([data-task-detail]) { animation: rise-in var(--t-3) var(--ease-out) both; }
@@ -298,7 +289,9 @@ html:has(dialog[open]) { overflow: hidden; }
 .to-top:hover { background: #20382d; }
 .to-top:hover span { transform: translateY(-2px); }
 html:has(dialog[open]) .to-top { opacity: 0; pointer-events: none; }
-@media (max-width: 640px) { body:has(#map-focusbar:not([hidden])) .to-top { bottom: 7.5rem; } }
+@media (max-width: 720px) {
+  body:has(#map-overview[data-visible="true"]) .to-top { visibility: hidden; opacity: 0; pointer-events: none; }
+}
 @media print { .to-top { display: none; } }
 
 /* Story. */

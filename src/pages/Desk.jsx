@@ -100,7 +100,7 @@ function Board({ site, profile, query }) {
         <Overview query={query} site={site} profile={profile} />
         <Rankings prompt={profile.prompt} data={data?.desk} failed={isError} snapshot={query.dataUpdatedAt} />
         {site?.donations && <Donations labels={site.donations} />}
-        <Research profile={profile} overview={data} map={graph}>
+        <Research profile={profile} query={query} map={graph}>
           <Community desk={data?.desk} failed={isError} />
           <Records latest={data?.results[0]} />
         </Research>

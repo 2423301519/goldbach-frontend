@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { PAGE_SIZE, lang, locale, repository, strings, topic, tr } from '../js/config.mjs'
 import { hardFlagSummary, programOf } from '../js/tasks.mjs'
 import { taskHref, reportLabel } from '../js/dom.mjs'
-import { createResearchMap } from '../js/research-map.mjs'
-import { localize, tracksForMap } from '../js/overview.mjs'
+import { localize } from '../js/overview.mjs'
 import { useDebounced, useTaskPage } from '../hooks'
 import { Badges, Verdict, TaskDialog } from './TaskDialog'
 import { Failure, Formula, Loading, RunLink } from './Common'
+
+const MapBoard = lazy(() => import('./ResearchMap'))
 
 const mainPrograms = new Map([
   ['foundation', tr('素数权重', 'Prime weights')],
@@ -14,109 +15,6 @@ const mainPrograms = new Map([
   ['correlation', tr('二元加法相关', 'Binary correlations')],
   ['exceptions', tr('例外集合', 'Exceptional sets')],
 ])
-
-function MapBoard({ overview, programs, program, select, showMatches, openGap, map }) {
-  const element = useRef(null)
-  useEffect(() => {
-    const graph = createResearchMap(element.current, { programs, openGap, showMatches })
-    map.current = graph
-    return () => {
-      graph.destroy()
-      map.current = null
-    }
-  }, [programs, openGap, showMatches, map])
-  useEffect(() => {
-    if (overview)
-      map.current.update(
-        tracksForMap(overview.tracks),
-        overview.route_counts || {},
-        overview.counts.published,
-      )
-  }, [overview, programs, map])
-  useEffect(() => {
-    map.current.setProgram(program)
-  }, [map, program, programs])
-  return (
-    <div className="research-map-v4" id="research-map-v4" ref={element}>
-      <div className="rm-tools" aria-label={tr('研究地图筛选', 'Research map filters')}>
-        <input
-          id="rm-search"
-          type="search"
-          aria-label={tr('搜索路线或引理', 'Search routes or lemmas')}
-          placeholder={tr('搜索路线或引理', 'Search routes or lemmas')}
-        />
-        <select id="rm-state" aria-label={tr('状态筛选', 'Filter by status')}>
-          <option value="all">{tr('全部', 'All')}</option>
-          <option value="open">{tr('仅未通过', 'Not verified')}</option>
-          <option value="target">{tr('仅待突破', 'Open targets')}</option>
-        </select>
-        <div className="map-programs" role="group" aria-label={tr('研究路线', 'Programs')}>
-          {[...programs].map(([key, title]) => {
-            const counts = overview?.program_counts?.[key]
-            return (
-              <button
-                key={key}
-                type="button"
-                className={'map-program-button' + (counts?.active ? ' route-active' : '')}
-                data-program={key}
-                aria-pressed={program === key}
-                onClick={() => select(program === key ? '' : key)}
-              >
-                <Formula as="strong" className="program-name">
-                  {title}
-                </Formula>
-                <span className="program-count">
-                  {counts
-                    ? strings.programCount(counts.verified, counts.total) +
-                      ' · ' +
-                      (counts.active || 0) +
-                      tr(' 进行中', ' in progress')
-                    : '—'}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        <div className="rm-segments">
-          <button type="button" data-direction="vertical" className="active">
-            {tr('纵向', 'Vertical')}
-          </button>
-          <button type="button" data-direction="horizontal">
-            {tr('横向', 'Horizontal')}
-          </button>
-        </div>
-        <div className="rm-segments">
-          <button type="button" data-cards="compact" className="active">
-            {tr('精简', 'Compact')}
-          </button>
-          <button type="button" data-cards="full">
-            {tr('完整', 'Full')}
-          </button>
-        </div>
-      </div>
-      <div id="rm-search-results" className="rm-search-results" aria-live="polite" />
-      <div id="map-focusbar" className="rm-focusbar" hidden />
-      <div id="map-overview">
-        <div className="rm-board-frame">
-          <section id="rm-board" className="rm-board">
-            <svg id="rm-board-svg" className="rm-board-svg" aria-hidden="true" />
-            <div className="rm-board-header">
-              <div id="rm-goal" className="rm-goal" role="button" tabIndex="0" />
-            </div>
-            <div id="rm-levels" className="rm-levels" />
-          </section>
-        </div>
-      </div>
-      <div id="map-route-view" hidden />
-      <span id="map-context" className="sr-only">
-        {programs.get(program) || strings.allPrograms}
-      </span>
-      <button id="map-reset" className="sr-only" type="button" hidden={!program} onClick={() => select('')}>
-        {strings.allPrograms}
-      </button>
-    </div>
-  )
-}
 
 function LemmaRow({ gap, programs, openGap }) {
   const title = programs.get(programOf(gap, programs))
@@ -333,7 +231,8 @@ function RoutePanel({ id, title, panel, counts, openGap }) {
   )
 }
 
-export function Research({ profile, overview, map, children }) {
+export function Research({ profile, query, map, children }) {
+  const overview = query.data
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('lemma'))
   const [filters, setFilters] = useState({ q: '', state: 'all', program: '', page: 1 })
   const disclosure = useRef(null)
@@ -362,10 +261,15 @@ export function Research({ profile, overview, map, children }) {
                 : tr('哥德巴赫研究地图', 'Goldbach research map')}
             </h2>
             <p>
-              {tr(
-                '选择一条研究路线、搜索已发布命题，或打开节点查看固定的 Lean 命题和验证证据。',
-                'Choose a route, search published statements, or open a node to see its Lean statement and verification evidence.',
-              )}
+              {topic
+                ? tr(
+                    '选择一条路线，查看研究进展和引理的核验证据。',
+                    'Choose a route to explore its progress and proof evidence.',
+                  )
+                : tr(
+                    '每个点是一条引理，光从前提流向结论。',
+                    'Each dot is a lemma. Light flows from a premise to the lemmas that use it.',
+                  )}
             </p>
           </div>
           {!topic && (
@@ -379,15 +283,24 @@ export function Research({ profile, overview, map, children }) {
             </div>
           )}
         </div>
-        <MapBoard
-          overview={overview}
-          programs={programs}
-          program={filters.program}
-          select={(program) => update({ program })}
-          map={map}
-          openGap={setSelected}
-          showMatches={showMatches}
-        />
+        {overview ? (
+          <Suspense fallback={<Loading />}>
+            <MapBoard
+              overview={overview}
+              profile={profile}
+              programs={programs}
+              program={filters.program}
+              select={(program) => update({ program })}
+              map={map}
+              openGap={setSelected}
+              showMatches={showMatches}
+            />
+          </Suspense>
+        ) : query.isError ? (
+          <Failure query={query} />
+        ) : (
+          <Loading />
+        )}
         <LemmaTable
           programs={programs}
           filters={filters}

@@ -75,7 +75,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           STAGED_REVISION: ${{ github.event.pull_request.head.sha }}
-          EXPECTED_ASSET_BASE: https://static.goldbach.tech/assets/site/staging/${{ steps.asset.outputs.bundle }}/
+          EXPECTED_ASSET_BASE: https://static.goldbach.tech/assets/site/staging/${{ steps.asset.outputs.source_bundle }}/
         run: python3 deploy/staging/verify.py "$STAGED_REVISION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

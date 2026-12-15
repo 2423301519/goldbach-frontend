@@ -31,16 +31,20 @@ def production_key(bundle, name):
 def plan(files, spec):
     names = spec['names']
     require(0 < len(names) <= 512 and cdn.plan(files, names) == spec, 'CDN inventory mismatch')
-    bundle = spec['bundle']
     for name in names:
-        production_key(bundle, name)
+        production_key(spec['bundle'], name)
         require(re.fullmatch('[a-f0-9]{64}', files[name]), 'Invalid asset digest')
-    return dict(bundle=bundle, files={name: files[name] for name in names})
+    # An immutable URL fixes both the bytes and their serving headers.
+    types = {Path(name).suffix: cdn.MIME[Path(name).suffix] for name in names}
+    policy = dict(source=spec['bundle'], content_types=types, cache_control=CACHE)
+    bundle = digest(json.dumps(policy, separators=(',', ':'), sort_keys=True).encode())
+    return dict(bundle=bundle, source_bundle=spec['bundle'],
+                files={name: files[name] for name in names})
 
 
 def validate(record):
     files = record['files']
-    require(record == plan(files, dict(bundle=record['bundle'], names=sorted(files))),
+    require(record == plan(files, dict(bundle=record['source_bundle'], names=sorted(files))),
             'Invalid release plan')
 
 
@@ -107,6 +111,7 @@ def main():
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
                 print('bundle=' + data['bundle'], file=out)
+                print('source_bundle=' + data['source_bundle'], file=out)
     else:
         data = verify(json.loads(args.path.read_text()), args.wait)
     args.output.write_text(json.dumps(data, sort_keys=True, indent=2) + '\n')

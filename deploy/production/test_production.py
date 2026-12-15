@@ -1,7 +1,10 @@
 from email.message import Message
+import base64
 import io
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 from urllib.error import URLError
@@ -17,13 +20,35 @@ class ProductionTests(unittest.TestCase):
         self.files = {self.name: assets.digest(self.body)}
         self.spec = assets.cdn.plan(self.files, list(self.files))
         self.plan = assets.plan(self.files, self.spec)
-        self.bundle = self.spec['bundle']
+        self.bundle = self.plan['bundle']
         self.repo = {'full_name': worker.REPO}
         self.run = dict(path=worker.WORKFLOW, head_sha='c'*40, head_branch='dev',
                         status='in_progress', head_repository=self.repo,
-                        repository=self.repo, event='pull_request', id=21)
+                        repository=self.repo, event='pull_request', id=21, run_attempt=1)
         self.pr = dict(state='open', draft=False, author_association='MEMBER',
                        head=dict(ref='dev', sha='c'*40, repo=self.repo), base=dict(ref='main', repo=self.repo))
+        self.jobs = [dict(head_sha=self.run['head_sha'], name=n, conclusion='success', status='completed')
+                     for n in ('frontend/checks', 'production/plan')]
+        self.artifact = dict(name='production-12-' + self.bundle, expired=False,
+                             workflow_run=dict(id=21, head_sha=self.run['head_sha']))
+        state = tempfile.TemporaryDirectory()
+        self.addCleanup(state.cleanup)
+        stamp = patch.object(worker, 'STAMP', Path(state.name) / 'verified.json')
+        stamp.start()
+        self.addCleanup(stamp.stop)
+
+    def test_production_binds_headers_and_staging_bytes(self):
+        self.assertEqual(self.plan['source_bundle'], self.spec['bundle'])
+        self.assertNotEqual(self.bundle, self.spec['bundle'])
+        for change in (patch.object(assets, 'CACHE', 'public'),
+                       patch.dict(assets.cdn.MIME, {'.js': 'application/javascript'})):
+            with change:
+                self.assertNotEqual(assets.plan(self.files, self.spec)['bundle'], self.bundle)
+                with self.assertRaises(ValueError):
+                    assets.validate(self.plan)
+        for key in ('source_bundle', 'bundle'):
+            with self.assertRaises(ValueError):
+                assets.validate(dict(self.plan, **{key: '0'*64}))
 
     def test_only_public_objects_in_immutable_namespace(self):
         self.assertEqual(assets.production_key(self.bundle, self.name),
@@ -56,16 +81,79 @@ class ProductionTests(unittest.TestCase):
         with patch.object(worker, 'api', return_value={'object': {'sha': 'a'*40}}), self.assertRaises(ValueError):
             worker.check_ref(dict(self.run,event='push',head_branch='main'), 0)
 
-    def test_jobs_and_artifact_are_scoped_to_the_run(self):
-        jobs = [dict(head_sha=self.run['head_sha'], name=n, conclusion='success', status='completed')
-                for n in ('frontend/checks', 'production/plan')]
-        jobs.append(dict(head_sha=self.run['head_sha'], name='production/cdn-readback', status='in_progress'))
-        artifact = dict(name='production-12-' + self.bundle, expired=False)
-        with patch.object(worker, 'api', side_effect=[dict(jobs=jobs),dict(artifacts=[artifact]),self.pr]):
-            self.assertEqual(worker.candidate(self.run), (12,self.bundle))
-        jobs[0]['head_sha'] = 'a'*40
-        with patch.object(worker, 'api', return_value=dict(jobs=jobs)):
-            self.assertIsNone(worker.candidate(self.run))
+    def test_plan_can_precede_readback_but_not_failed_or_cancelled_jobs(self):
+        for status in (None, 'queued', 'pending', 'in_progress', 'completed', 'waiting'):
+            jobs = self.jobs.copy()
+            if status:
+                jobs.append(dict(head_sha=self.run['head_sha'], name='production/cdn-readback',
+                                 status=status, conclusion='cancelled' if status == 'completed' else None))
+            with self.subTest(status=status), patch.object(worker, 'api', side_effect=[
+                    dict(jobs=jobs), dict(artifacts=[self.artifact]), self.pr]):
+                expected = None if status in ('completed', 'waiting') else (12, self.bundle)
+                self.assertEqual(worker.candidate(self.run), expected)
+        for change in (dict(head_sha='a'*40), dict(conclusion='failure'),
+                       dict(status='in_progress', conclusion=None)):
+            with patch.object(worker, 'api', return_value=dict(jobs=[
+                    self.jobs[0], dict(self.jobs[1], **change)])):
+                self.assertIsNone(worker.candidate(self.run))
+
+    def test_requires_one_visible_matching_inventory(self):
+        for artifacts in ([], [dict(self.artifact, expired=True)],
+                          [dict(self.artifact, workflow_run=dict(id=22, head_sha=self.run['head_sha']))],
+                          [dict(self.artifact, workflow_run=dict(id=21, head_sha='a'*40))]):
+            with patch.object(worker, 'api', side_effect=[dict(jobs=self.jobs), dict(artifacts=artifacts)]):
+                self.assertIsNone(worker.candidate(self.run))
+        with patch.object(worker, 'api', side_effect=[
+                dict(jobs=self.jobs), dict(artifacts=[self.artifact]*2)]), self.assertRaises(ValueError):
+            worker.candidate(self.run)
+
+    def test_poll_waits_for_plan_then_publishes_once_without_readback_status(self):
+        runs = {'workflow_runs': [dict(self.run, head_repository=None), dict(self.run, event='push'),
+                                  dict(self.run, status='completed'), self.run]}
+        replies = [runs, dict(jobs=self.jobs[:1]), runs, dict(jobs=self.jobs),
+                   dict(artifacts=[self.artifact]), self.pr, self.pr, self.run, runs]
+        with patch.object(worker, 'api', side_effect=replies) as api, \
+                patch.object(worker, 'staged', return_value=self.plan) as staged, \
+                patch.object(assets.cdn, 'fetch', return_value=('text/javascript', self.body)), \
+                patch.object(worker, 'publish', return_value=1) as publish, \
+                patch.object(assets, 'verify', return_value={}) as verify:
+            worker.poll()
+            publish.assert_not_called()
+            self.assertFalse(worker.STAMP.exists())
+            worker.poll()
+            worker.poll()
+            self.assertEqual(api.call_args_list[0].args[0], worker.RECENT_RUNS)
+            self.assertNotIn('status=', worker.RECENT_RUNS)
+            staged.assert_called_once_with(self.bundle, self.run['head_sha'])
+            publish.assert_called_once_with(self.plan, {self.name: self.body})
+            verify.assert_called_once()
+            self.assertEqual(json.loads(worker.STAMP.read_text())['written'], 1)
+
+    def test_no_write_if_workflow_is_superseded(self):
+        for delta in (dict(status='completed'), dict(head_sha='e'*40), dict(run_attempt=2)):
+            with patch.object(worker, 'candidate', return_value=(12, self.bundle)), \
+                    patch.object(worker, 'staged', return_value=self.plan), \
+                    patch.object(worker, 'collect'), patch.object(worker, 'publish') as publish, \
+                    patch.object(worker, 'api', side_effect=[self.pr, dict(self.run, **delta)]):
+                worker.process(self.run)
+                publish.assert_not_called()
+                self.assertFalse(worker.STAMP.exists())
+
+    def test_staging_must_match_production_plan_and_health(self):
+        data = dict(files=self.files, cdn=self.spec, branch='dev', run_id=123,
+                    frontend_revision=self.run['head_sha'])
+        body = json.dumps(data).encode()
+        item = dict(path='release.json', encoding='base64', size=len(body),
+                    content=base64.b64encode(body).decode())
+        receipt = dict(data, environment='staging', cdn_objects=1, cdn_base=assets.cdn.base(self.spec))
+        jobs = [dict(name=n, head_branch='dev', head_sha=self.run['head_sha'], conclusion='success')
+                for n in ('frontend/checks', 'staging/publish', 'staging/health')]
+        with patch.object(worker, 'get', return_value=receipt), patch.object(worker, 'api', side_effect=[
+                item, dict(jobs=jobs[:-1]), item, dict(jobs=jobs), item]):
+            self.assertIsNone(worker.staged(self.bundle, self.run['head_sha']))
+            self.assertEqual(worker.staged(self.bundle, self.run['head_sha']), self.plan)
+            with self.assertRaises(ValueError):
+                worker.staged(self.spec['bundle'], self.run['head_sha'])
 
     def test_drift_does_not_open_a_writer(self):
         with patch.object(worker, 'client') as open_client:
@@ -78,7 +166,7 @@ class ProductionTests(unittest.TestCase):
     def test_source_bytes_must_be_staged(self):
         with patch.object(assets.cdn, 'fetch', return_value=('text/javascript',self.body)) as fetch:
             self.assertEqual(worker.collect(self.plan),{self.name:self.body})
-            fetch.assert_called_once_with(assets.cdn.HOST+'/assets/site/staging/'+self.bundle+'/'+self.name)
+            fetch.assert_called_once_with(assets.cdn.HOST+'/assets/site/staging/'+self.spec['bundle']+'/'+self.name)
         with patch.object(assets.cdn,'fetch',return_value=('text/javascript',b'wrong')), self.assertRaises(ValueError):
             worker.collect(self.plan)
 

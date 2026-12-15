@@ -241,7 +241,7 @@ async function mockAtlasFiles(page, atlas) {
 
 test('live atlas uses CDN data and updates a pinned verdict when totals are unchanged', async (t) => {
   const atlas = { v: 1, environment: 'staging' }
-  const cdn = 'https://static.goldbach.tech/assets/atlas/v1/staging/'
+  const cdn = 'https://static.goldbach.tech/assets/site/staging/atlas/v1/'
   const downloads = []
   const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
     await p.clock.install()
@@ -275,7 +275,7 @@ test('live atlas uses CDN data and updates a pinned verdict when totals are unch
 
 test('a partial CDN outage retries only the missing file and respects a busy origin', async (t) => {
   const atlas = { v: 1, environment: 'staging', origin: true }
-  const cdn = 'https://static.goldbach.tech/assets/atlas/v1/staging/'
+  const cdn = 'https://static.goldbach.tech/assets/site/staging/atlas/v1/'
   const remote = []
   const local = []
   const { page } = await visit(t, '/?lang=zh#lemmas', 390, async (p) => {

@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib'
 import { atlasLoader } from '../src/js/atlas-data.mjs'
 import { AtlasBusyError, atlasDescriptor } from '../src/js/atlas-cdn.mjs'
 
-const site = 'https://static.goldbach.tech/assets/atlas/v1/production/'
+const site = 'https://static.goldbach.tech/assets/site/prod/atlas/v1/'
 const origin = '/api/atlas?sha256='
 const source = Array.from({ length: 9 }, (_, i) => ({
   id: 'L' + i,
@@ -168,6 +168,7 @@ test('invalid versions, paths, counts or proof bits fall back before fetching CD
   const { load, atlas, calls } = fixture(t)
   for (const patch of [
     { v: 2 },
+    { environment: 'prod' },
     { environment: 'other' },
     { core: '../invalid' },
     { count: 10 },

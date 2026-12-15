@@ -51,7 +51,7 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 
 [atlas-data.mjs](src/js/atlas-data.mjs) 在地图进入视口后并行加载哥德巴赫的公共图结构及当前语言的文字。证明状态与任务分配不会写入静态文件。
 
-- **后台自动发布**　当 `/api/overview` 包含 `atlas` 时，[CDN 加载器](src/js/atlas-cdn.mjs) 从 `https://static.goldbach.tech/assets/atlas/v1/` 获取图结构和当前语言的 gzip 文件。浏览器核对 SHA-256、数据长度和已证明数量后，按同一概览中的位图更新证明状态。只变更证明结果时复用已验证的文件，无需请求目录或任务分页。后端上传、CDN 设置和开关见 goldbach-web 的 `docs/atlas-cdn.md`。
+- **后台自动发布**　当 `/api/overview` 包含 `atlas` 时，[CDN 加载器](src/js/atlas-cdn.mjs) 按 `atlas.environment` 获取图结构和当前语言的 gzip 文件。生产环境（`production`）使用 `https://static.goldbach.tech/assets/site/prod/atlas/v1/`，预发环境（`staging`）使用 `https://static.goldbach.tech/assets/site/staging/atlas/v1/`。浏览器核对 SHA-256、数据长度和已证明数量后，按同一概览中的位图更新证明状态。只变更证明结果时复用已验证的文件，无需请求目录或任务分页。后端上传、CDN 设置和开关见 goldbach-web 的 `docs/atlas-cdn.md`。
 - **同源回退**　当 `atlas.origin` 为真时，CDN 读取超时、请求失败或摘要不符会改向 `/api/atlas?sha256=<摘要>` 补取失败的文件。客户端等待 CDN 最多 3 秒，失败后 30 秒内跳过故障 CDN。概览仅提供 `atlas_origin` 时，直接请求同源文件。已验证的图层在内存中复用，同一文件的并发读取共用一次传输。源站返回 429、5xx 或超时后，界面提示稍后重试，避免继续请求目录和分页。
 - **兼容路径**　旧后端、无可用地图版本、同源文件已撤下或浏览器缺少 Web Crypto 时，仍使用 [src/data](src/data) 随前端构建的按语言索引。首开时向同源 `api/catalogue-status?view=compact&known_manifest=…` 校验目录。版本一致时只需这一次动态请求。目录发生变化时，客户端按最新清单移除已撤下的条目，串行读取包含新增或命题变更的 `api/task-page`。其余研究台仍按需读取各自的分页接口。
 

@@ -142,7 +142,8 @@ export function cdnAtlasLoader() {
     const origin = atlas.origin === true
     let data
     if (!origin || (!atlas.originOnly && Date.now() >= skipCdnUntil)) {
-      const url = `https://static.goldbach.tech/assets/atlas/v1/${atlas.environment}/${hash}.gz`
+      const folder = atlas.environment === 'production' ? 'prod' : 'staging'
+      const url = `https://static.goldbach.tech/assets/site/${folder}/atlas/v1/${hash}.gz`
       try {
         data = await transfer(url, hash, false, origin ? 3000 : 10000, signal)
       } catch (error) {

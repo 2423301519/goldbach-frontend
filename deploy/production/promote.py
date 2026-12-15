@@ -11,6 +11,7 @@ import entry
 from assets import require
 
 ROOT = Path('/entry')
+TARGET = r'(releases/[a-f0-9]{40}-[0-9]+-[0-9]+)(?:-[a-f0-9]{64})?'
 
 
 def resolve(run, api):
@@ -48,12 +49,36 @@ def pointer(name, target):
     if target is None:
         dest.unlink(missing_ok=True)
         return
-    require(re.fullmatch(r'releases/[a-f0-9]{40}-[0-9]+-[0-9]+', target), 'Invalid entry target')
+    require(re.fullmatch(TARGET, target), 'Invalid entry target')
     tmp.symlink_to(target)
     tmp.replace(dest)
 
 
-def prepare(data, catalogues, target):
+def catalogue_pages(data, get):
+    catalogues = {lang: get(assets.ORIGIN + '/api/frontend/problems?lang=' + lang)
+                  for lang in ('zh', 'en')}
+    slugs = {}
+    for lang, catalogue in catalogues.items():
+        rows = catalogue['items']
+        slugs[lang] = {row['slug'] for row in rows}
+        require(len(slugs[lang]) == len(rows), 'Duplicate catalogue entry')
+    require(slugs['zh'] == slugs['en'], 'Catalogue changed between language reads')
+    return dict(entry.pages(data, catalogues))
+
+
+def page_digest(files):
+    return assets.digest(json.dumps(files, sort_keys=True, ensure_ascii=False).encode())
+
+
+def prepare(data, files, target):
+    old_mask = os.umask(0o022)
+    try:
+        _prepare(data, files, target)
+    finally:
+        os.umask(old_mask)
+
+
+def _prepare(data, files, target):
     releases = ROOT/'releases'
     releases.mkdir(parents=True, exist_ok=True)
     pref = ROOT / entry.prefs_path(data).lstrip('/')
@@ -64,13 +89,18 @@ def prepare(data, catalogues, target):
         temp.chmod(0o644)
         temp.replace(pref)
     require(pref.read_bytes() == data['preferences'].encode(), 'Immutable preferences changed')
-    files = dict(entry.pages(data, catalogues))
     if (ROOT/target).exists():
         require(all((ROOT/target/name).read_text() == text for name, text in files.items()),
                 'Existing entry differs')
         return
     with tempfile.TemporaryDirectory(dir=releases) as stage:
         folder = Path(stage)
+        # Store only the previously verified entry, never reload a branch or
+        # another run during a catalogue-only update.
+        manifest = folder / '.entry.json'
+        manifest.write_text(json.dumps(data, ensure_ascii=False))
+        manifest.chmod(0o600)
+        (folder/'.catalogue.sha256').write_text(page_digest(files))
         for name, body in files.items():
             path = folder/name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -80,6 +110,48 @@ def prepare(data, catalogues, target):
         folder.rename(ROOT/target)
 
 
+def activate(data, previous, target):
+    require(not (ROOT/'hold').exists(), 'Entry on hold')
+    live = os.readlink(ROOT/'current') if (ROOT/'current').is_symlink() else None
+    require(live == previous, 'Current entry changed')
+    pointer('previous', previous)
+    pointer('current', target)
+    print(f'Activated {target}, previous {previous or "legacy"}', flush=True)
+    try:
+        entry.wait(data, 35)
+    except Exception:
+        if os.readlink(ROOT/'current') == target:
+            pointer('current', previous)
+        print('Public verification failed, restored previous entry', flush=True)
+        raise
+
+
+def refresh_catalogue(get):
+    """Refresh public HTML only. No new JS, CDN writes or GitHub releases."""
+    if (ROOT/'hold').exists() or not (ROOT/'current').is_symlink():
+        return
+    previous = os.readlink(ROOT/'current')
+    match = re.fullmatch(TARGET, previous)
+    require(match, 'Invalid current entry')
+    folder = ROOT/previous
+    manifest = folder/'.entry.json'
+    if not manifest.is_file():  # Entries installed before catalogue sync.
+        return
+    data = json.loads(manifest.read_text())
+    require(match[1].startswith(f"releases/{data['revision']}-{data['run_id']}-"), 'Wrong active manifest')
+    files = catalogue_pages(data, get)
+    digest = page_digest(files)
+    if digest == (folder/'.catalogue.sha256').read_text():
+        return
+    health = get(assets.ORIGIN + '/health')
+    require(health['status'] == 'ok' and not health['maintenance']
+            and health['mode'] == 'three-db-readwrite', 'Web not ready for catalogue sync')
+    target = match[1] + '-' + digest
+    require(target != previous, 'Active entry differs from its digest')
+    prepare(data, files, target)
+    activate(data, previous, target)
+
+
 def main_entry(run, api, get, confirm):
     require(run['event'] == 'push' and run['head_branch'] == 'main', 'Not a main push')
     target = f"releases/{run['head_sha']}-{int(run['id'])}-{int(run['run_attempt'])}"
@@ -87,7 +159,7 @@ def main_entry(run, api, get, confirm):
         print('Entry on hold, serving legacy', flush=True)
         return
     previous = os.readlink(ROOT/'current') if (ROOT/'current').is_symlink() else None
-    if previous == target:
+    if previous == target or (previous and previous.startswith(target + '-')):
         print('Main entry already active', flush=True)
         return
     data = resolve(run, api)
@@ -97,23 +169,9 @@ def main_entry(run, api, get, confirm):
     require(health['status'] == 'ok' and not health['maintenance']
             and health['mode'] == 'three-db-readwrite', 'Web not ready for activation')
     assets.verify(data['record'], wait=60)
-    catalogues = {lang: get(assets.ORIGIN + '/api/frontend/problems?lang=' + lang)
-                  for lang in ('zh', 'en')}
-    old_mask = os.umask(0o022)
-    try:
-        prepare(data, catalogues, target)
-    finally:
-        os.umask(old_mask)
+    files = catalogue_pages(data, get)
+    prepare(data, files, target)
     # Revalidate after the network checks. A superseded build must never replace current.
     confirm()
-    require(not (ROOT/'hold').exists(), 'Entry on hold')
-    pointer('previous', previous)
-    pointer('current', target)
-    print(f'Activated {target}, previous {previous or "legacy"}', flush=True)
-    try:
-        entry.wait(data, 35)
-    except Exception:
-        pointer('current', previous)
-        print('Public verification failed, restored previous entry', flush=True)
-        raise
+    activate(data, previous, target)
     print(f"Main entry verified run={run['id']} sha={run['head_sha']}", flush=True)

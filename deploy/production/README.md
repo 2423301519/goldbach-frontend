@@ -43,3 +43,9 @@ python3 -m unittest discover -s deploy/production
 # 从 Actions 下载 production-<PR 号>-<资源 SHA-256> 中的 production.json 后
 python3 deploy/production/assets.py verify production.json --output readback.json
 ~~~
+
+## 公开研究台目录同步
+
+安装更新后的发布器后，下一次通过校验的 main 发布会一并保存该版本的入口清单。没有活跃发布任务时，现有定时器读取中英文公开目录。只有目录对应的 HTML 发生变化、两个语言的研究台集合一致且 Web 健康时，才会用当前版本的模板和资源摘要重新生成入口，原子切换 current。此过程不会上传 CDN 对象。旧版本没有清单、存在 hold 或版本已切换时，跳过同步或中止切换。公网校验失败时恢复前一个入口。
+
+目录同步沿用现有的 `/api/frontend/problems` 和 `/health`，无需修改 Web 或 Nginx。宿主机上的发布器需要单独更新。管理台和镜像维持原有发布路径。

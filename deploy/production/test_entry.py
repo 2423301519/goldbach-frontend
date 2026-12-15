@@ -114,3 +114,60 @@ class EntryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.activate(Mock(), ValueError('failed'))
         self.assertEqual(os.readlink(self.root/'current'), old)
+
+    def live_data(self, url):
+        if url.endswith('/health'):
+            return dict(status='ok', mode='three-db-readwrite', maintenance=False)
+        return self.catalogues[url[-2:]]
+
+    def test_idle_poll_syncs_catalogue_only_in_both_languages(self):
+        self.activate(Mock())
+        original = os.readlink(self.root/'current')
+        with patch.object(publisher, 'api', return_value={'workflow_runs': []}), \
+                patch.object(publisher, 'get', side_effect=self.live_data), \
+                patch.object(entry, 'wait') as probe, patch.object(publisher, 'publish') as publish:
+            publisher.poll()
+            probe.assert_not_called()
+            for lang in ('zh', 'en'):
+                self.catalogues[lang]['items'].append(dict(slug='legendre', title=f'New {lang}'))
+            publisher.poll()
+            current = os.readlink(self.root/'current')
+            self.assertNotEqual(current, original)
+            self.assertEqual(os.readlink(self.root/'previous'), original)
+            for lang in ('zh', 'en'):
+                html = (self.root/f'current/{lang}/problems/legendre/index.html').read_text()
+                self.assertIn(f'<title>New {lang}</title>', html)
+                self.assertIn(self.data['record']['bundle'], html)
+            publisher.poll()
+            probe.assert_called_once()
+            self.catalogues['en']['items'][1]['title'] = 'Changed'
+            publisher.poll()
+            self.assertIn('<title>Changed</title>', (self.root/'current/en/problems/legendre/index.html').read_text())
+            for lang in ('zh', 'en'):
+                self.catalogues[lang]['items'].pop(0)
+            publisher.poll()
+            self.assertFalse((self.root/'current/zh/problems/twin-primes/index.html').exists())
+            self.assertEqual(probe.call_count, 3)
+            publish.assert_not_called()
+
+    def test_catalogue_sync_rejects_inconsistent_data_respects_hold_and_rolls_back(self):
+        self.activate(Mock())
+        original = os.readlink(self.root/'current')
+        self.catalogues['en']['items'].append(dict(slug='new', title='New'))
+        with self.assertRaisesRegex(ValueError, 'Catalogue changed'):
+            promote.refresh_catalogue(self.live_data)
+        self.catalogues['zh']['items'].append(dict(slug='new', title='新'))
+        (self.root/'hold').touch()
+        promote.refresh_catalogue(Mock(side_effect=AssertionError))
+        (self.root/'hold').unlink()
+        def maintenance(url):
+            return dict(status='ok', maintenance=True) if url.endswith('/health') else self.live_data(url)
+        with self.assertRaisesRegex(ValueError, 'not ready'):
+            promote.refresh_catalogue(maintenance)
+        with patch.object(entry, 'wait', side_effect=ValueError('bad public entry')):
+            with self.assertRaisesRegex(ValueError, 'bad public entry'):
+                promote.refresh_catalogue(self.live_data)
+        self.assertEqual(os.readlink(self.root/'current'), original)
+        with patch.object(entry, 'wait'):
+            promote.refresh_catalogue(self.live_data)
+        self.assertTrue((self.root/'current/zh/problems/new/index.html').exists())

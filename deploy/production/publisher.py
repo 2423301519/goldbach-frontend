@@ -54,7 +54,10 @@ def get(url):
 
 
 def api(path):
-    return get(API + path)
+    # Anonymous responses can replay the previous poll even with no-cache.
+    # Keep identical requests within the minute shareable, with no extra calls.
+    separator = '&' if '?' in path else '?'
+    return get(f'{API}{path}{separator}poll_minute={int(time.time()) // 60}')
 
 
 def release_source(run):
@@ -69,17 +72,19 @@ def eligible(run):
     return release_source(run) and run['status'] == 'in_progress' and not run.get('conclusion')
 
 
-def check_ref(run, number):
+def check_ref(run, number, *, before_write=False):
+    # A second check in the same minute must not reuse the admission response.
+    query = '?phase=write' if before_write else ''
     if run['event'] == 'pull_request':
         require(number > 0, 'Missing production PR number')
-        pr = api(f'/pulls/{number}')
+        pr = api(f'/pulls/{number}' + query)
         require(pr['state'] == 'open' and not pr['draft']
                 and pr['author_association'] in ('MEMBER', 'OWNER', 'COLLABORATOR')
                 and pr['head']['repo']['full_name'] == pr['base']['repo']['full_name'] == REPO
                 and pr['head']['ref'] == 'dev' and pr['head']['sha'] == run['head_sha']
                 and pr['base']['ref'] == 'main', 'Not an active dev to main release PR')
     else:
-        require(number == 0 and api('/git/ref/heads/main')['object']['sha'] == run['head_sha'],
+        require(number == 0 and api('/git/ref/heads/main' + query)['object']['sha'] == run['head_sha'],
                 'main advanced')
 
 
@@ -233,7 +238,7 @@ def process(run):
         if not record:
             return
         content = collect(record)
-        check_ref(run, number)
+        check_ref(run, number, before_write=True)
         current = api(f"/actions/runs/{int(run['id'])}")
         if not eligible(current) or any(current[key] != run[key] for key in
                                         ('id', 'run_attempt', 'event', 'head_branch', 'head_sha')):

@@ -50,6 +50,19 @@ class ProductionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 assets.validate(dict(self.plan, **{key: '0'*64}))
 
+    def test_public_metadata_changes_cache_key_without_extra_calls(self):
+        with patch.object(worker, 'get', return_value=self.pr) as get, \
+                patch.object(worker.time, 'time', side_effect=[60, 240, 241, 242]):
+            worker.api(worker.RECENT_RUNS)
+            worker.api(worker.RECENT_RUNS)
+            worker.check_ref(self.run, 12)
+            worker.check_ref(self.run, 12, before_write=True)
+            self.assertEqual([c.args[0] for c in get.call_args_list], [
+                worker.API + worker.RECENT_RUNS + '&poll_minute=1',
+                worker.API + worker.RECENT_RUNS + '&poll_minute=4',
+                worker.API + '/pulls/12?poll_minute=4',
+                worker.API + '/pulls/12?phase=write&poll_minute=4'])
+
     def test_only_public_objects_in_immutable_namespace(self):
         self.assertEqual(assets.production_key(self.bundle, self.name),
                          'assets/site/prod/' + self.bundle + '/' + self.name)

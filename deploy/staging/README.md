@@ -13,15 +13,27 @@
 
 ## 预发 CDN
 
-前台 JS、CSS、动态模块、字体及样式引用的图标统一放在 `https://static.goldbach.tech/assets/site/staging/<资源清单的 SHA-256>/` 下。Vite 使用相对路径构建，发布器只重写前台 HTML 的资源入口。上传器禁止覆盖已有对象。预发机在切换前逐文件核对哈希、MIME 和跨域响应头。校验失败会保留当前版本。
+前台 JS、CSS、动态模块、字体及样式引用的图标统一放在 `https://static.goldbach.tech/assets/site/staging/<资源清单的 SHA-256>/` 下。Vite 使用相对路径构建，发布器只重写前台 HTML 的资源入口。上传器限定桶和目录，为 [PutObject](https://help.aliyun.com/zh/oss/developer-reference/putobject) 设置 Content-MD5 和禁止覆盖请求头。预发机在切换前逐文件核对 SHA-256、MIME 和跨域响应头。校验失败会保留当前版本。
 
 ### 默认由预发机上传
 
 GitHub 负责构建和测试。新资源随 `staging-dist` 一起交付，`release.json` 中的 `cdn_upload: "staging"` 指示预发机上传。预发发布器仅运行由运维安装的软件。它会先核对 `dev`、CI 记录、归档内容和摘要，再把列入前台清单的文件上传到固定目录。与当前版本相同的资源只做 CDN 回读。此模式无需 GitHub Actions 变量，`staging/cdn-upload` 在 Actions 中显示为跳过。
 
-1. 为预发准备独立的 RAM 用户 `goldbach-frontend-staging`，只授予 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/staging/*`。不要复用生产凭据。发布器在写入前通过 [GetCallerIdentity](https://help.aliyun.com/zh/ram/developer-reference/api-sts-2015-04-01-getcalleridentity) 核对用户或同名角色会话。此检查无法判断该身份是否还被授予其他权限。
-2. 首次安装时，从 [oss.env.example](oss.env.example) 建立 `/etc/goldbach-frontend/oss.env`，属主为 root，权限为 0600。升级时保留原文件。通过 `sudoedit /etc/goldbach-frontend/oss.env` 填写预发身份的 `OSS_ACCESS_KEY_ID` 和 `OSS_ACCESS_KEY_SECRET`。仅临时凭据需要同时填写 `OSS_SESSION_TOKEN` 并在到期前更新。值按原文读取，勿加引号或 `export`。
-3. [systemd LoadCredential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredential=) 在每次启动服务时提供只读副本。修改配置后等定时器重试即可。新资源缺少凭据、上传失败或 CDN 校验失败都会保留上一版。GitHub 健康检查若已超时，以公网版本接口确认后续重试结果。已部署的同一提交不会触发上传。
+1. 将预发临时会话的授权限制为 `oss:PutObject` 到 `acs:oss:*:*:goldbach-web/assets/site/staging/*`。发布器根据 OSS 的实际响应判断能否写入，不要求特定 RAM 用户名。一次成功写入只证明能够上传这个对象，其他目录的权限由云端策略约束。不要在预发机保存生产密钥。
+2. 首次安装时，从 [oss.env.example](oss.env.example) 建立 `/etc/goldbach-frontend/oss.env`，属主为 root，权限为 0600。升级时保留原文件。主机直传需要同一次临时会话的 `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` 和 `OSS_SESSION_TOKEN`，由凭据提供方在到期前更新。[systemd LoadCredential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredential=) 在每次启动时提供只读副本。
+3. 直传时，先串行尝试发布清单中的实际对象，首次收到 HTTP 200 后才并发上传余下对象。409 FileAlreadyExists 只计入复用数量。401、403 或内容不一致会中止发布。相同提交出现上传或 CDN 校验失败后等待五分钟再重试，新提交不受这段等待影响。
+4. 没有完整临时会话时，主机不会使用长期密钥。只有通过独立发布渠道上传的同一批文件在 CDN 上全部校验通过，才会切换版本。GitHub 健康检查若已超时，以公网版本接口确认后续结果。
+
+### 单独验证主机写入权限
+
+在已配置预发临时会话的服务器上执行以下检查。每次会在预发目录下新建一个带随机标识的小 SVG，只做一次写入及公网回读。测试无需删除权限，会保留测试对象。遇到已有对象、写入被拒或 CDN 回读不符均返回失败。正常发布直接使用业务资源，不额外生成测试文件。
+
+```sh
+sudo systemd-run --wait --pipe --collect -p User=goldbach-frontend \
+  -p LoadCredential=oss.env:/etc/goldbach-frontend/oss.env \
+  /usr/local/lib/goldbach-frontend/venv/bin/python -EsB \
+  /usr/local/lib/goldbach-frontend/upload.py --check-write
+```
 
 在 Linux x86_64 主机用 Python 3.11 创建 `/usr/local/lib/goldbach-frontend/venv`，以该环境的 pip 执行 `install --only-binary=:all: --require-hashes -r requirements-host-linux-py311.txt`。上传依赖仅由该预发发布环境使用。
 

@@ -299,8 +299,11 @@ export function Rankings({ data, failed, query, prompt = homePrompt }) {
   const agents = mode === 'agents'
   const key = agents ? dimension : mode
   const seed = rankingSeed(data, key)
+  // A different first page needs its own scroll container. Reusing a list
+  // anchored at the bottom can immediately request every old page again.
+  const revision = data?.rankings_revision
   const feed = rankings ? (
-    <Feed key={key} mode={key} agents={agents} seed={seed} revision={data?.rankings_revision} />
+    <Feed key={hashKey([key, revision, seed])} mode={key} agents={agents} seed={seed} revision={revision} />
   ) : (
     <ol className="ranking-list ranking-scroll" id="rankings-list">
       <li className="ranking-empty">

@@ -487,7 +487,9 @@ test('unchanged ranking seed preserves pagination without replaying the second p
   await page.clock.fastForward(31000)
   await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
   await list.getByText('@new-leader').waitFor()
-  assert.ok(!pages.includes(24))
+  await page.waitForLoadState('networkidle')
+  assert.equal(await list.evaluate((el) => el.scrollTop), 0)
+  assert.deepEqual(pages, [12])
 })
 
 test('malformed rankings fail locally and recover independently of the map and task filter', async (t) => {

@@ -42,9 +42,28 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 切换语言保留查询参数和锚点，包括 `?lemma=…` 与 `#route=…`。子研究台的任务、榜单和日志使用当前路径下的 `api/`，控制平面使用根路径 `/api/v1/`。
 
 - [src/components](src/components) 管理页面渲染、分页、筛选、难题标记和弹窗。数据刷新和请求取消见 [hooks.js](src/hooks.js)。
-- [src/js](src/js) 保留了原站数学解析、SVG 研究地图、证明证据、分享图、二维码和赞助墙等专用模块。地图通过 React 组件接收筛选、搜索和弹窗回调。KaTeX 和字体由 Vite 按需加载。
+- [src/js](src/js) 保留了原站数学解析、SVG 研究地图、证明证据、分享图、二维码和赞助墙等专用模块。路线内的引理依赖和 `#route=…` 跳转由 [research-map.mjs](src/js/research-map.mjs) 处理。KaTeX 和字体由 Vite 按需加载。
 - [src/content](src/content) 包含双语内容和公开参与提示词。CLI 规则更新时，请同步核对后端的 `deploy/web/prompts.py` 与本仓库的 [prompts.mjs](src/content/prompts.mjs)。
+- 研究地图按需加载 [ResearchMap.jsx](src/components/ResearchMap.jsx) 和 D3。哥德巴赫默认打开[引理全图](src/components/LemmaAtlas.jsx)，其余研究台可切换到全图。每个点对应一个编号，外部引用单独计数。悬停同时预览上下游路径，单击固定、双击缩放，按 `/` 搜索，按 `Esc` 返回。另有研究方向、路线导览和[路线全景图](src/js/route-graph.mjs)。
 - [src/css](src/css) 保留公开站点的分层样式、深色模式和响应式布局。控制台样式随独立入口打包。
+
+## 引理全图数据
+
+[atlas-data.mjs](src/js/atlas-data.mjs) 在地图进入视口后并行加载哥德巴赫的公共图结构及当前语言的文字。证明状态与任务分配不会写入静态文件。
+
+- **后台自动发布**　当 `/api/overview` 包含 `atlas` 时，[CDN 加载器](src/js/atlas-cdn.mjs) 从 `https://static.goldbach.tech/assets/atlas/v1/` 获取图结构和当前语言的 gzip 文件。浏览器核对 SHA-256、数据长度和已证明数量后，按同一概览中的位图更新证明状态。只变更证明结果时复用已验证的文件，无需请求目录或任务分页。后端上传、CDN 设置和开关见 goldbach-web 的 `docs/atlas-cdn.md`。
+- **同源回退**　当 `atlas.origin` 为真时，CDN 读取超时、请求失败或摘要不符会改向 `/api/atlas?sha256=<摘要>` 补取失败的文件。客户端等待 CDN 最多 3 秒，失败后 30 秒内跳过故障 CDN。概览仅提供 `atlas_origin` 时，直接请求同源文件。已验证的图层在内存中复用，同一文件的并发读取共用一次传输。源站返回 429、5xx 或超时后，界面提示稍后重试，避免继续请求目录和分页。
+- **兼容路径**　旧后端、无可用地图版本、同源文件已撤下或浏览器缺少 Web Crypto 时，仍使用 [src/data](src/data) 随前端构建的按语言索引。首开时向同源 `api/catalogue-status?view=compact&known_manifest=…` 校验目录。版本一致时只需这一次动态请求。目录发生变化时，客户端按最新清单移除已撤下的条目，串行读取包含新增或命题变更的 `api/task-page`。其余研究台仍按需读取各自的分页接口。
+
+蓝色路径表示上游前提，金色路径表示下游引用。展开图按最短依赖层级排列，分方向按编号去重，保留外部引用。紫色虚线单独展示拆题所属原命题（`route_parent`），不计为证明依赖。「只看有路径」依据公开的 `depends_on` 连线筛选。关闭背景连线仍可在悬停时查看路径。
+
+### 更新与发布备用索引
+
+- 使用 `npm run atlas:sync` 同步官网公开目录。可用 `npm run atlas:sync -- http://127.0.0.1:8000` 指定公开数据服务。每个变化页只读一次，同时提取两种语言。连续变动时最多尝试三轮，未能核对同一版本时会报错并保留原索引。
+- 目录发布版本 `catalogue_revision` 变化时会重新读取所有页。如果仅修改了依赖、路线或译文且版本和命题哈希都没变，用 `npm run atlas:sync -- --full` 重建。普通 `npm run build`、`npm run check` 使用本地文件。
+- 正式仓库推送到 `dev` 后，工作流在预发构建前同步一次。晋级生产时直接复用预发的分片，确保两次构建的 CDN 摘要一致。详见[预发流程](deploy/staging/README.md)。
+
+布局与绘制见 [atlas-layout.mjs](src/js/atlas-layout.mjs) 和 [atlas-canvas.mjs](src/js/atlas-canvas.mjs)。
 
 ## 构建与回归测试
 

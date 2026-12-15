@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test, before, after } from 'node:test'
+import { gzipSync } from 'node:zlib'
 import { loadEnv, preview } from 'vite'
 import { chromium } from 'playwright-core'
-import { mockBackend, task } from './fixtures.mjs'
+import { readIndex } from '../../scripts/refresh-atlas.mjs'
+import { atlasEntry } from '../../src/js/atlas-data.mjs'
+import { atlasGraph, atlasLayout } from '../../src/js/atlas-layout.mjs'
+import { mockAtlas, mockBackend, overview, task } from './fixtures.mjs'
 
 let server, browser, base
 before(async () => {
@@ -17,10 +22,12 @@ after(async () => {
   await server?.close()
 })
 
-async function visit(t, path, width = 1440, configure, expected404 = () => false) {
+async function visit(t, path, width = 1440, configure, expected404 = () => false, touch = false) {
   const page = await browser.newPage({
     viewport: { width, height: 900 },
     locale: 'zh-CN',
+    hasTouch: touch,
+    isMobile: touch,
     reducedMotion: 'reduce',
   })
   const requests = []
@@ -169,6 +176,481 @@ test('map drill-down, lemma filters, pagination, detail and flag refresh', async
   await page.locator('#lemma-detail').waitFor({ state: 'hidden' })
 })
 
+function connectedRoutes(page) {
+  const feeds = ['next-1', 'next-2', 'next-3', 'next-4']
+  const tracks = [
+    { ...overview.tracks[0], feeds },
+    { id: 'start', title: 'Starting point', feeds: ['prime'] },
+    ...feeds.map((id) => ({ id, title: id, feeds: [] })),
+    { id: 'alone', title: 'Independent route', feeds: [] },
+  ]
+  const counts = Object.fromEntries(tracks.slice(1).map(({ id }) => [id, { grh: { verified: 1, total: 1 } }]))
+  return page.route('**/api/overview?**', (route) =>
+    route.fulfill({ json: { ...overview, tracks, route_counts: { ...overview.route_counts, ...counts } } }),
+  )
+}
+
+test('an aligned atlas uses only shared structure, active language and a single status check', async (t) => {
+  const { manifest_sha256, nodes } = await readIndex()
+  for (const [lang, width] of [
+    ['zh', 1440],
+    ['en', 390],
+  ]) {
+    const chunks = new Set()
+    const checks = []
+    const { page } = await visit(t, '/?lang=' + lang + '#lemmas', width, async (p) => {
+      await mockAtlas(p)
+      p.on('request', (request) => {
+        const { pathname, searchParams } = new URL(request.url())
+        const part = pathname.match(/\/assets\/goldbach-(core|zh|en)-/)
+        if (part) chunks.add(part[1])
+        if (pathname === '/api/catalogue-status') checks.push(searchParams.get('known_manifest'))
+        if (pathname === '/api/task-page') checks.push('unexpected page')
+      })
+      await p.route('**/api/catalogue-status?**', (route) =>
+        route.fulfill({ json: { manifest_sha256, proved: [0] } }),
+      )
+    })
+    await page.locator('canvas.atlas-canvas[data-lemmas="' + nodes.length + '"]').waitFor()
+    assert.deepEqual(chunks, new Set(['core', lang]))
+    assert.deepEqual(checks, [manifest_sha256])
+  }
+})
+
+async function mockAtlasFiles(page, atlas) {
+  const files = new Map()
+  const add = (rows) => {
+    const bytes = gzipSync(JSON.stringify(rows))
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    files.set(hash, bytes)
+    return hash
+  }
+  const gaps = await mockAtlas(page, atlas)
+  const rows = gaps.map((gap) => atlasEntry(gap, 'zh'))
+  const proofs = Buffer.alloc(Math.ceil(rows.length / 8))
+  rows.forEach((row, i) => {
+    if (row.proved) proofs[i >> 3] |= 1 << (i & 7)
+  })
+  atlas.count = rows.length
+  atlas.core = add(rows.map(({ text, proved, ...node }) => node))
+  atlas.zh = add(rows.map((row) => row.text))
+  atlas.en = add(rows.map((row) => 'Lemma ' + row.id))
+  atlas.proofs = proofs.toString('base64')
+  return files
+}
+
+test('live atlas uses CDN data and updates a pinned verdict when totals are unchanged', async (t) => {
+  const atlas = { v: 1, environment: 'staging' }
+  const cdn = 'https://static.goldbach.tech/assets/atlas/v1/staging/'
+  const downloads = []
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.clock.install()
+    const files = await mockAtlasFiles(p, atlas)
+    p.on('request', (request) => {
+      const { pathname } = new URL(request.url())
+      if (/\/api\/(task-page|catalogue-status)|\/assets\/goldbach-/.test(pathname)) downloads.push(pathname)
+    })
+    await p.route(cdn + '*', (route) => {
+      const hash = route.request().url().slice(cdn.length, -3)
+      downloads.push(hash)
+      return route.fulfill({
+        body: files.get(hash),
+        contentType: 'application/octet-stream',
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    })
+  })
+  await page.locator('canvas.atlas-canvas[data-lemmas="27"]').waitFor()
+  await page.locator('#rm-search').fill(task.id)
+  await page.locator(`button[data-lemma-id="${task.id}"]`).click()
+  await page.locator('.atlas-detail [data-status=rest]').waitFor()
+  // Swap the first proof with the selected lemma at index 5.
+  const proofs = Buffer.from(atlas.proofs, 'base64')
+  proofs[0] ^= 1 | (1 << 5)
+  atlas.proofs = proofs.toString('base64')
+  await page.clock.fastForward(121000)
+  await page.locator('.atlas-detail [data-status=proved]').waitFor()
+  assert.deepEqual(downloads.sort(), [atlas.core, atlas.zh].sort())
+})
+
+test('a partial CDN outage retries only the missing file and respects a busy origin', async (t) => {
+  const atlas = { v: 1, environment: 'staging', origin: true }
+  const cdn = 'https://static.goldbach.tech/assets/atlas/v1/staging/'
+  const remote = []
+  const local = []
+  const { page } = await visit(t, '/?lang=zh#lemmas', 390, async (p) => {
+    const files = await mockAtlasFiles(p, atlas)
+    const headers = { 'access-control-allow-origin': '*' }
+    p.on('request', (request) => {
+      const { pathname, searchParams } = new URL(request.url())
+      if (/^\/api\/(atlas|catalogue-status|task-page)$/.test(pathname))
+        local.push(searchParams.get('sha256') || pathname)
+    })
+    await p.route(cdn + '*', (route) => {
+      const hash = route.request().url().slice(cdn.length, -3)
+      remote.push(hash)
+      if (hash === atlas.zh) return route.fulfill({ status: 502, headers })
+      return route.fulfill({ body: files.get(hash), contentType: 'application/octet-stream', headers })
+    })
+    let busy = true
+    await p.route('**/api/atlas?**', (route) => {
+      if (busy) {
+        busy = false
+        return route.fulfill({ status: 503 })
+      }
+      return route.fulfill({ body: files.get(atlas.zh), contentType: 'application/octet-stream' })
+    })
+  })
+  await page.getByText('地图服务繁忙，请稍后重试。').waitFor()
+  assert.deepEqual(local, [atlas.zh])
+  await page.locator('.atlas-loading button').click()
+  await page.locator('canvas.atlas-canvas[data-lemmas="27"]').waitFor()
+  assert.deepEqual(local, [atlas.zh, atlas.zh])
+  assert.deepEqual(remote.sort(), [atlas.core, atlas.zh].sort())
+})
+
+test('Goldbach opens the complete lemma atlas and lets readers inspect a lemma in place', async (t) => {
+  const { page, requests } = await visit(t, '/?lang=zh#lemmas', 1440, mockAtlas)
+  const atlas = page.locator('canvas.atlas-canvas[data-lemmas="27"]')
+  await atlas.waitFor()
+  const tab = page.locator('.rm-views').getByRole('button', { name: '引理全图' })
+  assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+  assert.equal(await atlas.getAttribute('data-edges'), '3')
+  assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
+  const links = page.getByRole('button', { name: '依赖连线', exact: true })
+  assert.equal(await links.getAttribute('aria-pressed'), 'true')
+  await links.click()
+  assert.equal(await links.getAttribute('aria-pressed'), 'false')
+  await links.click()
+  assert.equal(await links.getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: '放大', exact: true }).click()
+  await page.waitForFunction(() => parseFloat(document.querySelector('.atlas-scale')?.textContent) > 100)
+  await page.locator('#rm-search').fill(task.id)
+  await page.locator(`button[data-lemma-id="${task.id}"]`).click()
+  const detail = page.locator('.atlas-detail')
+  await detail.waitFor()
+  assert.equal(new URL(page.url()).hash, '#lemmas')
+  assert.equal(await atlas.isVisible(), true)
+  assert.ok(!requests.some((url) => url.pathname === '/api/task'))
+  await detail.getByRole('button', { name: '查看详情' }).click()
+  await page.locator('#lemma-detail[open] .detail-identity').getByText(task.id, { exact: true }).waitFor()
+  assert.ok(requests.some((url) => url.pathname === '/api/task' && url.searchParams.get('lemma') === task.id))
+  await page.keyboard.press('Escape')
+  await page.locator('#lemma-detail').waitFor({ state: 'hidden' })
+  await detail.getByRole('button', { name: '关闭引理' }).click()
+  await detail.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 375, height: 800 })
+  const expand = page.getByRole('button', { name: '全屏查看' })
+  await expand.click()
+  await expand.waitFor({ state: 'hidden' })
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  await page.keyboard.press('Escape')
+  await expand.waitFor()
+  assert.equal(await atlas.isVisible(), true)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+})
+
+test('hover shows both directions through indirect lemma dependencies even with reduced motion', async (t) => {
+  let gaps
+  const { page, requests } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    gaps = await mockAtlas(p)
+  })
+  const canvas = page.locator('canvas.atlas-canvas')
+  await canvas.waitFor()
+  assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
+  const rows = gaps.map((gap) => atlasEntry(gap, 'zh'))
+  const programs = new Map(rows.map(({ program }) => [program, program]))
+  const graph = atlasGraph(rows, programs, new Map())
+  const [width, height] = await canvas.evaluate((el) => [el.clientWidth, el.clientHeight])
+  atlasLayout(graph, width, height)
+  const point = (id) => {
+    const { x, y } = graph.byId.get(id)
+    return { x, y }
+  }
+  const hover = async (id) => {
+    await canvas.hover({ position: point(id) })
+    const preview = page.locator(`.atlas-tooltip[data-hover-id="${id}"]`)
+    await preview.waitFor()
+    return preview
+  }
+
+  // External premise → core lemma → hovered lemma → target.
+  const preview = await hover('L-extra-grh-0')
+  assert.equal(await preview.getAttribute('data-upstream'), '2')
+  assert.equal(await preview.getAttribute('data-downstream'), '1')
+  const endpoints = ['L-twin-primes-external', 'L-__core-foundation-0', task.id]
+  const lit = await page.locator('canvas.atlas-motion').evaluate((layer, points) => {
+    const ctx = layer.getContext('2d')
+    return points.map(({ x, y }) => {
+      const px = Math.round((x * layer.width) / layer.clientWidth)
+      const py = Math.round((y * layer.height) / layer.clientHeight)
+      const { data } = ctx.getImageData(px - 8, py - 8, 17, 17)
+      // Ignore alpha so a dark overlay by itself cannot satisfy this check.
+      return data.some((value, i) => i % 4 !== 3 && value > 128)
+    })
+  }, endpoints.map(point))
+  assert.deepEqual(lit, [true, true, true])
+  await page.mouse.move(0, 0)
+  await page.locator('.atlas-tooltip').waitFor({ state: 'hidden' })
+  const isolated = await hover('L-prime-correlation-0')
+  assert.match(await isolated.innerText(), /暂无依赖记录/)
+  assert.equal(await isolated.getAttribute('data-upstream'), '0')
+  assert.equal(await isolated.getAttribute('data-downstream'), '0')
+  assert.equal(await page.locator('.atlas-detail').count(), 0)
+  await page.getByRole('button', { name: '只看有路径' }).click()
+  assert.match(await page.locator('.atlas-count').innerText(), /^3\s*条引理/)
+  await page.getByRole('button', { name: '依赖连线' }).click()
+  const linked = await hover('L-extra-grh-0')
+  assert.equal(await linked.getAttribute('data-upstream'), '2')
+  await canvas.hover({ position: point('L-prime-correlation-0') })
+  await page.locator('.atlas-tooltip').waitFor({ state: 'hidden' })
+  assert.ok(!requests.some((url) => url.pathname === '/api/task'))
+})
+
+test('atlas reuses the base image during gestures and when pausing motion', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
+    await mockAtlas(p)
+  })
+  const canvas = page.locator('canvas.atlas-canvas')
+  await canvas.waitFor()
+  await page.locator('.rm-visual[data-motion=true]').waitFor()
+  // Count actual clears rather than asserting frame times on different machines.
+  await canvas.evaluate((el) => {
+    const context = el.getContext('2d')
+    const clear = context.clearRect.bind(context)
+    el.clears = 0
+    context.clearRect = (...args) => {
+      el.clears++
+      clear(...args)
+    }
+  })
+  const clears = () => canvas.evaluate((el) => el.clears)
+  await page.getByRole('button', { name: '暂停动效' }).click()
+  await page.getByRole('button', { name: '开启动效' }).click()
+  assert.equal(await clears(), 0)
+  await page.getByRole('button', { name: '放大', exact: true }).click()
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.atlas-preview').hidden &&
+      document.querySelector('.atlas-scale').textContent === '180%',
+  )
+  assert.equal(await clears(), 1)
+  // Let Playwright scroll the plot into view before measuring the drag.
+  await canvas.hover({ position: { x: 500, y: 250 } })
+  const { x, y } = await canvas.boundingBox()
+  await page.mouse.down()
+  await page.mouse.move(x + 630, y + 270, { steps: 8 })
+  await page.locator('.atlas-preview').waitFor()
+  assert.equal(await clears(), 1)
+  await page.mouse.up()
+  await page.locator('.atlas-preview').waitFor({ state: 'hidden' })
+  assert.equal(await clears(), 2)
+  assert.equal(await canvas.evaluate((el) => getComputedStyle(el).opacity), '1')
+  // A quick Enter must pick the latest match even before canvas highlighting settles.
+  await page.locator('#rm-search').fill(task.id)
+  await page.locator('#rm-search').press('Enter')
+  assert.equal(await page.locator('.atlas-detail code').textContent(), task.id)
+})
+
+test('phone gestures scroll the page at rest, pinch both maps and keep the full-screen controls visible', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 375, mockAtlas, undefined, true)
+  await page.setViewportSize({ width: 375, height: 667 })
+  const session = await page.context().newCDPSession(page)
+  const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+  async function checkGestures(selector) {
+    const plot = page.locator(selector)
+    await plot.waitFor()
+    await plot.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const { x, y, width, height } = await plot.boundingBox()
+    const cx = Math.round(x + width / 2),
+      cy = Math.round(y + height / 2)
+    const start = await page.evaluate(() => scrollY)
+    await touch('touchStart', [{ x: cx, y: cy, id: 0 }])
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [{ x: cx, y: cy - 15 * i, id: 0 }])
+    await touch('touchEnd', [])
+    await page.waitForFunction((y) => scrollY > y + 20, start)
+    await plot.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const fingers = (distance) => [
+      { x: cx - distance, y: cy, id: 0 },
+      { x: cx + distance, y: cy, id: 1 },
+    ]
+    await touch('touchStart', fingers(24))
+    await touch('touchMove', fingers(48))
+    await touch('touchEnd', [])
+    await page.waitForFunction(
+      (sel) => getComputedStyle(document.querySelector(sel)).touchAction === 'none',
+      selector,
+    )
+  }
+  await checkGestures('.atlas-canvas')
+  const scale = page.locator('.atlas-scale')
+  const zoomed = await scale.textContent()
+  assert.ok(parseFloat(zoomed) > 100)
+  await page.getByRole('button', { name: '全屏查看' }).tap()
+  await page.setViewportSize({ width: 568, height: 320 })
+  const controls = page.locator('[data-full=true] .atlas-zoom')
+  await controls.waitFor()
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.atlas-plot').dataset.portrait === 'false' &&
+      document.querySelector('.atlas-zoom').getBoundingClientRect().bottom <= innerHeight,
+  )
+  assert.equal(await scale.textContent(), zoomed)
+  await page.getByRole('button', { name: '回到全图' }).tap()
+  await page.locator('.atlas-field').first().waitFor()
+  assert.equal(
+    await page.locator('.atlas-field').evaluateAll((els) => {
+      const rects = els.map((el) => el.getBoundingClientRect())
+      return rects.every((a, i) =>
+        rects
+          .slice(i + 1)
+          .every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top),
+      )
+    }),
+    true,
+  )
+  await page.getByRole('button', { name: '退出全屏' }).tap()
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.getByRole('button', { name: '路线全景图', exact: true }).tap()
+  await checkGestures('.rm-plot')
+})
+
+test('phone search can be dismissed and a pinned lemma can expand without leaving the map', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 390, mockAtlas, undefined, true)
+  const input = page.locator('#rm-search')
+  await page.locator('.atlas-canvas').waitFor()
+  await page.locator('.menu-toggle').tap()
+  const nav = page.locator('#site-nav.expanded')
+  await nav.waitFor()
+  assert.equal(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+  await page.locator('.menu-toggle').tap()
+  await input.fill('L-')
+  await page.locator('.atlas-matches').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  const close = page.getByRole('button', { name: '关闭搜索结果' })
+  assert.equal(
+    await close.evaluate(
+      (el) => el.getBoundingClientRect().top >= el.closest('.atlas-matches').getBoundingClientRect().top,
+    ),
+    true,
+  )
+  await close.tap()
+  assert.equal(await input.inputValue(), '')
+  await input.fill(task.id)
+  await input.press('Enter')
+  const detail = page.locator('.atlas-detail')
+  await detail.waitFor()
+  assert.equal(await input.evaluate((el) => document.activeElement === el), false)
+  const before = await detail.boundingBox()
+  await page.getByRole('button', { name: '展开引理面板' }).tap()
+  await page.waitForFunction(
+    (height) => document.querySelector('.atlas-detail').getBoundingClientRect().height > height * 1.5,
+    before.height,
+  )
+  await page.getByRole('button', { name: '收起引理面板' }).tap()
+  await page.getByRole('button', { name: '关闭引理', exact: true }).tap()
+  await detail.waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.atlas-scale').textContent(), '100%')
+})
+
+test('Goldbach areas respect reduced motion and drill into live route counts', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, mockAtlas)
+  await page.locator('.rm-views').getByRole('button', { name: '研究方向' }).click()
+  const overviewPane = page.locator('.rm-directions')
+  await overviewPane.waitFor()
+  assert.equal(await overviewPane.locator('button[data-field]').count(), 4)
+  assert.equal(await page.locator('.rm-motion').count(), 0)
+  assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
+  assert.match(await page.locator('.rm-question .button').innerText(), /2 条路线/)
+  assert.match(await page.locator('button[data-field=correlation]').innerText(), /2 条路线/)
+  const example = page.locator('.rm-example')
+  const first = await example.innerText()
+  await example.click()
+  assert.notEqual(await example.innerText(), first)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('#lemmas').scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: '暂停动效' }).click()
+  assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
+  await page.getByRole('button', { name: '开启动效' }).click()
+  await page.locator('.rm-visual[data-motion=true]').waitFor()
+  await page.locator('button[data-field=foundation]').press('Enter')
+  await page.locator('#rm-current-title').getByText('素数').waitFor()
+  assert.equal(await page.locator('.rm-fields').inputValue(), 'foundation')
+  assert.match(await page.locator('.rm-dial strong').innerText(), /6 \/ 14/)
+  await page.locator('.rm-views').getByRole('button', { name: '研究方向' }).click()
+  await page.setViewportSize({ width: 375, height: 900 })
+  await overviewPane.locator('button[data-field=exceptions]').click()
+  await page.locator('#rm-current-title').getByText('关联路线').waitFor()
+  assert.equal(await page.locator('.rm-connectors').first().isVisible(), false)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+})
+
+test('map guide pages through direct neighbors and keeps the full graph on demand', async (t) => {
+  const { page, requests } = await visit(t, '/?lang=zh#lemmas', 1440, connectedRoutes)
+  const heading = page.locator('#rm-current-title')
+  await heading.getByText('素数').waitFor()
+  assert.equal(await page.locator('#rm-board [data-track]').count(), 0)
+  assert.equal(await page.locator('.rm-in [data-neighbor]').count(), 1)
+  assert.equal(await page.locator('.rm-out [data-neighbor]').count(), 3)
+  await page.locator('.rm-out').getByRole('button', { name: '下一页' }).click()
+  await page.locator('[data-neighbor="next-4"]').press('Enter')
+  assert.equal(await heading.innerText(), 'next-4')
+  await page.keyboard.press('Escape')
+  assert.equal(await heading.innerText(), 'next-4')
+  assert.equal(await page.locator('.rm-in [data-neighbor]').getAttribute('data-neighbor'), 'prime')
+  await page.getByRole('button', { name: '返回上一条' }).click()
+  await page.locator('.rm-directory').getByRole('button', { name: '下一页' }).click()
+  assert.equal(await heading.innerText(), 'Independent route')
+  assert.equal(await page.locator('.rm-connectors').count(), 0)
+  await page.locator('#rm-state').selectOption('target')
+  assert.equal(await heading.innerText(), '素数')
+  await page.locator('[data-neighbor=start]').click()
+  assert.equal(await heading.innerText(), 'Starting point')
+  await page.getByRole('button', { name: '返回上一条' }).click()
+  assert.equal(await page.locator('#rm-state').inputValue(), 'target')
+  assert.equal(await page.locator('.rm-entries [data-track]').count(), 1)
+  await page.locator('.rm-fields').selectOption('grh')
+  await page.locator('.rm-empty').getByText('没有符合条件的路线。').waitFor()
+  await page.locator('.rm-empty button').click()
+  await page.locator('.rm-current [data-start-filter="target"]').click()
+  await page.locator('#map-route-view [data-filter=target].active').waitFor()
+  assert.ok(
+    requests.some(
+      (url) => url.searchParams.get('route') === 'prime' && url.searchParams.get('state') === 'target',
+    ),
+  )
+  await page.locator('#back-overview').click()
+  await page.getByRole('button', { name: '全景图' }).click()
+  await page.locator('#rm-board [data-track=start]').waitFor()
+  assert.equal(await page.locator('#rm-board [data-from]').count(), 5)
+  await page.getByRole('button', { name: '放大', exact: true }).click()
+  assert.match(await page.locator('.rm-plot > g').getAttribute('transform'), /scale\(1.4\)/)
+  await page.getByRole('button', { name: '复位', exact: true }).click()
+  await page.locator('#rm-board [data-track=start]').click()
+  await page.locator('#chain-toggle').click()
+  assert.equal(await page.locator('#rm-board [data-track=alone]').count(), 0)
+  await page.getByRole('button', { name: '路线导览' }).click()
+  assert.equal(await heading.innerText(), 'Starting point')
+})
+
+test('narrow guide supports route lookup, search and direct links in English', async (t) => {
+  const { page } = await visit(t, '/?lang=en#lemmas', 375, connectedRoutes)
+  await page.locator('.rm-mobile-picker select').selectOption('next-4')
+  await page.locator('#rm-current-title').getByText('next-4').waitFor()
+  await page.locator('#rm-search').fill('Prime weights')
+  await page.locator('#rm-current-title').getByText('Prime weights').waitFor()
+  await page.locator('[data-result-gap]').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  await page.locator('.rm-current .button').click()
+  await page.locator('#map-route-view [data-row]').waitFor()
+  assert.equal(new URL(page.url()).hash, '#route=prime')
+  await page.reload()
+  await page.locator('#map-route-view [data-row]').waitFor()
+  await page.locator('#back-overview').click()
+  await page.locator('.rm-current .button').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+})
+
 test('directory and scoped task deep links work on a narrow screen', async (t) => {
   const { page, requests } = await visit(t, '/problems/?lang=en', 390)
   await page.locator('.problem-card .katex').first().waitFor()
@@ -250,7 +732,8 @@ test('the desk and search remain usable when site metadata is unavailable', asyn
   const { page, requests } = await visit(t, '/?lang=en#lemmas', 375, async (page) => {
     await page.route('**/api/frontend/site?**', (route) => route.fulfill({ status: 503, body: '' }))
   })
-  await page.locator('[data-track=prime]').waitFor()
+  await page.getByRole('heading', { name: 'Prime weights' }).waitFor()
+  assert.equal(await page.locator('.rm-mobile-picker select').inputValue(), 'prime')
   await page.locator('.desk-disclosure summary').click()
   await page.locator('.statement-link').waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)

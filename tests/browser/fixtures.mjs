@@ -56,6 +56,61 @@ export const overview = {
     },
   },
 }
+// A different manifest from the bundled snapshot, including a core lemma
+// outside the route directory and an input published on another desk.
+export async function mockAtlas(page, atlas) {
+  const route_counts = {
+    prime: {
+      foundation: { total: 10, verified: 5, open: 5, open_target: 1 },
+      correlation: { total: 4, verified: 1 },
+    },
+    extra: { grh: { total: 2 }, exceptions: { total: 5 }, correlation: { total: 4, verified: 4 } },
+    __core: { foundation: { total: 2, verified: 1 } },
+  }
+  const gaps = []
+  const proved = []
+  for (const [route, groups] of Object.entries(route_counts)) {
+    for (const [program, { total, verified = 0 }] of Object.entries(groups)) {
+      for (let i = 0; i < total; i++) {
+        const id = `L-${route}-${program}-${i}`
+        if (i < verified) proved.push(gaps.length)
+        gaps.push({ id, program, map_route: route, proved: i < verified, plain_statement: { zh: id } })
+      }
+    }
+  }
+  const core = gaps.find((g) => g.map_route === '__core')
+  core.depends_on = ['L-twin-primes-external']
+  const input = gaps.find((g) => g.map_route === 'extra')
+  input.depends_on = [core.id]
+  const target = gaps.find((g) => g.program === 'foundation' && !g.proved)
+  Object.assign(target, task, { depends_on: [input.id] })
+  const tracks = [...overview.tracks, { id: 'extra', title: '关联路线', feeds: ['prime'] }]
+  const counts = {
+    ...overview.counts,
+    published: gaps.length,
+    accepted: proved.length,
+    open: gaps.length - proved.length,
+  }
+  await page.route('**/api/overview?**', (route) =>
+    route.fulfill({ json: { ...overview, counts, tracks, route_counts, atlas } }),
+  )
+  await page.route('**/api/catalogue-status?**', (route) =>
+    route.fulfill({
+      json: {
+        catalogue_revision: overview.catalogue_revision,
+        manifest_sha256: 'a'.repeat(64),
+        manifest: gaps.map(({ id }) => [id, false, 'b'.repeat(64)]),
+        proved,
+        desk: { assignments: {} },
+      },
+    }),
+  )
+  await page.route('**/api/task-page?**', (route) =>
+    route.fulfill({ json: { gaps, page: 1, total: gaps.length, has_edges: false } }),
+  )
+  return gaps
+}
+
 const legendre = {
   slug: 'legendre',
   title: 'Legendre',

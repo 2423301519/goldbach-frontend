@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "atlas:sync": "node scripts/refresh-atlas.mjs",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -20,6 +21,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
+    "d3": "7.9.2",
     "katex": "0.19.1",
     "lucide-react": "0.562.0",
     "react": "19.3.1",

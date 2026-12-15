@@ -13,6 +13,14 @@
 
 ## 预发 CDN
 
+### 哥德巴赫引理索引
+
+官方仓库的 `dev` 推送在构建前运行 [npm run atlas:sync](../../scripts/refresh-atlas.mjs)。同步只读官网公开数据，失败时保留已发布的版本。普通开发和 PR 测试使用随源码提供的索引。预发构建通过 `cdn.py` 收集资源后，执行 `python3 deploy/staging/atlas.py check dist`，逐字节核对图结构和两个语言包都进入 CDN 清单。
+
+从 `dev` 晋级生产时，非草稿 PR 与合入 `main` 的工作流会将 `staging-dist` 检出到独立的 `staged/` 目录。[`atlas.py restore`](atlas.py) 校验预发清单、分片序号和 SHA-256，从 JS 模块中只读取内联数据。PR 还会核对预发提交。这样即使官网目录又有变化，生产构建仍能复用经过预发验证的索引。如果预发尚未完成，等待对应 `dev` 发布成功后重跑晋级检查。
+
+### 静态文件清单
+
 前台 JS、CSS、动态模块、字体及样式引用的图标统一放在 `https://static.goldbach.tech/assets/site/staging/<资源清单的 SHA-256>/` 下。Vite 使用相对路径构建，发布器只重写前台 HTML 的资源入口。上传器限定桶和目录，为 [PutObject](https://help.aliyun.com/zh/oss/developer-reference/putobject) 设置 Content-MD5 和禁止覆盖请求头。预发机在切换前逐文件核对 SHA-256、MIME 和跨域响应头。校验失败会保留当前版本。
 
 ### 默认由预发机上传
@@ -45,6 +53,7 @@ sudo systemd-run --wait --pipe --collect -p User=goldbach-frontend \
 npm ci --no-audit --no-fund
 VITE_WEB_FRAGMENTS=false npm run build -- --base=./ --manifest
 python3 deploy/staging/cdn.py dist
+python3 deploy/staging/atlas.py check dist
 python3 deploy/staging/upload.py dist
 # 清单核对完成后，在发版环境执行
 python3 deploy/staging/upload.py dist --upload --receipt

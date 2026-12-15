@@ -104,10 +104,10 @@ export function initDesktopChrome(clearFocus) {
     syncHeight()
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncHeight).observe(masthead)
   }
-  const groups = () => document.querySelectorAll('.rankings-modes, .research-map-v4 .rm-segments')
+  const groups = () => document.querySelectorAll('.rankings-modes')
   const placeAll = () => groups().forEach(placePill)
   document.addEventListener('click', (event) => {
-    const group = event.target.closest?.('.rankings-modes, .rm-segments')
+    const group = event.target.closest?.('.rankings-modes')
     if (group) requestAnimationFrame(() => placePill(group))
   })
   let resizeTimer = 0
@@ -136,7 +136,7 @@ export function initDesktopChrome(clearFocus) {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
     const typing = event.target.closest?.('input, textarea, select, [contenteditable]')
     if (event.key === '/' && !typing) {
-      const search = document.getElementById('rm-search')
+      const search = document.getElementById('track-search') || document.getElementById('rm-search')
       if (!search || !search.offsetParent) return
       event.preventDefault()
       search.focus({ preventScroll: true })

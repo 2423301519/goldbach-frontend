@@ -102,8 +102,6 @@
 
 /* XL ≥ 1760px and XXL ≥ 2400px: same structure, higher density. */
 @media (min-width: 2400px) {
-  .research-map-v4 .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
-  .research-map-v4 .rm-board.horizontal .level { min-width: 240px; max-width: 380px; }
   .hero:lang(zh) h1 { font-size: clamp(4.4rem, 3.5vw, 5.2rem); }
   .hero-description, .hero-origin { max-width: clamp(39rem, 30.2vw, 45rem); }
 }
@@ -135,14 +133,6 @@
   .community-band-cell.band-stats + .community-band-cell { border-left: 0; }
   .community-band-cell.band-qr:last-child:nth-child(2) { grid-column: 1 / -1; }
   .community-band:has(.band-qr:nth-child(4)) .community-qr { width: min(100%, 144px); min-width: 0; }
-}
-
-@media (max-width: 900px) {
-  .research-map-v4 .focus-inner { flex-wrap: wrap; }
-  .research-map-v4 .focus-copy { flex-basis: 100%; }
-  .research-map-v4 .focus-actions { flex-wrap: wrap; flex-shrink: 1; }
-  .research-map-v4 .rm-tools input { flex-basis: 100%; }
-  .research-map-v4 .grid.count-3 { grid-template-columns: repeat(2, minmax(0, 360px)); }
 }
 
 /* S < 726px. */
@@ -284,62 +274,6 @@
 }
 
 @media (max-width: 640px) {
-  /* Mobile research map: swipeable single-row domain pills, a focus bar that sticks only inside the map, full-width lemma cards. */
-  .research-map-v4 { display: flex; flex-direction: column; }
-  .research-map-v4 .rm-tools { gap: .45rem; }
-  .research-map-v4 .rm-tools input { flex: 1 1 56%; min-width: 0; }
-  .research-map-v4 .rm-tools select { flex: 0 0 auto; }
-  .research-map-v4 .rm-segments:has([data-direction]) { display: none; }
-  .research-map-v4 .map-programs {
-    order: 5;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    width: 100%;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .research-map-v4 .map-programs::-webkit-scrollbar { display: none; }
-  .research-map-v4 .map-program-button { flex: 0 0 auto; white-space: nowrap; }
-  .research-map-v4 .grid,
-  .research-map-v4 .grid.count-1,
-  .research-map-v4 .grid.count-2,
-  .research-map-v4 .grid.count-3 { grid-template-columns: 1fr; }
-  .research-map-v4 .rm-board { padding: 20px 14px 16px; }
-  .research-map-v4 .level { padding: 6px 0 34px; }
-  .research-map-v4 .track { padding: 13px 14px; }
-  .research-map-v4 .rm-focusbar {
-    order: 20;
-    position: sticky;
-    top: auto;
-    bottom: max(.45rem, env(safe-area-inset-bottom));
-    z-index: 30;
-    margin-top: .7rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--r-md);
-    background: var(--surface-note);
-    color: var(--ink);
-    box-shadow: 0 10px 26px #0c191366;
-  }
-  .research-map-v4 .rm-focusbar .focus-inner { padding: .6rem .75rem; gap: .45rem; }
-  .research-map-v4 .rm-focusbar .flowline { font-size: .78rem; color: var(--ink); }
-  .research-map-v4 .rm-focusbar .flowline b { color: var(--ink); }
-  .research-map-v4 .rm-focusbar .flow-focus { color: var(--green); }
-  .research-map-v4 .rm-focusbar .focus-actions { width: 100%; }
-  .research-map-v4 .rm-focusbar .focus-actions button {
-    background: var(--sheet);
-    border-color: var(--line-strong);
-    color: var(--ink);
-    font-size: .78rem;
-    padding: .45rem .6rem;
-  }
-  .research-map-v4 .rm-focusbar .focus-actions .primary {
-    flex: 1;
-    background: var(--blue);
-    border-color: var(--blue);
-    color: var(--btn-primary-ink);
-    font-weight: 700;
-  }
-
   /* Mobile route subview: hide the cramped rail, use full-width cards with a slim status strip. */
   .research-map-v4 .rail,
   .research-map-v4 .table-head { display: none; }
@@ -376,4 +310,28 @@
 
 @media (max-width: 430px) {
   .agent-attribution { padding-inline: .75rem; }
+}
+
+/* Keep the close control accessible while reading a long proof. */
+@media (max-width: 720px), (pointer: coarse) {
+  .lemma-dialog[open] { display:flex; flex-direction:column; overflow:hidden; padding:.8rem 1rem; }
+  .lemma-detail-header { flex:none; padding-bottom:.55rem; }
+  .lemma-detail-header button { min-height:2.6rem; }
+  .lemma-detail-content { min-height:0; overflow:auto; overscroll-behavior:contain; }
+}
+
+@media (max-width: 1000px) {
+  .masthead .navigation.expanded {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:.15rem .65rem; padding-block:.45rem 0; margin-top:.25rem; border-top:1px solid var(--line);
+    max-height:50dvh; overflow-y:auto; overscroll-behavior:contain;
+  }
+  .masthead .navigation.expanded a {
+    display:flex; align-items:center; justify-content:center; min-height:2.65rem;
+    white-space:normal; text-align:center; line-height:1.35; font-size:.84rem;
+  }
+  .masthead .navigation.expanded a::after { bottom:0; }
+}
+@media (max-width: 640px) {
+  .masthead .navigation.expanded { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

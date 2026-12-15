@@ -1,6 +1,6 @@
 # Include in the main HTTPS server before the research-changes regex.
 # Only public documents are eligible. The policy can later select a cohort here.
-location ~ ^/(?:community/|problems/(?:[a-z0-9-]+/)?|versions|research-changes)?$ {
+location ~ ^/(?:community/|ratings/|problems/(?:[a-z0-9-]+/)?|versions|research-changes)?$ {
     error_page 418 401 403 500 = @gb_frontend_old;
     if ($host != www.goldbach.tech) { return 418; }
     if ($request_method !~ ^(GET|HEAD)$) { return 418; }

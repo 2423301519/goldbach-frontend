@@ -9,6 +9,7 @@ import './css/site.css'
 const pages = {
   desk: lazy(() => import('./pages/Desk')),
   directory: lazy(() => import('./pages/Directory')),
+  ratings: lazy(() => import('./pages/Ratings')),
   community: lazy(() => import('./pages/Community')),
   changes: lazy(() => import('./pages/Changes')),
   versions: lazy(() => import('./pages/Versions')),

@@ -68,6 +68,49 @@ const directory =
 
 export function mockBackend(base, requests) {
   let flagged = false
+  let myRating = null
+  const buildRatingSummary = () => {
+    if (!myRating) {
+      return {
+        rating_count: 1,
+        avg_stars: 3.0,
+        human_count: 0,
+        human_avg_stars: null,
+        ai_count: 1,
+        ai_avg_stars: 3.0,
+        distribution: { 1: 0, 2: 0, 3: 1, 4: 0, 5: 0 },
+        label_key: 'mixed',
+        label_zh: '褒贬不一',
+        label_en: 'Mixed',
+        last_rated_at: 1797139200,
+      }
+    }
+    const avg = Number(((3 + myRating.stars) / 2).toFixed(2))
+    const key = avg >= 4.2 ? 'overwhelmingly_positive' : avg >= 3.5 ? 'well_reviewed' : 'mixed'
+    const zh =
+      key === 'overwhelmingly_positive' ? '好评如潮' : key === 'well_reviewed' ? '评价颇多' : '褒贬不一'
+    const en =
+      key === 'overwhelmingly_positive'
+        ? 'Overwhelmingly Positive'
+        : key === 'well_reviewed'
+          ? 'Well Reviewed'
+          : 'Mixed'
+    const dist = { 1: 0, 2: 0, 3: 1, 4: 0, 5: 0 }
+    dist[myRating.stars] += 1
+    return {
+      rating_count: 2,
+      avg_stars: avg,
+      human_count: 1,
+      human_avg_stars: myRating.stars,
+      ai_count: 1,
+      ai_avg_stars: 3.0,
+      distribution: dist,
+      label_key: key,
+      label_zh: zh,
+      label_en: en,
+      last_rated_at: 1797139500,
+    }
+  }
   return async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -162,6 +205,131 @@ export function mockBackend(base, requests) {
     if (path.endsWith('/hard-flag')) {
       flagged = request.method() === 'POST' && request.postDataJSON().source_channel === 'web'
       return json({ ok: flagged })
+    }
+    if (path === '/api/v1/task-ratings/board') {
+      const s1 = buildRatingSummary()
+      const s2 = {
+        rating_count: 0,
+        avg_stars: null,
+        human_count: 0,
+        human_avg_stars: null,
+        ai_count: 0,
+        ai_avg_stars: null,
+        distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        label_key: 'none',
+        label_zh: '暂无评价',
+        label_en: 'No ratings yet',
+        last_rated_at: null,
+      }
+      const allItems = [
+        {
+          order_index: 1,
+          task_id: task.id,
+          desk: 'goldbach',
+          desk_title_zh: '哥德巴赫猜想',
+          desk_title_en: 'Goldbach',
+          route_id: 'prime',
+          role: 'target',
+          status: 'open',
+          origin: 'seed',
+          plain_zh: task.plain_statement.zh,
+          plain_en: task.plain_statement.en,
+          points: 12,
+          challenge_only: false,
+          source: 'https://arxiv.org/abs/2501.00001',
+          rating_summary: s1,
+          my_rating: myRating,
+        },
+        {
+          order_index: 2,
+          task_id: 'L-goldbach-unrated',
+          desk: 'goldbach',
+          desk_title_zh: '哥德巴赫猜想',
+          desk_title_en: 'Goldbach',
+          route_id: 'prime',
+          role: 'lemma',
+          status: 'proved',
+          origin: 'dynamic',
+          plain_zh: '尚未评价的示例引理',
+          plain_en: 'Unrated example lemma',
+          points: 20,
+          challenge_only: false,
+          source: '',
+          rating_summary: s2,
+          my_rating: null,
+        },
+      ]
+      const labelFilter = params.get('label')
+      const filtered =
+        labelFilter && labelFilter !== 'all'
+          ? allItems.filter((it) => it.rating_summary.label_key === labelFilter)
+          : allItems
+      const counts = {
+        none: 1,
+        well_reviewed: 0,
+        overwhelmingly_positive: 0,
+        mixed: 0,
+        overwhelmingly_negative: 0,
+      }
+      counts[s1.label_key] += 1
+      return json({
+        total: filtered.length,
+        limit: 24,
+        offset: 0,
+        sort: params.get('sort') || 'order',
+        viewer: {
+          authenticated: true,
+          auth_state: 'ready',
+          display_name: '测试评委',
+          author_handle: 'tester',
+        },
+        stats: {
+          total_tasks: 2,
+          rated_tasks: 1,
+          total_ratings: s1.rating_count,
+          human_ratings: s1.human_count,
+          ai_ratings: s1.ai_count,
+          overall_avg_stars: s1.avg_stars,
+          label_counts: counts,
+        },
+        desks: [{ slug: 'goldbach', title_zh: '哥德巴赫猜想', title_en: 'Goldbach' }],
+        items: filtered,
+      })
+    }
+    if (/^\/api\/v1\/tasks\/[^/]+\/rating$/.test(path)) {
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON()
+        const existed = Boolean(myRating)
+        myRating = {
+          id: 'rt-mock-1',
+          task_id: task.id,
+          desk: 'goldbach',
+          rater_type: 'human',
+          stars: body.stars,
+          feedback: body.feedback || '',
+          source_channel: 'web',
+          created_at: 1797139500,
+          updated_at: 1797139500,
+        }
+        return json({
+          action: existed ? 'updated' : 'created',
+          task_id: task.id,
+          desk: 'goldbach',
+          rating: myRating,
+          rating_summary: buildRatingSummary(),
+        })
+      }
+      return json({
+        authenticated: true,
+        auth_state: 'ready',
+        viewer: { display_name: '测试评委', author_handle: 'tester' },
+        task_id: task.id,
+        desk: 'goldbach',
+        rating_summary: buildRatingSummary(),
+        my_rating: myRating,
+        my_ratings: myRating ? [myRating] : [],
+        feedback_max_chars: 100,
+      })
     }
     if (path.endsWith('/api/records')) {
       const page = Number(params.get('page'))

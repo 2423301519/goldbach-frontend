@@ -11,14 +11,16 @@ function routes(server) {
   server.middlewares.use((req, res, next) => {
     const path = req.url.split('?')[0]
     const suffix = req.url.slice(path.length)
-    if (/^\/(?:community|problems(?:\/[a-z0-9-]+)?)$/.test(path)) {
+    if (/^\/(?:community|ratings|problems(?:\/[a-z0-9-]+)?)$/.test(path)) {
       res.writeHead(308, { Location: path + '/' + suffix }).end()
       return
     }
     if (/^\/admin\/?$/.test(path)) {
       res.setHeader('Cache-Control', 'no-store')
       req.url = '/admin/index.html' + suffix
-    } else if (/^\/(?:community\/|problems\/(?:[a-z0-9-]+\/)?|versions\/?|research-changes\/?)$/.test(path)) {
+    } else if (
+      /^\/(?:community\/|ratings\/|problems\/(?:[a-z0-9-]+\/)?|versions\/?|research-changes\/?)$/.test(path)
+    ) {
       req.url = '/index.html' + suffix
     }
     next()

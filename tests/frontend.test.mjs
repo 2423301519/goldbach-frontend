@@ -5,11 +5,14 @@ import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
 import { homePrompt, strings } from '../src/js/config.mjs'
 import { loadTaskDetail, invalidateTaskDetail } from '../src/js/api.mjs'
+import { feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
 
 test('desk links preserve the requested lemma, language and graph state', () => {
   assert.deepEqual(routeFor('/problems/legendre/'), { page: 'desk', topic: 'legendre' })
   assert.equal(routeFor('/problems/legendre/api/task').page, 'missing')
   assert.equal(routeFor('/problems/').page, 'directory')
+  assert.equal(routeFor('/ratings/').page, 'ratings')
+  assert.equal(routeFor('/', '?view=ratings&lang=zh').page, 'ratings')
   assert.equal(routeFor('/versions').page, 'versions')
   assert.equal(deskPath('goldbach'), '/')
   assert.equal(deskPath('abc'), '/problems/abc/')
@@ -80,4 +83,28 @@ test('task detail deduplicates in-flight requests, invalidates and retries error
   await assert.rejects(loadTaskDetail('L-test'))
   await loadTaskDetail('L-test')
   assert.equal(calls, 3)
+})
+
+test('rating summary badge and 100-char private feedback helpers normalize cleanly', () => {
+  const empty = ratingSummaryBadge(null)
+  assert.equal(empty.key, 'none')
+  assert.equal(empty.hasRatings, false)
+  const rated = ratingSummaryBadge({
+    rating_summary: {
+      rating_count: 5,
+      avg_stars: 4.6,
+      human_count: 3,
+      human_avg_stars: 4.67,
+      ai_count: 2,
+      ai_avg_stars: 4.5,
+      label_key: 'overwhelmingly_positive',
+      label_zh: '好评如潮',
+      label_en: 'Overwhelmingly Positive',
+    },
+  })
+  assert.equal(rated.key, 'overwhelmingly_positive')
+  assert.equal(rated.hasRatings, true)
+  assert.equal(rated.shortText, '★ 4.6 (5)')
+  assert.equal(normalizeFeedbackInput('  第一行\n\n第二行  '), '第一行 第二行')
+  assert.equal(feedbackCharLength('字'.repeat(100)), 100)
 })

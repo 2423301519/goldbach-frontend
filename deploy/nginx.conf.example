@@ -26,10 +26,10 @@ server {
         add_header Cache-Control "no-store" always;
         try_files /admin/index.html =404;
     }
-    location ~ ^/(?:community|problems(?:/[a-z0-9-]+)?)$ {
+    location ~ ^/(?:community|ratings|problems(?:/[a-z0-9-]+)?)$ {
         return 308 $uri/$is_args$args;
     }
-    location ~ ^/(?:index\.html|community/|problems/(?:[a-z0-9-]+/)?|research-changes/?|versions/?)?$ {
+    location ~ ^/(?:index\.html|community/|ratings/|problems/(?:[a-z0-9-]+/)?|research-changes/?|versions/?)?$ {
         add_header Cache-Control "no-cache" always;
         try_files /index.html =404;
     }

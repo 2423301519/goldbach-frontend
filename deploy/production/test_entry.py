@@ -35,7 +35,7 @@ class EntryTests(unittest.TestCase):
 
     def test_pages_version_the_bootstrap_and_only_rewrite_public_assets(self):
         pages = dict(entry.pages(self.data, self.catalogues))
-        self.assertEqual(len(pages), 12)
+        self.assertEqual(len(pages), 14)
         page = pages['en/problems/twin-primes/index.html']
         self.assertIn('lang="en"', page)
         self.assertIn('A &amp; &lt;B&gt;', page)

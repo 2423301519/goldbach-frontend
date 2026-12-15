@@ -293,3 +293,31 @@ test('an empty 404 respects the legacy fallback setting', async (t) => {
   await page.locator('.problem-card').getByText('Legacy Legendre').waitFor()
   assert.equal(requests.filter((url) => url.pathname === '/_web/problems/').length, 1)
 })
+
+test('task ratings board shows 5-tier labels, ordered tasks, and lets signed-in users submit 5-star ratings', async (t) => {
+  const { page } = await visit(t, '/ratings/?lang=zh', 1280)
+  await page.getByRole('heading', { name: '题目评价看板' }).waitFor()
+  for (const label of ['暂无评价', '评价颇多', '好评如潮', '褒贬不一', '差评如潮']) {
+    await page.locator('.ratings-label-strip').getByText(label).waitFor()
+  }
+  await page.locator('.ratings-table').getByText('L-prime-weight').waitFor()
+  await page.locator('.ratings-table').getByText('L-goldbach-unrated').waitFor()
+  await page
+    .locator('.ratings-table tr')
+    .filter({ hasText: 'L-prime-weight' })
+    .getByRole('button', { name: '去打分' })
+    .click()
+  const dialog = page.locator('#task-rating-dialog[open]')
+  await dialog.waitFor()
+  await dialog.getByRole('radio', { name: /5 星/ }).click()
+  await dialog.locator('textarea').fill('表述清楚且依赖明确，很棒的题目！')
+  await dialog.getByRole('button', { name: '提交评价' }).click()
+  await dialog.getByText(/评价已提交/).waitFor()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await page
+    .locator('.ratings-table tr')
+    .filter({ hasText: 'L-prime-weight' })
+    .getByText('评价颇多')
+    .waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+})

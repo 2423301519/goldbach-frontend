@@ -186,18 +186,73 @@ function connectedRoutes(page) {
   )
 }
 
-test('a large atlas downloads only shared structure and the active language from the CDN', async (t) => {
+test('a large atlas paints every star at 100% using only the shared structure and active language', async (t) => {
   for (const [lang, width] of [
     ['zh', 1440],
     ['en', 390],
   ]) {
     let fixture
     const { page } = await visit(t, '/?lang=' + lang + '#lemmas', width, async (p) => {
+      await p.addInitScript(() => {
+        const proto = CanvasRenderingContext2D.prototype
+        const { clearRect, arc } = proto
+        proto.clearRect = function (...args) {
+          if (this.canvas.matches?.('.atlas-canvas')) this.canvas.stars = []
+          return clearRect.apply(this, args)
+        }
+        proto.arc = function (x, y, radius, ...args) {
+          // Field outlines are stroked about a translated origin.
+          if (x > 0 && y > 0) this.canvas.stars?.push([x, y, this.globalAlpha, radius])
+          return arc.call(this, x, y, radius, ...args)
+        }
+      })
       fixture = await mockAtlas(p, { scale: 340 })
     })
     const { atlas, transfers } = fixture
     assert.ok(atlas.count > 9000)
-    await page.locator('canvas.atlas-canvas[data-lemmas="' + atlas.count + '"]').waitFor()
+    const canvas = page.locator('canvas.atlas-canvas[data-lemmas="' + atlas.count + '"]')
+    await canvas.waitFor()
+    const { visible, smallest, largest } = await canvas.evaluate((el) => {
+      const labels = [...document.querySelectorAll('.atlas-field')].map((b) => b.getBoundingClientRect())
+      const frame = el.getBoundingClientRect()
+      const stars = new Set()
+      for (const [x, y] of el.stars) {
+        const px = frame.left + x,
+          py = frame.top + y
+        if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) continue
+        if (labels.some((r) => px >= r.left && px <= r.right && py >= r.top && py <= r.bottom)) continue
+        stars.add(x + ',' + y)
+      }
+      const diameters = el.stars.map(([, , , radius]) => 2 * radius)
+      return { visible: stars.size, smallest: Math.min(...diameters), largest: Math.max(...diameters) }
+    })
+    // The fixture has a single shared external reference.
+    assert.equal(visible, atlas.count + 1)
+    // Original diameter range, including isolated lemmas in the dark theme.
+    assert.ok(smallest >= 2 * 0.51 * 0.8 * 0.76)
+    assert.ok(largest <= 2 * 2.1 * (0.8 + 22 / 52))
+    const label = page.locator('.atlas-field[data-sector=foundation]')
+    const bright = () => canvas.evaluate((el) => el.stars.filter(([, , alpha]) => alpha > 0.2).length)
+    if (lang === 'zh') await label.hover()
+    else await label.focus()
+    assert.equal(await bright(), fixture.rows.filter((n) => n.program === 'foundation').length)
+    if (lang === 'zh') await page.mouse.move(0, 0)
+    else await label.blur()
+    assert.equal(await bright(), visible)
+    await label.click()
+    const scale = async () => parseFloat(await page.locator('.atlas-scale').textContent())
+    const fieldZoom = await scale()
+    assert.ok(fieldZoom > 100)
+    const route = page.locator('.atlas-route[data-sector=foundation][data-route=prime]')
+    await route.waitFor()
+    assert.equal(await route.isEnabled(), true)
+    await route.focus()
+    assert.match(await route.getAttribute('title'), /3,400/)
+    await page.keyboard.press('Enter')
+    assert.ok((await scale()) > fieldZoom)
+    assert.ok(await route.isDisabled())
+    await page.getByRole('button', { name: lang === 'zh' ? '回到全图' : 'Reset atlas' }).click()
+    assert.equal(await page.locator('.atlas-route').count(), 0)
     assert.deepEqual(transfers.sort(), [atlas.core, atlas[lang]].sort())
   }
 })
@@ -409,6 +464,8 @@ test('hover shows both directions through indirect lemma dependencies even with 
 
   // External premise → core lemma → hovered lemma → target.
   const preview = await hover('L-extra-grh-0')
+  assert.match(await preview.locator('.atlas-tooltip-tag').innerText(), /黎曼猜想与素数分布/)
+  assert.equal(await preview.locator('animateTransform').count(), 0)
   assert.equal(await preview.getAttribute('data-upstream'), '2')
   assert.equal(await preview.getAttribute('data-downstream'), '1')
   const endpoints = ['L-twin-primes-external', 'L-__core-foundation-0', task.id]
@@ -443,6 +500,46 @@ test('hover shows both directions through indirect lemma dependencies even with 
   assert.ok(!requests.some((url) => url.pathname === '/api/task'))
 })
 
+test('the goal twinkles independently of links and stays visible with motion paused', async (t) => {
+  let rows
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
+    rows = (await mockAtlas(p, { goal: true })).rows
+  })
+  const canvas = page.locator('.atlas-canvas')
+  await canvas.waitFor()
+  await page.locator('.rm-visual[data-motion=true]').waitFor()
+  await page.getByRole('button', { name: '依赖连线', exact: true }).click()
+  const graph = atlasGraph(rows, new Map(rows.map(({ program }) => [program, program])), new Map())
+  const [width, height] = await canvas.evaluate((el) => [el.clientWidth, el.clientHeight])
+  atlasLayout(graph, width, height)
+  const point = [graph.goal.x, graph.goal.y]
+  // With the dependency layer switched off, only the goal can animate.
+  await page.waitForFunction(([x, y]) => {
+    const el = document.querySelector('.atlas-sparks')
+    const ctx = el.getContext('2d')
+    const alpha = ctx.getImageData((x * el.width) / el.clientWidth, (y * el.height) / el.clientHeight, 1, 1)
+      .data[3]
+    el.minimum = Math.min(el.minimum ?? 255, alpha)
+    el.maximum = Math.max(el.maximum ?? 0, alpha)
+    return el.maximum - el.minimum > 80
+  }, point)
+  await page.getByRole('button', { name: '暂停动效' }).click()
+  await settleLayout(page)
+  const alphaAtGoal = (layer) =>
+    layer.evaluate(
+      (el, [x, y]) =>
+        el
+          .getContext('2d')
+          .getImageData((x * el.width) / el.clientWidth, (y * el.height) / el.clientHeight, 1, 1).data[3],
+      point,
+    )
+  assert.equal(await alphaAtGoal(page.locator('.atlas-sparks')), 0)
+  assert.equal(await alphaAtGoal(canvas), 255)
+  await canvas.click({ position: { x: point[0], y: point[1] } })
+  await page.locator('.atlas-detail code').getByText('main-goal', { exact: true }).waitFor()
+})
+
 test('atlas reuses the base image during gestures and when pausing motion', async (t) => {
   const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
     await p.emulateMedia({ reducedMotion: 'no-preference' })
@@ -451,6 +548,18 @@ test('atlas reuses the base image during gestures and when pausing motion', asyn
   const canvas = page.locator('canvas.atlas-canvas')
   await canvas.waitFor()
   await page.locator('.rm-visual[data-motion=true]').waitFor()
+  // A broad gradient must move along the dependency curve, on its own layer.
+  const overlay = page.locator('canvas.atlas-sparks')
+  await overlay.evaluate((el) => {
+    const ctx = el.getContext('2d')
+    const gradient = ctx.createLinearGradient.bind(ctx)
+    el.origins = new Set()
+    ctx.createLinearGradient = (x, y, u, v) => {
+      if (Math.hypot(u - x, v - y) > 50) el.origins.add(x + ',' + y)
+      return gradient(x, y, u, v)
+    }
+  })
+  await page.waitForFunction(() => document.querySelector('.atlas-sparks').origins.size > 3)
   // Count actual clears rather than asserting frame times on different machines.
   await canvas.evaluate((el) => {
     const context = el.getContext('2d')
@@ -463,6 +572,14 @@ test('atlas reuses the base image during gestures and when pausing motion', asyn
   })
   const clears = () => canvas.evaluate((el) => el.clears)
   await page.getByRole('button', { name: '暂停动效' }).click()
+  await settleLayout(page)
+  assert.equal(
+    await overlay.evaluate((el) => {
+      const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
+      return pixels.some((v) => v !== 0)
+    }),
+    false,
+  )
   await page.getByRole('button', { name: '开启动效' }).click()
   assert.equal(await clears(), 0)
   await page.getByRole('button', { name: '放大', exact: true }).click()
@@ -487,6 +604,10 @@ test('atlas reuses the base image during gestures and when pausing motion', asyn
   await page.locator('#rm-search').fill(task.id)
   await page.locator('#rm-search').press('Enter')
   assert.equal(await page.locator('.atlas-detail code').textContent(), task.id)
+  await page.locator('.atlas-detail .rm-flow animateTransform').first().waitFor({ state: 'attached' })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('.atlas-detail .rm-flow').first().waitFor({ state: 'detached' })
+  assert.ok(await page.locator('.atlas-detail .atlas-flow path').count())
 })
 
 test('phone gestures scroll the page at rest, pinch both maps and keep the full-screen controls visible', async (t) => {
@@ -659,6 +780,7 @@ test('Goldbach areas respect reduced motion and drill into live route counts', a
   assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
   await page.getByRole('button', { name: '开启动效' }).click()
   await page.locator('.rm-visual[data-motion=true]').waitFor()
+  assert.equal(await overviewPane.locator('.rm-flow animateTransform').count(), 4)
   await page.locator('button[data-field=foundation]').press('Enter')
   await page.locator('#rm-current-title').getByText('素数').waitFor()
   assert.equal(await page.locator('.rm-fields').inputValue(), 'foundation')
@@ -717,6 +839,121 @@ test('map guide pages through direct neighbors and keeps the full graph on deman
   assert.equal(await page.locator('#rm-board [data-track=alone]').count(), 0)
   await page.getByRole('button', { name: '路线导览' }).click()
   assert.equal(await heading.innerText(), 'Starting point')
+})
+
+test('lemma overview filters directed chains and returns from route details', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, connectedRoutes)
+  const tab = page.locator('.rm-views').getByRole('button', { name: '引理全览', exact: true })
+  await tab.click()
+  const board = page.locator('.rm-classic #rm-board')
+  const tracks = board.locator('.track[data-track]')
+  const ids = () => tracks.evaluateAll((els) => els.map((el) => el.dataset.track).sort())
+  const edges = page.locator('.rm-classic #rm-board-svg path[data-from][data-to][d]')
+  await edges.first().waitFor({ state: 'attached' })
+  assert.equal(await tracks.count(), 7)
+  assert.equal(await board.locator('.level[data-depth]').count(), 3)
+  const links = await edges.evaluateAll((paths) => paths.map(({ dataset: d }) => d.from + '→' + d.to))
+  assert.deepEqual(
+    new Set(links),
+    new Set(['start→prime', 'prime→next-1', 'prime→next-2', 'prime→next-3', 'prime→next-4']),
+  )
+
+  const focus = page.locator('.rm-focusbar')
+  const chain = focus.locator('#chain-toggle')
+  await board.locator('[data-track=prime] > button.track-main').click()
+  await chain.click()
+  assert.equal(await tracks.count(), 6)
+  assert.equal(await board.locator('[data-track=alone]').count(), 0)
+  await chain.click()
+  // A leaf keeps its indirect input but excludes the other children of prime.
+  await board.locator('[data-track="next-1"] > button.track-main').press('Enter')
+  await chain.click()
+  assert.deepEqual(await ids(), ['next-1', 'prime', 'start'])
+  await focus.locator('#clear-focus').click()
+  await focus.waitFor({ state: 'hidden' })
+  assert.equal(await tracks.count(), 7)
+
+  // Inserting the focus bar on the first click must not displace the card.
+  await board.locator('[data-track=prime] > button.track-main').dblclick()
+  await page.locator('#map-route-view [data-row]').waitFor()
+  await page.locator('#back-overview').click()
+  await board.locator('[data-track=prime].selected').waitFor()
+  await page.keyboard.press('Escape')
+  await focus.waitFor({ state: 'hidden' })
+
+  await page.locator('button[data-direction=horizontal]').click()
+  await page.locator('#rm-board.horizontal').waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('goldbach-map-direction')), 'horizontal')
+  await page.locator('button[data-cards=full]').click()
+  await board.locator('[data-track=prime] .description').filter({ hasText: '研究素数' }).waitFor()
+  await page.locator('#rm-search').fill('alone')
+  assert.deepEqual(await ids(), ['alone'])
+  await page.locator('#rm-search').clear()
+  await page.locator('#rm-state').selectOption('target')
+  assert.deepEqual(await ids(), ['prime'])
+  await page.locator('#rm-state').selectOption('all')
+  await page.locator('button[data-program=foundation]').click()
+  assert.deepEqual(await ids(), ['prime'])
+
+  await board.locator('button.enter-small[data-enter=prime]').click()
+  await page.locator('#map-route-view [data-row]').waitFor()
+  assert.equal(new URL(page.url()).hash, '#route=prime')
+  await page.locator('#back-overview').click()
+  await board.locator('[data-track=prime]').waitFor()
+  assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+  assert.equal(new URL(page.url()).hash, '#lemmas')
+})
+
+test('the classic board and its cards follow the system theme and manual override', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.emulateMedia({ colorScheme: 'light' })
+    await connectedRoutes(p)
+  })
+  await page.getByRole('button', { name: '引理全览', exact: true }).click()
+  const board = page.locator('.rm-classic #rm-board')
+  await board.waitFor()
+  async function check(theme) {
+    await page.locator('html[data-theme="' + theme + '"]').waitFor()
+    const values = await board.evaluate((root) =>
+      [root, root.querySelector('.rm-goal'), root.querySelector('.track')].map((el) => {
+        const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number)
+        return 0.299 * r + 0.587 * g + 0.114 * b
+      }),
+    )
+    assert.ok(
+      values.every((v) => (theme === 'light' ? v > 200 : v < 90)),
+      theme + ' surfaces ' + values,
+    )
+  }
+  await check('light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await check('dark')
+  await page.locator('[data-theme-toggle]').click()
+  await check('light')
+})
+
+test('the last map button opens a vertical lemma overview on phones', async (t) => {
+  const { page } = await visit(
+    t,
+    '/?lang=en#lemmas',
+    375,
+    async (p) => {
+      await p.addInitScript(() => localStorage.setItem('goldbach-map-direction', 'horizontal'))
+      await mockAtlas(p)
+    },
+    undefined,
+    true,
+  )
+  await page.locator('.atlas-canvas').waitFor()
+  const views = page.locator('.rm-views')
+  await views.getByRole('button', { name: 'Lemma overview', exact: true }).tap()
+  const board = page.locator('.rm-classic #rm-board')
+  await board.locator('[data-track=prime] > button.track-main').waitFor()
+  assert.equal(await views.getByRole('button').last().getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('#rm-board.horizontal').count(), 0)
+  assert.ok(await board.evaluate((el) => el.getBoundingClientRect().width <= innerWidth + 1))
+  assert.ok(await views.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
 })
 
 test('narrow guide supports route lookup, search and direct links in English', async (t) => {

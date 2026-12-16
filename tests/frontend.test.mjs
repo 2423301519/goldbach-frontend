@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { filterRoutes, mergeOverview, researchMap, tracksForMap } from '../src/js/overview.mjs'
-import { branchPaths, chainOf, layoutNetwork } from '../src/js/route-graph.mjs'
+import { branchPaths, chainOf, layoutNetwork, routeDepths } from '../src/js/route-graph.mjs'
 import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
 import { homePrompt, strings } from '../src/js/config.mjs'
@@ -87,6 +87,22 @@ test('secondary desks reuse published summaries and translate links to map route
   assert.deepEqual(model.tracks[0].feeds, ['program-b'])
   assert.deepEqual(model.tracks[1].upstream, ['program-a'])
   assert.equal(model.tracks[1].title.zh, 'Second')
+})
+
+test('classic map counts back from terminal routes and stops at cyclic references', () => {
+  const tracks = [
+    { id: 'start', feeds: ['end', 'middle'] },
+    { id: 'middle', feeds: ['end'] },
+    { id: 'end', feeds: [] },
+    { id: 'a', feeds: ['b'] },
+    { id: 'b', feeds: ['a'] },
+  ]
+  const model = { tracks, byId: new Map(tracks.map((track) => [track.id, track])) }
+  const depths = routeDepths(model)
+  assert.deepEqual(
+    tracks.map((t) => depths.get(t.id)),
+    [2, 1, 0, 2, 1],
+  )
 })
 
 test('D3 preserves graph direction, excludes hidden edges and leaves the route snapshot intact', () => {

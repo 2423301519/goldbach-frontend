@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { tr, strings } from '../js/config.mjs'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useQuery } from '@tanstack/react-query'
+import { tr, strings, topic } from '../js/config.mjs'
+import { loadRunDiagnostic } from '../js/api.mjs'
 import { renderMathIn } from '../js/latex.mjs'
 import { runHref } from '../js/dom.mjs'
 
@@ -34,7 +37,60 @@ export function Formula({ as: Tag = 'span', children = '', whole = false, inline
   return <Tag ref={ref} {...props} />
 }
 
+function RunDiagnostic({ run, onClose }) {
+  const ref = useRef(null)
+  const titleId = useId()
+  const query = useQuery({
+    queryKey: ['run-diagnostic', topic, run.run_id, run.run_attempt, run.lemma_id],
+    queryFn: ({ signal }) => loadRunDiagnostic(run, signal),
+    initialData: typeof run.diagnostic === 'string' ? run.diagnostic.trim() || undefined : undefined,
+    staleTime: Infinity,
+    retry: false,
+  })
+  useLayoutEffect(() => {
+    ref.current.showModal()
+  }, [])
+
+  return createPortal(
+    <dialog ref={ref} className="rankings-dialog run-diagnostic" aria-labelledby={titleId} onClose={onClose}>
+      <div className="rankings-dialog-heading">
+        <h2 id={titleId}>{tr('拒绝原因', 'Rejection reason')}</h2>
+        <form method="dialog">
+          <button type="submit">{tr('关闭', 'Close')}</button>
+        </form>
+      </div>
+      <code className="log-id">{run.lemma_id}</code>
+      <p className="log-note">
+        {run.run_attempt != null && `${strings.attempt} ${run.run_attempt} · `}#{run.run_id}
+      </p>
+      {query.isError ? (
+        <Failure query={query} text={tr('无法加载拒绝原因。', 'Could not load the rejection reason.')} />
+      ) : query.isPending ? (
+        <Loading />
+      ) : query.data ? (
+        <pre>{query.data}</pre>
+      ) : (
+        <p className="empty-state" role="status">
+          {tr('这次提交没有公开的报错信息。', 'No public diagnostic is available for this submission.')}
+        </p>
+      )}
+    </dialog>,
+    document.body,
+  )
+}
+
 export function RunLink({ run, label = strings.run }) {
+  const [open, setOpen] = useState(false)
+  if (run.verdict === 'REJECTED' || run.kind === 'rejected') {
+    return (
+      <>
+        <button type="button" className="evidence-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          {label}
+        </button>
+        {open && <RunDiagnostic run={run} onClose={() => setOpen(false)} />}
+      </>
+    )
+  }
   return (
     <a className="evidence-link" href={runHref(run)}>
       {label} ↗

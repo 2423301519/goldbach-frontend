@@ -332,6 +332,24 @@
 .log-note { display: block; color: var(--muted); font-size: .79rem; line-height: 1.45; }
 .log .verdict { justify-self: start; white-space: nowrap; }
 .log .evidence-link { justify-self: end; white-space: nowrap; }
+button.evidence-link {
+  border: 0;
+  padding: 0;
+  color: var(--blue);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.run-diagnostic pre {
+  margin: .9rem 0 0;
+  padding: .9rem;
+  border-inline-start: 3px solid var(--orange);
+  border-radius: var(--r-sm);
+  background: var(--code-bg);
+  font: .82rem/1.65 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .manifest { margin: 0 1rem .7rem; border-top: 1px dashed var(--line); padding-top: .42rem; }
 .manifest summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: .79rem; }
 .manifest pre { margin: .55rem 0 0; max-height: 16rem; overflow: auto; padding: .7rem; color: var(--ink); background: #edf2f3; font: .72rem/1.6 var(--mono); }

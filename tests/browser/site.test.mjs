@@ -74,6 +74,8 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   await page.locator('#activity-next').click()
   assert.equal(await page.locator('#desk-activity .activity-item').count(), 3)
   await page.locator('#records').scrollIntoViewIfNeeded()
+  const accepted = page.locator('[data-run="10/1"] a.evidence-link')
+  assert.match(await accepted.getAttribute('href'), /\/actions\/runs\/10$/)
   await page.locator('#verification-log summary').click()
   await page
     .locator('.manifest pre')
@@ -81,6 +83,67 @@ test('production build loads the bilingual desk, rankings, donation search, and 
     .waitFor()
   await page.locator('#record-next').click()
   await page.locator('[data-run="9/1"]').waitFor()
+})
+
+test('rejected runs show the exact attempt as plain text without leaving the desk', async (t) => {
+  const run = { lemma_id: task.id, run_id: 1797403141032689, run_attempt: 2, verdict: 'REJECTED' }
+  const diagnostic = "Support.lean: operator '%' must be surrounded by spaces\n<em>details</em>"
+  const cursors = []
+  let offline = true
+  const { page } = await visit(t, '/problems/legendre/?lang=en#records', 390, (page) =>
+    page.route('**/problems/legendre/api/records?**', (route) => {
+      const params = new URL(route.request().url()).searchParams
+      if (params.get('view') === 'summary') return route.fulfill({ json: { results: [run], total: 1 } })
+      cursors.push(params.get('before'))
+      if (offline) return route.fulfill({ status: 503, body: '' })
+      const results = [
+        { ...run, run_attempt: 1, diagnostic: 'Other attempt' },
+        { ...run, run_id: 17, diagnostic: 'Other run' },
+        { ...run, diagnostic },
+      ]
+      return route.fulfill({ json: { results } })
+    }),
+  )
+  const view = page.locator('#verification-log').getByRole('button', { name: 'View run' })
+  const dialog = page.locator('dialog.run-diagnostic[open]')
+  await page.locator('#records').scrollIntoViewIfNeeded()
+  await view.waitFor()
+  assert.deepEqual(cursors, [])
+  const url = page.url()
+  await view.click()
+  await dialog.locator('.load-error button').waitFor()
+  offline = false
+  await dialog.locator('.load-error button').click()
+  assert.equal(await dialog.locator('pre').textContent(), diagnostic)
+  assert.equal(page.url(), url)
+  assert.deepEqual([...new Set(cursors)], ['1797403141032689-3'])
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  const calls = cursors.length
+  await view.click()
+  assert.equal(await dialog.locator('pre').textContent(), diagnostic)
+  assert.equal(cursors.length, calls)
+})
+
+test('rejected activity never shows the diagnostic of a neighbouring run', async (t) => {
+  const event = { kind: 'rejected', lemma_id: task.id, run_id: 23, at: 1797139200 }
+  const { page } = await visit(t, '/problems/legendre/?lang=zh#community', 1280, async (page) => {
+    const desk = { ...overview.desk, activities: [event] }
+    await page.route('**/api/overview?**', (route) => route.fulfill({ json: { ...overview, desk } }))
+    await page.route('**/api/records?before=*', (route) => {
+      const record = { lemma_id: task.id, run_id: 23, run_attempt: 1, verdict: 'REJECTED' }
+      const results = [record, { ...record, run_id: 22, diagnostic: 'Different submission' }]
+      return route.fulfill({ json: { results } })
+    })
+  })
+  const view = page.locator('#desk-activity').getByRole('button', { name: '查看运行' })
+  await view.click()
+  const dialog = page.getByRole('dialog', { name: '拒绝原因' })
+  await dialog.getByText(/没有公开的报错信息/).waitFor()
+  assert.equal(await dialog.locator('pre').count(), 0)
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.ok(await view.evaluate((button) => button === document.activeElement))
 })
 
 test('a new report is shown once and links to the latest update in both languages', async (t) => {

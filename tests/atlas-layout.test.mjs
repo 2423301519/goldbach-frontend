@@ -13,6 +13,8 @@ import {
   atlasLayout,
   findAtlasNode,
   previewTrace,
+  routeAt,
+  routeLabels,
   searchAtlas,
   traceAtlas,
 } from '../src/js/atlas-layout.mjs'
@@ -88,6 +90,42 @@ test('a portrait or landscape layout keeps every ID individually addressable', (
   assert.deepEqual(before, sample)
 })
 
+test('each research area occupies a separate sphere with an adjacent label', () => {
+  const model = atlasGraph(sample, fields, routes)
+  for (const [width, height] of [
+    [292, 337],
+    [376, 623],
+    [554, 162],
+    [1371, 567],
+  ]) {
+    const { sectors } = atlasLayout(model, width, height)
+    assert.equal(sectors.length, 6)
+    for (const { field, x, y, radius, label } of sectors) {
+      assert.ok(radius > 0 && radius <= Math.min(x, width - x, y, height - y))
+      assert.ok(Math.abs(label.left - x) <= radius)
+      assert.ok(Math.abs(label.top - y) > radius)
+      for (const n of model.nodes) {
+        const inside = Math.hypot(n.x - x, n.y - y) < radius
+        assert.equal(inside, n.field === field)
+      }
+      for (const other of sectors) {
+        if (field === other.field) continue
+        assert.ok(Math.hypot(x - other.x, y - other.y) > radius + other.radius)
+      }
+    }
+  }
+})
+
+test('adding lemmas to one field leaves the other spheres in place', () => {
+  const graph = atlasGraph(sample, fields, routes)
+  const larger = atlasGraph([...sample, { ...sample[1], id: 'extra' }], fields, routes)
+  for (const n of graph.nodes) {
+    if (n.field === 'foundation') continue
+    const updated = larger.byId.get(n.id)
+    assert.deepEqual([n.u, n.v], [updated.u, updated.v])
+  }
+})
+
 test('hover resolves indirect ancestors and descendants without following sibling branches', () => {
   const graph = atlasGraph(
     [
@@ -150,38 +188,127 @@ test('exact IDs remain first in search without reordering other matches', () => 
   )
 })
 
-test('lemma spirals have the same radial scale along both axes at every screen shape', () => {
-  const rows = Array.from({ length: 400 }, (_, i) => ({
+test('stars keep unique route membership and hit targets across reflow and verdict changes', () => {
+  const rows = Array.from({ length: 9109 }, (_, i) => ({
+    id: 'star-' + i,
+    // Reuse each route ID in both fields.
+    route: 'route-' + (i % 47),
+    program: i % 3 ? 'correlation' : 'foundation',
+    parents: i ? ['star-' + (i - 1)] : ['external'],
+    proved: i % 2 === 0,
+  }))
+  const graph = atlasGraph(rows, fields, routes)
+  const changed = atlasGraph(
+    rows.map((n) => ({ ...n, proved: !n.proved })),
+    fields,
+    routes,
+  )
+  const coords = (model) => model.nodes.map((n) => [n.u, n.v])
+  assert.deepEqual(coords(graph), coords(changed))
+  const membership = new Map(graph.nodes.map((n) => [n.id, [n.field, n.route]]))
+  for (const [width, height] of [
+    [362, 351],
+    [1380, 570],
+  ]) {
+    const layout = atlasLayout(graph, width, height)
+    assert.equal(layout.tree.size(), rows.length + 1)
+    for (const n of graph.nodes) {
+      assert.ok(n.x > 0 && n.x < width && n.y > 0 && n.y < height)
+      assert.equal(findAtlasNode(layout.tree, {}, n.x, n.y, 1), n)
+    }
+    const target = graph.byId.get('star-4502')
+    const matches = searchAtlas(graph, target.id)
+    assert.equal(findAtlasNode(layout.tree, { matches }, target.x, target.y, 10), target)
+    const unplaced = new Map(membership)
+    for (const s of layout.sectors) {
+      for (const [i, r] of s.routes.entries()) {
+        assert.ok(Math.hypot(r.cx - s.x, r.cy - s.y) + r.radius <= s.radius + 1e-6)
+        for (const other of s.routes.slice(i + 1)) {
+          const distance = Math.hypot(r.cx - other.cx, r.cy - other.cy)
+          assert.ok(distance + 1e-6 >= r.radius + other.radius, `${r.id} overlaps ${other.id} in ${s.field}`)
+        }
+        for (const n of r.items) {
+          assert.deepEqual(unplaced.get(n.id), [s.field, r.id])
+          unplaced.delete(n.id)
+          assert.ok(Math.hypot(n.x - r.cx, n.y - r.cy) < r.radius)
+          assert.equal(routeAt(layout, n.x, n.y), r)
+        }
+      }
+    }
+    assert.equal(unplaced.size, 0)
+  }
+})
+
+test('route captions stay inside their own visible disk through deep zoom and panning', () => {
+  const model = atlasGraph(
+    Array.from({ length: 900 }, (_, i) => ({
+      ...sample[2],
+      id: String(i),
+      route: 'r' + (i % 5),
+    })),
+    fields,
+    routes,
+  )
+  for (const [width, height] of [
+    [362, 351],
+    [1371, 567],
+  ]) {
+    const layout = atlasLayout(model, width, height)
+    assert.deepEqual(routeLabels(layout, { k: 1, x: 0, y: 0 }, {}), [])
+    const target = layout.routes[0]
+    for (const k of [2, 8, 24]) {
+      const camera = cameraAt(target.cx, target.cy, k, width * 0.26, height / 2)
+      const labels = routeLabels(layout, camera, {})
+      assert.ok(labels.some(({ route }) => route === target))
+      for (const { route, style } of labels) {
+        for (const dx of [-style.maxWidth / 2, style.maxWidth / 2]) {
+          for (const dy of [-18, 18]) {
+            const x = style.left + dx,
+              y = style.top + dy
+            assert.ok(x >= 0 && x <= width && y >= 0 && y <= height)
+            assert.equal(routeAt(layout, ...camera.invert([x, y])), route)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('route disks use the original golden-angle spacing and point sizes at every aspect ratio', () => {
+  const rows = Array.from({ length: 800 }, (_, i) => ({
     id: 'row-' + i,
-    route: i < 260 ? 'r1' : 'r2',
+    route: i < 560 ? 'r1' : 'r2',
     program: 'correlation',
     parents: [],
   }))
-  const graph = atlasGraph([...sample, ...rows], fields, routes)
+  const model = atlasGraph([...sample, ...rows], fields, routes)
   for (const [width, height] of [
     [362, 352],
     [376, 624],
     [830, 233],
     [1371, 508],
   ]) {
-    const layout = atlasLayout(graph, width, height)
+    const layout = atlasLayout(model, width, height)
     const field = layout.sectors.find((s) => s.field === 'correlation')
-    for (const route of field.routes.filter((r) => r.items.length > 1)) {
-      const distance = (n) => Math.hypot(n.x - route.cx, n.y - route.cy)
-      const step = distance(route.items[1])
-      assert.ok(step > 0)
-      route.items.forEach((n, i) => {
-        assert.ok(Math.abs(distance(n) - Math.sqrt(i) * step) < 1e-6)
+    assert.equal(field.routes[0].items[0], model.goal)
+    for (const { items, cx, cy, radius } of field.routes) {
+      const step = radius / (Math.sqrt(items.length) + 0.72)
+      const base = Math.min(2.1, Math.max(0.51, 0.435 * step))
+      items.forEach((n, i) => {
+        const angle = Math.PI * (3 - Math.sqrt(5)) * i
+        assert.ok(Math.abs(n.x - cx - step * Math.sqrt(i) * Math.cos(angle)) < 1e-6)
+        assert.ok(Math.abs(n.y - cy - step * Math.sqrt(i) * Math.sin(angle)) < 1e-6)
+        assert.ok(Math.abs(n.size - base * (0.8 + ((i * 19) % 23) / 52)) < 1e-6)
       })
     }
   }
 })
 
-test('full screen and rotation preserve field proportions and the zoomed region', () => {
+test('full screen and rotation keep the same part of the sphere centred', () => {
   const graph = atlasGraph(sample, fields, routes)
   const normal = atlasLayout(graph, 362, 352)
-  const field = normal.sectors.find((s) => s.field === 'grh')
-  const camera = cameraAt(field.x + 0.1 * field.radius, field.y, 5, normal.width / 2, normal.height / 2)
+  const anchor = graph.byId.get('input')
+  const camera = cameraAt(anchor.x, anchor.y, 5, normal.width / 2, normal.height / 2)
   const saved = saveCamera(normal, null, camera)
   for (const [width, height] of [
     [376, 624],
@@ -190,15 +317,10 @@ test('full screen and rotation preserve field proportions and the zoomed region'
   ]) {
     const full = atlasLayout(graph, width, height)
     const restored = restoreCamera(full, null, saved)
-    const grh = full.sectors.find((s) => s.field === 'grh')
     assert.equal(restored.k, camera.k)
-    assert.ok(Math.abs(restored.invertX(width / 2) - grh.x - 0.1 * grh.radius) < 1e-6)
-    assert.ok(Math.abs(restored.invertY(height / 2) - grh.y) < 1e-6)
-    for (const s of full.sectors) {
-      for (const route of s.routes) {
-        assert.ok(Math.hypot(route.cx - s.x, route.cy - s.y) + route.radius <= s.radius + 1e-6)
-      }
-    }
+    assert.ok(Math.abs(restored.invertX(width / 2) - anchor.x) < 1e-6)
+    assert.ok(Math.abs(restored.invertY(height / 2) - anchor.y) < 1e-6)
+    assert.deepEqual(saveCamera(full, null, restoreCamera(full, null, null)), null)
   }
 })
 

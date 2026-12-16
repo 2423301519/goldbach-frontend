@@ -40,6 +40,7 @@
 .rm-find:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .rm-find kbd { border: 1px solid var(--line); padding: 0 .35rem; border-radius: var(--r-xs); font: .77rem/1.45 var(--mono); }
 .rm-views { margin-inline-end: auto; padding: .2rem; gap: .15rem; }
+.rm-overview-short { display: none; }
 .research-map-v4 .rm-tools .rm-views button { font-size: .85rem; font-weight: 600; padding: .45rem .85rem; border-radius: var(--r-xs); }
 .research-map-v4 .rm-tools .rm-views button:hover { background: var(--surface-tint); }
 .research-map-v4 .rm-tools .rm-views button[aria-pressed="true"] { background: var(--map-seg-active-bg); color: var(--map-seg-active-ink); }
@@ -125,9 +126,7 @@
   position: relative;
   overflow: hidden;
   min-width: 0;
-  background:
-    radial-gradient(circle, rgb(44 90 68 / 13%) .8px, transparent 1px) center / 16px 16px,
-    radial-gradient(ellipse at center, var(--sheet), #eef2e8);
+  background: radial-gradient(ellipse at center, var(--sheet), #eef2e8);
   border-color: var(--line);
   color: var(--ink);
   isolation: isolate;
@@ -147,9 +146,7 @@
   --dial-track: #ffffff20;
   --dial-face: radial-gradient(circle, #234636, #132b22 52%, #294837 53%, #132b22 57%, transparent 58%);
   --route-glow: drop-shadow(0 0 5px #ffe09a6e);
-  background:
-    radial-gradient(circle, #d9eed61a .8px, transparent 1px) center / 16px 16px,
-    radial-gradient(ellipse at center, #264a39 0%, #152d25 54%, #10241e 100%);
+  background: radial-gradient(ellipse at center, #264a39 0%, #152d25 54%, #10241e 100%);
   border-color: var(--desk-border);
   color: #f9f6ea;
 }
@@ -165,18 +162,6 @@
 .rm-sky-lines g { transition: opacity var(--t-2); }
 .rm-graticule { fill: none; stroke: var(--green); stroke-width: .9; stroke-opacity: .17; }
 .rm-bundle, .rm-connectors { stroke: var(--tone); fill: none; }
-.rm-pulse {
-  stroke: var(--tone);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: .032 .968;
-  filter: drop-shadow(0 0 2px var(--tone));
-  animation: rm-stream 3.8s var(--delay) linear infinite;
-}
-:root[data-theme="dark"] .rm-pulse {
-  stroke: #fffde7;
-  filter: drop-shadow(0 0 3px var(--tone)) drop-shadow(0 0 6px var(--tone));
-}
 .rm-sky .rm-hub {
   position: absolute;
   left: 50%;
@@ -360,7 +345,6 @@
 .research-map-v4 .route-links summary { cursor: pointer; font-size: .84rem; margin-top: .8rem; }
 .research-map-v4 .track-flows button { max-width: 100%; overflow-wrap: anywhere; }
 
-@keyframes rm-stream { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes rm-revolve { to { transform: rotate(360deg); } }
 @keyframes rm-unfold { from { opacity: 0; transform: translateY(6px) scale(.976); } to { opacity: 1; transform: none; } }
 @keyframes rm-spark { 50% { opacity: .5; } }
@@ -370,12 +354,11 @@
 .rm-visual[data-motion="true"] .rm-star circle:last-child { animation: rm-light .5s var(--delay) var(--ease-out) backwards; }
 @keyframes rm-light { from { transform: scale(.25); opacity: .1; } to { transform: scale(1); opacity: 1; } }
 .rm-halo { animation: rm-spark 2s ease-in-out infinite; }
-.rm-visual[data-motion="false"] :is(.rm-halo, .rm-orbit, .rm-pulse) { animation-play-state: paused; }
+.rm-visual[data-motion="false"] :is(.rm-halo, .rm-orbit) { animation-play-state: paused; }
 .rm-visual[data-motion="false"] .rm-emblem::after { animation-play-state: paused; }
 .rm-visual[data-motion="false"] :is(.rm-topic > *, .rm-node button, .rm-highlight h3, .rm-example span:first-child) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .rm-visual *, .rm-emblem::after { animation: none !important; }
-  .rm-pulse { display: none; }
 }
 
 @media (max-width: 1250px) {
@@ -419,6 +402,8 @@
   .rm-zoom-buttons button { min-width:2.5rem; justify-content:center; }
 }
 @media (max-width: 720px) {
+  .rm-overview-long { display: none; }
+  .rm-overview-short { display: inline; }
   .rm-tools { gap: .5rem; margin-bottom: .7rem; }
   .rm-tools select { flex: 1; max-width: none; }
   .rm-filters { grid-area: 3 / 1 / 4 / -1; }

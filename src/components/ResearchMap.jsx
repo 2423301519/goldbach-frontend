@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   Atom,
   ArrowRight,
@@ -6,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  LayoutGrid,
   List,
   Network,
   Search,
@@ -19,10 +29,12 @@ import { filterRoutes, localize, researchMap } from '../js/overview.mjs'
 import { createRouteView } from '../js/research-map.mjs'
 import { LemmaAtlas } from './LemmaAtlas'
 import { MapDirections } from './MapDirections'
+import { MapVisual } from './MapFlow'
 import { Connectors, VerificationRing, NetworkGraph } from './RouteGraph'
 import { useDebounced, useTaskPage } from '../hooks'
 import { Failure, Formula, Loading } from './Common'
 
+const ClassicMap = lazy(() => import('./ClassicMap'))
 const pageSize = 6
 const branchSize = 3
 const routeName = (track) => track.title[lang] || track.id
@@ -296,6 +308,8 @@ function useMotion(element) {
 }
 
 export default function MapBoard({
+  mode,
+  setMode,
   overview,
   profile,
   programs,
@@ -310,7 +324,6 @@ export default function MapBoard({
   const [query, setQuery] = useState('')
   const { motion, paused, setPaused, reduced, onScreen } = useMotion(element)
   const [chain, setChain] = useState(false)
-  const [mode, setMode] = useState(null)
   const [full, setFull] = useState(false)
   const [atlasQuery, setAtlasQuery] = useState('')
   const [path, setPath] = useState([])
@@ -379,6 +392,7 @@ export default function MapBoard({
   const hasIntro = areas.length === 4 && areas.every((area) => area.count)
   const view = mode || (hasIntro ? 'atlas' : 'guide')
   const atlas = view === 'atlas'
+  const classic = view === 'classic'
   const searchText = atlas ? atlasQuery : query
   const placeholder = atlas
     ? tr('搜索引理编号、命题或路线', 'Find lemma, statement or route')
@@ -399,6 +413,7 @@ export default function MapBoard({
     setFull(false)
     setAtlasQuery('')
     if (next === 'intro') reset()
+    if (next === 'classic' && !classic) setPath([])
     setChain(false)
     setMode(next)
   }
@@ -416,6 +431,11 @@ export default function MapBoard({
   const inspect = (id) => {
     setPath([{ id }])
     openGuide()
+  }
+  const focusRoute = (id) => {
+    if (id && !visible.some((track) => track.id === id)) reset()
+    if (!id) setChain(false)
+    setPath(id ? [{ id }] : [])
   }
   const follow = (id) => {
     // Links can lead outside the filtered directory. Save the filters for the return trip.
@@ -441,7 +461,7 @@ export default function MapBoard({
       },
     })
     graph.clearFocus = () => {
-      if (!element.current?.querySelector('#map-overview:not([hidden]) .rm-network')) return
+      if (!element.current?.querySelector('#map-overview:not([hidden]) :is(.rm-network, .rm-classic)')) return
       setChain(false)
       setPath([])
     }
@@ -450,10 +470,55 @@ export default function MapBoard({
       graph.destroy()
       map.current = null
     }
-  }, [openGap, map])
+  }, [openGap, map, setMode])
   useEffect(() => {
     map.current.update(model)
   }, [model, map, openGap])
+
+  const filters = (
+    <div className="rm-filters">
+      <select
+        id="rm-state"
+        value={state}
+        aria-label={tr('状态筛选', 'Filter by status')}
+        onChange={(e) => {
+          setState(e.target.value)
+          setChain(false)
+          if (view === 'intro') setMode('guide')
+          setPath([])
+        }}
+      >
+        <option value="all">{tr('全部状态', 'All statuses')}</option>
+        <option value="open">{tr('有未解决引理', 'Unresolved lemmas')}</option>
+        <option value="target">{tr('有待突破目标', 'Open targets')}</option>
+      </select>
+      {!classic && (
+        <select
+          className="rm-fields"
+          value={program}
+          aria-label={tr('研究方向', 'Research area')}
+          onChange={(e) => {
+            select(e.target.value)
+            setChain(false)
+            if (view === 'intro') setMode('guide')
+            setPath([])
+          }}
+        >
+          <option value="">{tr('全部方向', 'All areas')}</option>
+          {[...programs].map(([key, title]) => (
+            <option key={key} value={key}>
+              {title}
+            </option>
+          ))}
+        </select>
+      )}
+      {(program || state !== 'all' || query) && (
+        <button type="button" id="map-reset" onClick={reset}>
+          {tr('重置', 'Reset')}
+        </button>
+      )}
+    </div>
+  )
 
   return (
     <div className="research-map-v4" id="research-map-v4" ref={element}>
@@ -477,6 +542,22 @@ export default function MapBoard({
             <button type="button" aria-pressed={view === 'network'} onClick={() => show('network')}>
               <Network size={17} />
               {tr('路线全景图', 'Network')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={classic}
+              onClick={() => show('classic')}
+              aria-label={tr('引理全览', 'Lemma overview')}
+              title={tr('旧版研究地图', 'Classic research map')}
+            >
+              <LayoutGrid size={17} />
+              {tr(
+                '引理全览',
+                <>
+                  <span className="rm-overview-long">Lemma overview</span>
+                  <span className="rm-overview-short">Lemmas</span>
+                </>,
+              )}
             </button>
           </div>
           <label className="rm-find">
@@ -515,48 +596,7 @@ export default function MapBoard({
             />
             {!searchText && <kbd aria-hidden="true">/</kbd>}
           </label>
-          {!atlas && (
-            <div className="rm-filters">
-              <select
-                id="rm-state"
-                value={state}
-                aria-label={tr('状态筛选', 'Filter by status')}
-                onChange={(e) => {
-                  setState(e.target.value)
-                  setChain(false)
-                  if (view === 'intro') setMode('guide')
-                  setPath([])
-                }}
-              >
-                <option value="all">{tr('全部状态', 'All statuses')}</option>
-                <option value="open">{tr('有未解决引理', 'Unresolved lemmas')}</option>
-                <option value="target">{tr('有待突破目标', 'Open targets')}</option>
-              </select>
-              <select
-                className="rm-fields"
-                value={program}
-                aria-label={tr('研究方向', 'Research area')}
-                onChange={(e) => {
-                  select(e.target.value)
-                  setChain(false)
-                  if (view === 'intro') setMode('guide')
-                  setPath([])
-                }}
-              >
-                <option value="">{tr('全部方向', 'All areas')}</option>
-                {[...programs].map(([key, title]) => (
-                  <option key={key} value={key}>
-                    {title}
-                  </option>
-                ))}
-              </select>
-              {(program || state !== 'all' || query) && (
-                <button type="button" id="map-reset" onClick={reset}>
-                  {tr('重置', 'Reset')}
-                </button>
-              )}
-            </div>
-          )}
+          {!atlas && !classic && filters}
           {!reduced && (
             <button
               type="button"
@@ -570,7 +610,7 @@ export default function MapBoard({
           )}
         </div>
         {atlas ? (
-          <div className="rm-visual" data-motion={motion}>
+          <MapVisual motion={motion}>
             <LemmaAtlas
               openGuide={openGuide}
               overview={overview}
@@ -583,7 +623,7 @@ export default function MapBoard({
               full={full}
               setFull={toggleFull}
             />
-          </div>
+          </MapVisual>
         ) : (
           <>
             <LemmaMatches text={query.trim()} showMatches={showMatches} />
@@ -601,8 +641,29 @@ export default function MapBoard({
                 </div>
               )
             )}
-            <div className="rm-visual" data-motion={motion} key={view}>
-              {view === 'intro' ? (
+            <MapVisual motion={motion} key={view}>
+              {classic ? (
+                <Suspense fallback={<Loading />}>
+                  <ClassicMap
+                    filters={filters}
+                    model={model}
+                    visible={visible}
+                    programs={programs}
+                    program={program}
+                    select={(field) => {
+                      select(field)
+                      focusRoute(null)
+                    }}
+                    title={profile.title}
+                    total={overview.counts.published}
+                    selected={path.at(-1)?.id}
+                    choose={focusRoute}
+                    chain={chain}
+                    setChain={setChain}
+                    enter={(id) => map.current.enterTrack(id)}
+                  />
+                </Suspense>
+              ) : view === 'intro' ? (
                 <MapDirections
                   areas={areas}
                   model={model}
@@ -619,7 +680,7 @@ export default function MapBoard({
                           model={model}
                           visible={visible}
                           selected={path.length ? current.id : null}
-                          choose={(id) => setPath([{ id }])}
+                          choose={focusRoute}
                           inspect={inspect}
                           chain={chain}
                           setChain={setChain}
@@ -650,7 +711,7 @@ export default function MapBoard({
                   </div>
                 )
               )}
-            </div>
+            </MapVisual>
           </>
         )}
       </div>

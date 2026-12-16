@@ -10,6 +10,22 @@ export async function fetchPublicJson(url, signal, timeout = 30000) {
   return response.json()
 }
 
+export async function loadRunDiagnostic(run, signal) {
+  // The cursor excludes its upper bound. Activity events omit the attempt, so start
+  // above all attempts of this run and take its most recent matching rejection.
+  const upper = run.run_attempt == null ? Number.MAX_SAFE_INTEGER : run.run_attempt + 1
+  const params = new URLSearchParams({ before: run.run_id + '-' + upper })
+  const { results } = await fetchPublicJson('api/records?' + params, signal)
+  const record = results.find(
+    (item) =>
+      item.run_id === run.run_id &&
+      item.lemma_id === run.lemma_id &&
+      item.verdict === 'REJECTED' &&
+      (run.run_attempt == null || item.run_attempt === run.run_attempt),
+  )
+  return typeof record?.diagnostic === 'string' ? record.diagnostic.trim() : ''
+}
+
 export function loadDisclosure(target, request, render) {
   target.setAttribute('aria-busy', 'true')
   const loadingLabel = lang === 'zh' ? '正在加载详情…' : 'Loading details…'

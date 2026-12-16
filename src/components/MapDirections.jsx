@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { locale, tr } from '../js/config.mjs'
 import { usePlotSize } from './RouteGraph'
+import { MapFlow } from './MapFlow'
 
 const fields = {
   foundation: [Sigma, tr('每个素数在求和中有多重要？', 'How much does each prime contribute?')],
@@ -69,25 +70,36 @@ function Bundle({ x, y, cx, cy, radius, narrow, count, index }) {
     const point = (offset) => {
       const angle = (narrow ? 1.08 : 0.62) + offset * 0.43
       const source = narrow ? [x + offset * 11, y - dy * 23] : [x - dx * 30, y - dy * offset * 15]
-      return curve({
+      return {
         source,
         target: [cx + dx * radius * Math.cos(angle), cy + dy * radius * Math.sin(angle)],
-      })
+      }
     }
+    const center = point(0)
     return {
-      strands: range(count).map((i) => point(((i + 0.5) * 2) / count - 1)),
-      center: point(0),
+      strands: range(count).map((i) => curve(point(((i + 0.5) * 2) / count - 1))),
+      center: curve(center),
+      source: center.source,
+      target: center.target,
     }
   }, [x, y, cx, cy, radius, narrow, count])
   return (
-    <g className="rm-bundle" style={{ '--delay': index * -1.27 + 's' }}>
+    <g className="rm-bundle">
       <g strokeOpacity={Math.min(0.42, 6 / count)}>
         {lines.strands.map((d, i) => (
           <path d={d} strokeWidth=".8" key={i} />
         ))}
       </g>
       <path d={lines.center} opacity=".75" strokeWidth="1.4" />
-      <path d={lines.center} pathLength="1" className="rm-pulse" />
+      <MapFlow
+        d={lines.center}
+        x1={lines.source[0]}
+        y1={lines.source[1]}
+        x2={lines.target[0]}
+        y2={lines.target[1]}
+        color="var(--tone)"
+        phase={index * 1.27}
+      />
     </g>
   )
 }

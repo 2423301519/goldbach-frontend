@@ -4,6 +4,7 @@ import { ArrowRight, Maximize, Minus, Plus, Waypoints } from 'lucide-react'
 import { lang, tr } from '../js/config.mjs'
 import { branchPaths, chainOf, layoutNetwork } from '../js/route-graph.mjs'
 import { Formula } from './Common'
+import { MapFlow } from './MapFlow'
 
 export function usePlotSize(initial = [900, 520]) {
   const ref = useRef(null)
@@ -85,18 +86,14 @@ export function Connectors({ ids, incoming, active }) {
         </marker>
       </defs>
       {branchPaths(ids, incoming).map(({ id, d }, i) => (
-        <g
-          key={id}
-          opacity={active && active !== id ? 0.18 : 1}
-          style={{ '--delay': (incoming ? i * 0.45 : i * 0.45 + 1.25) + 's' }}
-        >
+        <g key={id} opacity={active && active !== id ? 0.18 : 1}>
           <path
             d={d}
             vectorEffect="non-scaling-stroke"
             strokeWidth={active === id ? 2.6 : 1.5}
             markerEnd={'url(#' + marker + ')'}
           />
-          <path d={d} pathLength="1" className="rm-pulse" vectorEffect="non-scaling-stroke" />
+          <MapFlow d={d} phase={i * 0.45 + (incoming ? 1.9 : 0)} />
         </g>
       ))}
     </svg>
@@ -278,14 +275,7 @@ export function NetworkGraph({ model, visible, selected, choose, inspect, chain,
                     stroke={color ? 'var(--' + color + ')' : 'var(--route-edge)'}
                     opacity={color ? 0.94 : emphasis ? 0.07 : 0.23}
                   />
-                  {color && motion && (
-                    <line
-                      {...ends}
-                      pathLength="1"
-                      className="rm-pulse"
-                      style={{ '--delay': -(a.index % 7) * 0.4 + 's', '--tone': 'var(--' + color + ')' }}
-                    />
-                  )}
+                  {color && <MapFlow {...ends} phase={(a.index % 7) * 0.4} color={`var(--${color})`} />}
                 </g>
               )
             })}

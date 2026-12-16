@@ -27,6 +27,7 @@ import { fitFocus, maxZoom } from '../js/atlas-camera.mjs'
 import { mountAtlas } from '../js/atlas-canvas.mjs'
 import { localize } from '../js/overview.mjs'
 import { usePlotSize } from './RouteGraph'
+import { MapFlow } from './MapFlow'
 import { Formula } from './Common'
 
 const fmt = (v) => v.toLocaleString(locale)
@@ -36,9 +37,17 @@ const labels = {
   external: tr('外部引用', 'External'),
 }
 const clean = (text) => text.replace(/^【难度[：:][^】]+】|^\[Difficulty:[^\]]+\]/, '').trim()
-const caption = (n) => (n.state === 'external' ? labels.external : n.routeTitle)
+function caption(n, field) {
+  if (n.state === 'external') return labels.external
+  if (topic || !field || field === n.routeTitle) return n.routeTitle
+  return [field, n.routeTitle].filter(Boolean).join(' · ')
+}
 
-function Detail({ focus, deep, toggle, openGap, close, pick, compact, short }) {
+function groupCaption(names, route, count = route.items.length) {
+  return [names[route.field], route.title, tr(fmt(count) + ' 条引理', fmt(count) + ' lemmas')].join(' · ')
+}
+
+function Detail({ focus, field, deep, toggle, openGap, close, pick, compact, short }) {
   const { node } = focus
   const [expanded, setExpanded] = useState(false)
   const info = useRef(null)
@@ -54,7 +63,7 @@ function Detail({ focus, deep, toggle, openGap, close, pick, compact, short }) {
     >
       <div className="atlas-summary">
         <span data-status={node.state}>{labels[node.state]}</span>
-        <strong>{caption(node)}</strong>
+        <strong title={caption(node, field)}>{caption(node, field)}</strong>
         {compact && (
           <button
             type="button"
@@ -207,7 +216,7 @@ function FlowSide({ depths, upstream }) {
   return (
     <g className={upstream ? 'atlas-up' : 'atlas-down'} fill="none" stroke="currentColor">
       <path d={lines} opacity={links.length > 90 ? 0.31 : 0.68} strokeWidth={links.length > 90 ? 0.8 : 1.3} />
-      {links.length <= 90 && <path d={lines} className="atlas-runner" strokeLinecap="round" />}
+      {links.length <= 90 && <MapFlow d={lines} x2={310} />}
       <path
         d={dots.join('')}
         strokeWidth={Math.max(3, Math.min(7, 104 / Math.max(...layers.map((l) => l.length))))}
@@ -266,7 +275,7 @@ function Origin({ node, pick }) {
   )
 }
 
-function Hover({ hover, width, height }) {
+function Hover({ hover, field, width, height }) {
   const {
     node,
     point: [x, y],
@@ -290,7 +299,7 @@ function Hover({ hover, width, height }) {
       >
         <div className="atlas-tooltip-tag">
           <span data-status={node.state}>{labels[node.state]}</span>
-          <strong>{caption(node)}</strong>
+          <strong>{caption(node, field)}</strong>
         </div>
         <p>{clean(node.text || node.id)}</p>
         {node.linked ? (
@@ -333,6 +342,9 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   const [selected, setSelected] = useState(null)
   const [deep, setDeep] = useState(false)
   const [hover, setHover] = useState(null)
+  const [badges, setBadges] = useState([])
+  const [route, setRoute] = useState(null)
+  const [field, setField] = useState(null)
   const layout = useMemo(() => (width ? atlasLayout(graph, width, height) : null), [graph, width, height])
   const searching = !!query.trim()
   const restricted = linkedOnly && !searching
@@ -345,9 +357,10 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   const focus = useMemo(() => traceAtlas(current, deep), [current, deep])
   const fit = useMemo(() => fitFocus(layout, focus), [layout, focus])
   const minScale = fit ? +fit.min.toFixed(3) : 1
+  const highlight = scale === 1 && !current && !searching ? field : null
   const view = useMemo(
-    () => ({ matches, focus, fit, edges, deep, motion, full, searching, linkedOnly: restricted }),
-    [matches, focus, fit, edges, deep, motion, full, searching, restricted],
+    () => ({ matches, focus, fit, edges, deep, motion, full, searching, highlight, linkedOnly: restricted }),
+    [matches, focus, fit, edges, deep, motion, full, searching, highlight, restricted],
   )
   const pick = (n, expand = false) => {
     setQuery('')
@@ -374,6 +387,7 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   useLayoutEffect(() => {
     if (!layout) return
     setHover(null)
+    setRoute(null)
     const scene = mountAtlas(
       {
         canvas: canvas.current,
@@ -385,6 +399,8 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
       view,
       {
         hover: setHover,
+        badges: setBadges,
+        route: setRoute,
         scale: setScale,
         pick: (n) => pick(n, true),
         clear: dismiss,
@@ -420,7 +436,15 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   const names = topic
     ? { correlation: tr('全部引理', 'All lemmas'), external: labels.external }
     : { ...Object.fromEntries(programs), other: tr('其他方向', 'Other areas'), external: labels.external }
-  if (width < 500) names.grh = tr(width < 350 ? '黎曼与素数分布' : '黎曼猜想与素数分布', 'GRH & primes')
+  const shortNames = { ...names }
+  if (!topic) {
+    if (width < 920) shortNames.grh = tr(width < 355 ? '黎曼' : '黎曼与素数', 'GRH')
+    if (width < 500) shortNames.correlation = tr('二元加法', 'Additive')
+    if (lang === 'en' && width < 650) {
+      shortNames.foundation = 'Primes'
+      shortNames.exceptions = 'Exceptions'
+    }
+  }
   const fullLabel = full ? tr('退出全屏', 'Exit full screen') : tr('全屏查看', 'Full screen')
   return (
     <section className="atlas" aria-label={tr('全站引理与依赖', 'Lemma atlas')}>
@@ -505,30 +529,74 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
           <canvas ref={trails} className="atlas-motion" />
           <canvas ref={sparks} className="atlas-sparks" />
         </div>
-        {scale === 1 &&
+        {scale === 1 && !current && layout && (
+          <div className="atlas-fields">
+            {layout.sectors.map((s) => (
+              <button
+                className="atlas-field"
+                type="button"
+                key={s.field}
+                data-sector={s.field}
+                style={s.label}
+                title={names[s.field]}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') setField(s.field)
+                }}
+                onPointerLeave={() => setField(null)}
+                onFocus={() => setField(s.field)}
+                onBlur={() => setField(null)}
+                onClick={() => {
+                  setHover(null)
+                  setField(null)
+                  engine.current.field(s)
+                }}
+              >
+                <strong>{shortNames[s.field]}</strong>
+                <span>{fmt(restricted ? s.linked : s.total)}</span>
+                <ArrowUpRight size={13} />
+              </button>
+            ))}
+          </div>
+        )}
+        {scale > 1 &&
           !current &&
-          layout?.sectors.map((s) => (
-            <button
-              className="atlas-field"
-              type="button"
-              key={s.field}
-              style={{ left: s.x, top: s.labelY }}
-              data-sector={s.field}
-              title={names[s.field]}
-              onClick={() => {
-                setHover(null)
-                engine.current.field(s)
-              }}
-            >
-              <strong>{names[s.field]}</strong>
-              <span>{fmt(restricted ? s.linked : s.total)}</span>
-              <ArrowUpRight size={13} />
-            </button>
-          ))}
-        {hover && !searching && <Hover hover={hover} width={width} height={height} />}
+          !searching &&
+          badges.map(({ route: r, count, style, current: framed }) => {
+            const description = groupCaption(names, r, count)
+            return (
+              <button
+                key={r.field + '/' + r.id}
+                type="button"
+                className="atlas-route"
+                data-route={r.id}
+                data-sector={r.field}
+                disabled={framed}
+                style={style}
+                title={description}
+                aria-label={framed ? description : tr('查看路线 ', 'Inspect route ') + description}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') engine.current.indicate(r)
+                }}
+                onPointerLeave={() => engine.current.indicate(null)}
+                onFocus={() => engine.current.indicate(r)}
+                onBlur={() => engine.current?.indicate(null)}
+                onClick={() => {
+                  engine.current.indicate(null)
+                  engine.current.field({ x: r.cx, y: r.cy, radius: r.radius })
+                }}
+              >
+                <strong>{r.title}</strong>
+                {style.maxWidth >= 150 && <span>{fmt(count)}</span>}
+              </button>
+            )
+          })}
+        {hover && !searching && (
+          <Hover hover={hover} field={names[hover.node.field]} width={width} height={height} />
+        )}
         {focus && (
           <Detail
             key={current.id}
+            field={names[current.field]}
             compact={layout?.compact}
             short={height < 330}
             focus={focus}
@@ -572,10 +640,17 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
             ? tr('已聚焦', 'In focus') + ' · ' + fmt(focus.nodes.size)
             : matches
               ? tr('已高亮', 'Highlighted') + ' · ' + fmt(matches.size)
-              : tr(
-                  '悬停追踪上下游 · 单击固定 · 双击放大',
-                  'Hover to trace · Click to pin · Double click to zoom',
-                )}
+              : route
+                ? groupCaption(names, route)
+                : !topic && scale === 1
+                  ? tr(
+                      '大圈是研究方向，小圈是路线 · 双击放大',
+                      'Outer circles group areas, inner circles group routes · Double-click to zoom',
+                    )
+                  : tr(
+                      '点击路线名查看整组 · 悬停引理追踪依赖',
+                      'Click a route name to frame the group · Hover a point to trace links',
+                    )}
         </div>
         <div className="atlas-zoom">
           <button

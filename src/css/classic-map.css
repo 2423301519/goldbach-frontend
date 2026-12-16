@@ -1,0 +1,446 @@
+/* Classic board controls use the same day/night palette as the route view. */
+.rm-classic {
+  --classic-upstream: #a0c6a1;
+  --classic-downstream: var(--desk-gold);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink);
+}
+.rm-classic .rm-classic-tools,
+.rm-classic .map-programs,
+.rm-classic .focus-inner,
+.rm-classic .focus-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.rm-classic .rm-classic-tools { margin-bottom: 1rem; }
+.rm-classic .rm-filters select { min-height: 2.3rem; }
+.rm-classic .map-programs { gap: .4rem; min-width: 0; margin: 0 auto 0 0; }
+.rm-classic .map-programs button,
+.rm-classic .rm-segments,
+.rm-classic .focus-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.3rem;
+  border: 1px solid var(--map-seg-border);
+  border-radius: var(--r-sm);
+  color: var(--map-seg-ink);
+  background: var(--sheet);
+  font: 500 .82rem/1.4 var(--sans);
+}
+.rm-classic .map-programs button {
+  flex-direction: row;
+  gap: .35rem;
+  padding: .4rem .6rem;
+  outline: none;
+}
+.rm-classic .map-programs button::before {
+  content: '';
+  flex: none;
+  width: .56rem;
+  height: .56rem;
+  border-radius: 50%;
+  background: var(--c, var(--program-tint, #6ea476));
+}
+.rm-classic .map-programs [aria-pressed="true"]::after { content: '✓'; }
+.rm-classic .program-name { font: 600 .8rem/1.4 var(--sans); color: inherit; }
+.rm-classic .rm-segments { align-items: stretch; overflow: hidden; }
+.rm-classic .rm-segments button {
+  flex: 1 0 auto;
+  padding: .4rem .65rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.rm-classic .rm-classic-tools button:hover,
+.rm-classic .focus-actions button:hover { background: var(--surface-tint); }
+.rm-classic .rm-classic-tools button:is(.active, [aria-pressed="true"]),
+.rm-classic .focus-actions button[aria-pressed="true"] {
+  background: var(--map-seg-active-bg);
+  color: var(--map-seg-active-ink);
+  border-color: var(--map-seg-active-bg);
+}
+.rm-classic .rm-classic-tools button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+/* Keep the focus bar outside the board's horizontal scroll container. */
+.rm-classic .rm-focusbar {
+  position: sticky;
+  top: var(--masthead-h);
+  z-index: 30;
+  background: var(--surface-note);
+  border-block: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-2);
+}
+.rm-classic .focus-inner { padding: .65rem 1rem; gap: 1rem; }
+.rm-classic .focus-copy { min-width: 0; flex: 1; }
+.rm-classic .flowline {
+  overflow-x: auto;
+  white-space: nowrap;
+  font: 500 .82rem/1.7 var(--sans);
+  scrollbar-width: thin;
+}
+.rm-classic .flow-focus {
+  padding: .25rem 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.rm-classic .flow-focus:focus-visible { outline-offset: -2px; }
+.rm-classic .focus-actions { gap: .3rem; }
+.rm-classic .focus-actions button { gap: .3rem; padding: .4rem .55rem; }
+.rm-classic .focus-actions button.primary {
+  background: var(--blue);
+  color: var(--btn-primary-ink);
+  border-color: var(--blue);
+  font-weight: 650;
+}
+.rm-classic .focus-actions button.primary:hover { background: var(--blue-strong); }
+
+/* The connectors sit above the board and below its cards. */
+.rm-classic .rm-board-frame {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: var(--r-md);
+}
+.rm-classic .rm-board {
+  position: relative;
+  isolation: isolate;
+  padding: 34px 30px 24px;
+  overflow: hidden;
+  background: var(--desk-dark);
+  color: #f3f0e6;
+  border: 1px solid #526158;
+  border-radius: var(--r-md);
+}
+.rm-classic .rm-board::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #c1aa72;
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+.rm-classic #rm-board-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rm-classic #rm-board-svg > path {
+  fill: none;
+  stroke: var(--classic-upstream);
+  stroke-opacity: .2;
+  stroke-width: .85;
+  marker-end: url(#arr-mint);
+}
+.rm-classic #arr-mint path { fill: var(--classic-upstream); }
+.rm-classic #arr-gold path { fill: var(--classic-downstream); }
+.rm-classic #rm-board-svg.has-active > path { opacity: 0; }
+.rm-classic #rm-board-svg.has-active > path.on { opacity: 1; stroke-opacity: .95; stroke-width: 2; }
+.rm-classic #rm-board-svg.has-active > path.on-down { stroke: var(--classic-downstream); marker-end: url(#arr-gold); }
+.rm-classic .rm-board-header { position: relative; z-index: 2; text-align: center; }
+.rm-classic .rm-goal {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: 100%;
+  border: 4px double var(--blue);
+  color: var(--blue);
+  background: var(--desk-panel);
+}
+.rm-classic .goal-main,
+.rm-classic .track-main {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.rm-classic .goal-main,
+.rm-classic .rm-goal > strong {
+  padding: .75rem 1.875rem;
+  text-align: center;
+  font: 600 1.1875rem/1.5 var(--serif);
+  overflow-wrap: anywhere;
+}
+.rm-classic .goal-main small {
+  display: block;
+  margin-top: .2rem;
+  font: .78rem/1.45 var(--sans);
+  color: #d7dfd2;
+}
+.rm-classic .goal-core,
+.rm-classic .enter-small {
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  font: 600 .8rem/1.5 var(--sans);
+}
+.rm-classic .goal-core { align-self: center; padding: 0 .65rem .75rem; color: var(--gold-text); }
+.rm-classic .rm-goal button:hover { color: #fff3c9; }
+.rm-classic .rm-goal button:focus-visible { outline-color: #fff3c9; outline-offset: -3px; }
+
+/* Individual levels and route cards. */
+.rm-classic .level { padding: 8px 0 52px; }
+.rm-classic .level h3 {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 .875rem;
+  text-align: center;
+  font: 500 .9rem/1.5 var(--serif);
+  color: var(--blue);
+}
+.rm-classic .level h3::before,
+.rm-classic .level h3::after { content: ''; height: 1px; flex: 1; background: #5c6e60; }
+.rm-classic .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  justify-content: center;
+  gap: 14px;
+}
+.rm-classic .grid.count-1 { grid-template-columns: minmax(0, 420px); }
+.rm-classic .grid.count-2 { grid-template-columns: repeat(2, minmax(0, 420px)); }
+.rm-classic .grid.count-3 { grid-template-columns: repeat(3, minmax(0, 420px)); }
+.rm-classic .track {
+  --card-inset: .925rem;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--map-track-border);
+  border-inline-start: 3px solid var(--c, #6ea476);
+  border-radius: var(--r-md);
+  background: var(--map-track-bg);
+  color: var(--map-track-ink);
+  box-shadow: 0 2px 5px #07180f20;
+  scroll-margin-block: 6rem;
+}
+.rm-classic .track.compact { min-height: 102px; }
+.rm-classic .track.full { min-height: 165px; }
+.rm-classic .track.dim { opacity: .26; }
+.rm-classic .track:is(:hover, :focus-within) {
+  opacity: 1;
+  border-color: #cfc7ad;
+  box-shadow: 0 .5rem 1.25rem -.5rem #0009;
+}
+.rm-classic .track.selected {
+  border-color: var(--desk-gold);
+  box-shadow: var(--gold-ring), 0 0 18px #e3c58059;
+}
+.rm-classic .track-main {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--card-inset);
+  flex: 1;
+  border-radius: inherit;
+  text-align: start;
+}
+.rm-classic .track-main:focus-visible { outline-offset: -4px; }
+.rm-classic .track-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .375rem;
+  font: 700 .95rem/1.4 var(--serif);
+}
+.rm-classic .track-title strong { min-width: 0; font-weight: inherit; color: inherit; }
+.rm-classic .target-badge {
+  display: inline-block;
+  flex: none;
+  padding: .2rem .375rem;
+  border-radius: var(--r-xs);
+  background: var(--map-target-bg);
+  color: var(--map-target-ink);
+  font: 500 .7rem/1.4 var(--sans);
+  white-space: nowrap;
+}
+.rm-classic .track .description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--map-track-muted);
+  min-height: 2.9em;
+  margin-top: .3rem;
+  font: .78rem/1.5 var(--sans);
+}
+.rm-classic .track .stats {
+  display: block;
+  color: var(--map-track-stats);
+  margin-top: auto;
+  padding-top: .625rem;
+  font: .78rem/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.rm-classic .track .bar { margin-top: .44rem; height: 6px; background: var(--map-track-bar); }
+.rm-classic .track .bar i { background: var(--map-ver-ink); }
+.rm-classic .track.selected .bar i { background: #d5b16d; }
+.rm-classic .track:is(.full, .selected) .track-main { padding-bottom: .4rem; }
+.rm-classic .track .enter-small {
+  align-self: flex-start;
+  color: var(--map-enter-ink);
+  padding: .25rem var(--card-inset) .75rem;
+}
+.rm-classic .enter-small:hover { text-decoration-thickness: 2px; }
+.rm-classic .track.compact:not(.selected) .enter-small { display: none; }
+
+/* System and manual preferences both resolve to the root data-theme. */
+:root[data-theme="light"] .rm-classic {
+  --classic-upstream: var(--green);
+  --classic-downstream: #935d14;
+  --map-track-bg: var(--sheet);
+  --map-track-border: #ced5c9;
+  --map-target-bg: var(--progress-bg);
+  --map-target-ink: var(--progress-ink);
+}
+:root[data-theme="light"] .rm-classic .rm-board {
+  background: var(--surface-inset);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+:root[data-theme="light"] .rm-classic .rm-board::before { border-color: var(--line); }
+:root[data-theme="light"] .rm-classic .rm-goal { border-color: #b7a370; }
+:root[data-theme="light"] .rm-classic .goal-main small { color: var(--muted); }
+:root[data-theme="light"] .rm-classic .rm-goal button:hover { color: var(--green); }
+:root[data-theme="light"] .rm-classic .rm-goal button:focus-visible { outline-color: var(--focus-ring); }
+:root[data-theme="light"] .rm-classic .level h3 {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 0 3px var(--surface-inset), 0 0 6px var(--surface-inset);
+}
+:root[data-theme="light"] .rm-classic .level h3::before,
+:root[data-theme="light"] .rm-classic .level h3::after { background: var(--line-strong); }
+:root[data-theme="light"] .rm-classic #rm-board-svg:not(.has-active) > path { stroke-opacity: .35; }
+:root[data-theme="light"] .rm-classic #rm-board-svg:not(.has-active) #arr-mint path { fill-opacity: .65; }
+:root[data-theme="light"] .rm-classic .track {
+  border-inline-start-color: color-mix(in srgb, var(--c, #6ea476) 78%, var(--ink));
+  box-shadow: var(--shadow-1);
+}
+:root[data-theme="light"] .rm-classic .track:is(:hover, :focus-within) {
+  border-color: #73977e;
+  box-shadow: 0 3px 12px #183f2b1a;
+}
+:root[data-theme="light"] .rm-classic .track.selected {
+  background: #f5faf4;
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green), 0 0 0 4px #2e614d1f;
+}
+:root[data-theme="light"] .rm-classic .track.selected .bar i { background: var(--classic-downstream); }
+/* Opaque muted cards keep crossing connectors from showing through the text. */
+:root[data-theme="light"] .rm-classic .track.dim:not(:hover, :focus-within) {
+  --map-track-bg: var(--surface-inset);
+  --map-track-ink: var(--muted);
+  --map-track-stats: var(--muted);
+  --map-enter-ink: var(--muted);
+  --map-target-bg: var(--surface-tint);
+  --map-target-ink: var(--muted);
+  --map-ver-ink: #99aa9d;
+  border-color: var(--line);
+  box-shadow: none;
+  opacity: 1;
+}
+:root[data-theme="light"] .rm-classic .rm-focusbar { background: var(--surface-rail); }
+
+.rm-visual[data-motion="true"] .rm-classic .track {
+  transition: opacity var(--t-2), box-shadow var(--t-2), border-color var(--t-1);
+}
+.rm-visual[data-motion="true"] .rm-classic .track .bar i { transition: width var(--t-4) var(--ease-ink); }
+.rm-visual[data-motion="true"] .rm-classic #rm-board-svg > path {
+  transition: opacity var(--t-2), stroke-opacity var(--t-2), stroke-width var(--t-2), stroke var(--t-2);
+}
+
+/* Horizontal boards grow within the frame. The goal stays downstream. */
+@media (width > 640px) {
+  .rm-classic .rm-board.horizontal {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: stretch;
+    min-width: min-content;
+    padding: 36px 32px;
+    gap: 58px;
+  }
+  .rm-classic .horizontal .rm-board-header { flex: 0 0 290px; }
+  .rm-classic .horizontal .rm-goal { width: 100%; }
+  .rm-classic .horizontal .rm-levels {
+    flex: 1;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-evenly;
+    gap: 55px;
+    min-width: min-content;
+  }
+  .rm-classic .horizontal .level {
+    flex: 1 1 240px;
+    min-width: 220px;
+    max-width: 340px;
+    padding: 0;
+  }
+  .rm-classic .rm-board.horizontal .grid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .rm-classic .rm-board.chain-horizontal,
+  .rm-classic .chain-horizontal .rm-levels { gap: 24px; }
+  .rm-classic .chain-horizontal .rm-board-header { flex-basis: 220px; }
+  .rm-classic .chain-horizontal .level { flex-basis: 190px; min-width: 155px; max-width: none; }
+  .rm-classic .chain-horizontal .track { --card-inset: .625rem; }
+  .rm-classic .chain-horizontal .track-title { display: block; font-size: .84rem; }
+  .rm-classic .chain-horizontal .target-badge { display: block; width: fit-content; margin-top: .25rem; }
+  .rm-classic .chain-horizontal :is(.goal-main, .rm-goal > strong) { padding: .75rem; font-size: .95rem; }
+}
+@media (max-width: 900px) {
+  .rm-classic .focus-copy { flex-basis: 100%; }
+  .rm-classic .focus-inner { gap: .5rem; }
+  .rm-classic .grid.count-3 { grid-template-columns: repeat(2, minmax(0, 360px)); }
+}
+@media (max-width: 640px) {
+  .rm-classic .rm-direction { display: none; }
+  .rm-classic .rm-filters { flex: 1; }
+  .rm-classic .rm-filters select { min-height: 2.5rem; }
+  .rm-classic .map-programs {
+    order: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .rm-classic .map-programs button { justify-content: start; padding-inline: .45rem; }
+  .rm-classic .program-name { min-width: 0; overflow-wrap: anywhere; }
+  .rm-classic .map-programs [aria-pressed="true"]::after { margin-inline-start: auto; }
+  .rm-classic .rm-classic-tools button { min-height: 2.5rem; }
+  .rm-classic .rm-board { padding: 20px 14px 16px; }
+  .rm-classic .level { padding: 6px 0 34px; }
+  .rm-classic .level .grid { grid-template-columns: minmax(0, 1fr); }
+  .rm-classic .track { --card-inset: .85rem; }
+  .rm-classic :is(.goal-main, .rm-goal > strong) { font-size: .98rem; padding: .625rem; }
+  .rm-classic .rm-focusbar {
+    order: 2;
+    top: auto;
+    bottom: max(.45rem, env(safe-area-inset-bottom));
+    margin-top: .7rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    box-shadow: 0 10px 26px #0c191366;
+  }
+  :root[data-theme="light"] .rm-classic .rm-focusbar { box-shadow: var(--shadow-2); }
+  .rm-classic .focus-inner { padding: .6rem .75rem; }
+  .rm-classic .flowline { font-size: .78rem; }
+  .rm-classic .focus-actions { width: 100%; }
+  .rm-classic .focus-actions button { font-size: .78rem; padding: .45rem .55rem; }
+  .rm-classic .focus-actions button.primary { flex: 1 0 auto; }
+}

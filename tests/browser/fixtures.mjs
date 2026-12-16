@@ -62,7 +62,7 @@ export const overview = {
 }
 // The public graph includes a core lemma outside the route directory and an
 // input published on another desk. Serve real hashed gzip files to the browser.
-export async function mockAtlas(page, { descriptor = 'atlas', scale = 1 } = {}) {
+export async function mockAtlas(page, { descriptor = 'atlas', scale = 1, goal = false } = {}) {
   const route_counts = {
     prime: {
       foundation: { total: 10, verified: 5, open: 5, open_target: 1 },
@@ -90,6 +90,7 @@ export async function mockAtlas(page, { descriptor = 'atlas', scale = 1 } = {}) 
   input.depends_on = [core.id]
   const target = gaps.find((g) => g.program === 'foundation' && !g.proved)
   Object.assign(target, task, { depends_on: [input.id] })
+  if (goal) gaps.push({ id: 'main-goal', program: 'correlation', map_route: '__goal', depends_on: [task.id] })
   const tracks = [...overview.tracks, { id: 'extra', title: '关联路线', feeds: ['prime'] }]
   const counts = {
     ...overview.counts,

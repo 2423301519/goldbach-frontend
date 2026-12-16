@@ -29,7 +29,7 @@ export function branchPaths(ids, incoming) {
 
 // Keep ancestors and descendants separate so a shared input doesn't pull in
 // other branches. The real catalogue includes directed cycles.
-export function chainOf(model, id) {
+export function routeChains(model, id) {
   const visit = (field) => {
     const seen = new Set(),
       pending = [id]
@@ -41,7 +41,31 @@ export function chainOf(model, id) {
     }
     return seen
   }
-  return new Set([...visit('upstream'), ...visit('feeds')])
+  return { up: visit('upstream'), down: visit('feeds') }
+}
+
+export function chainOf(model, id) {
+  const { up, down } = routeChains(model, id)
+  return new Set([...up, ...down])
+}
+
+// The classic board counts levels back from the terminal routes. Keep
+// catalogue order when breaking cycles and assign levels before filtering.
+export function routeDepths(model) {
+  const depths = new Map()
+  const visiting = new Set()
+  function depth(id) {
+    if (depths.has(id)) return depths.get(id)
+    if (visiting.has(id)) return 0
+    visiting.add(id)
+    let value = 0
+    for (const next of model.byId.get(id).feeds) value = Math.max(value, 1 + depth(next))
+    visiting.delete(id)
+    depths.set(id, value)
+    return value
+  }
+  for (const { id } of model.tracks) depth(id)
+  return depths
 }
 
 // D3 mutates links and node positions. Never give it the live query objects.

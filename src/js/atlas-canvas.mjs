@@ -1,9 +1,12 @@
 import { select, zoom, zoomIdentity, easeCubicInOut } from 'd3'
 import { cameraAt, constrainCamera, maxZoom, restoreCamera, saveCamera, zoomCamera } from './atlas-camera.mjs'
 import { tr } from './config.mjs'
-import { findAtlasNode, previewTrace } from './atlas-layout.mjs'
+import { MAP_FLOW_SPEED } from './motion.mjs'
+import { findAtlasNode, previewTrace, routeAt, routeLabels } from './atlas-layout.mjs'
+import { backgroundPaths, flowPaths, isBridge } from './atlas-links.mjs'
 
 const tau = 2 * Math.PI
+
 // Read the CSS palette only when mounting or switching themes. The canvas
 // keeps its own raster caches, so a CSS change alone cannot recolour a frame.
 function atlasPalette(canvas) {
@@ -22,12 +25,14 @@ function atlasPalette(canvas) {
     focus: color('--atlas-focus'),
     glow: color('--atlas-glow'),
     wash: dark ? '#031714' : '#fffdf6',
+    edge: dark ? '#8ecbb8' : '#558676',
     sector: dark ? '#5bcba6' : '#3c9272',
     route: dark ? '#4ee1ac' : '#85bfa5',
-    edge: dark ? '#a4e9d5' : '#1e5a4a',
-    spark: dark ? '#fbfff0' : '#103c34',
     isolatedSize: dark ? 0.76 : 0.93,
     isolatedOpacity: dark ? 0.58 : 0.78,
+    stream: dark
+      ? { proved: '#52eac7', rest: '#ffd179', upstream: '#70dbff', downstream: '#ffc160' }
+      : { proved: '#109e86', rest: '#ce8729', upstream: '#2999ca', downstream: '#e49929' },
   }
 }
 
@@ -40,6 +45,75 @@ function halo(ctx, x, y, r, color, opacity) {
   ctx.fillStyle = g
   ctx.globalAlpha = opacity
   ctx.fillRect(x - r, y - r, r * 2, r * 2)
+}
+
+function curve(ctx, link) {
+  ctx.moveTo(link.a.x, link.a.y)
+  ctx.quadraticCurveTo(link.x, link.y, link.b.x, link.b.y)
+}
+
+function paintLabels(ctx, layout, camera, focus, matches, colors, badges) {
+  const { k, x, y } = camera
+  if (k < 7 && !focus) return
+  const bounds = focus ? layout.room : layout
+  const taken = badges.map(({ style }) => ({ x: style.left, y: style.top, w: style.maxWidth / 2 }))
+  ctx.save()
+  ctx.setTransform(ctx.canvas.width / layout.width, 0, 0, ctx.canvas.height / layout.height, 0, 0)
+  ctx.font = '550 13px system-ui, sans-serif'
+  ctx.lineJoin = 'round'
+  ctx.textAlign = 'center'
+  ctx.lineWidth = 5
+  ctx.strokeStyle = colors.paper
+  ctx.globalAlpha = 0.97
+  function label(node) {
+    const px = node.x * k + x,
+      py = node.y * k + y - 12
+    if (px < 0 || py < 15 || px > bounds.width || py > bounds.height - 5) return
+    const title = branchName(node)
+    if (!title) return
+    const t = short(title, /[\u4e00-\u9fff]/.test(title) ? 15 : 26)
+    const w = ctx.measureText(t).width / 2 + 8
+    if (!focus) {
+      const route = routeAt(layout, node.x, node.y)
+      if (route?.items.length > 1) {
+        const dx = Math.abs(px - camera.applyX(route.cx)) + w
+        const dy = Math.abs(py - camera.applyY(route.cy) - 4) + 10
+        if (Math.hypot(dx, dy) > route.radius * k) return
+      }
+    }
+    if (
+      px - w < 0 ||
+      px + w > bounds.width ||
+      taken.some((r) => Math.abs(r.x - px) < r.w + w && Math.abs(r.y - py) < 30)
+    )
+      return
+    ctx.strokeText(t, px, py)
+    ctx.fillText(t, px, py)
+    taken.push({ x: px, y: py, w })
+  }
+  const nodes = focus ? focus.nodes : matches || layout.graph.nodes
+  for (const n of nodes) {
+    if (taken.length >= badges.length + Math.max(4, Math.round(layout.width / 90))) break
+    if (focus && focus.nodes.size > 36 && n !== focus.node && k < 2) continue
+    if (!focus && n.spacing * k < 14) continue
+    ctx.fillStyle = focus?.node === n ? colors.rest : colors.ink
+    label(n)
+  }
+  ctx.restore()
+}
+
+// The conjecture is the only four-pointed star. Its core stays visible
+// on the static layer when motion is paused, reduced or off screen.
+function star(ctx, { x, y }, reach, color, opacity) {
+  ctx.fillStyle = color
+  ctx.globalAlpha = opacity
+  ctx.beginPath()
+  ctx.moveTo(x, y - reach)
+  ctx.quadraticCurveTo(x, y, x + reach, y)
+  ctx.quadraticCurveTo(x, y, x, y + reach)
+  ctx.quadraticCurveTo(x, y, x - reach, y)
+  ctx.quadraticCurveTo(x, y, x, y - reach)
+  ctx.fill()
 }
 
 function background(ctx, sector, k, colors) {
@@ -63,158 +137,102 @@ function background(ctx, sector, k, colors) {
   ctx.restore()
 }
 
-function curve(ctx, link) {
-  ctx.moveTo(link.a.x, link.a.y)
-  ctx.quadraticCurveTo(link.x, link.y, link.b.x, link.b.y)
+// Reserve the feathered edge for an individual route being inspected.
+function routeEdge(ctx, { cx, cy, radius }, scale) {
+  const feather = Math.min(radius * 0.32, 5 / scale)
+  return ctx.createRadialGradient(cx, cy, radius - feather, cx, cy, radius + feather * 0.4)
 }
 
-function paintLabels(ctx, layout, camera, focus, matches, colors) {
-  const { k, x, y } = camera
-  if (k < 1.01 && !focus) return
-  const bounds = focus ? layout.room : layout
-  const taken = []
-  ctx.save()
-  ctx.setTransform(ctx.canvas.width / layout.width, 0, 0, ctx.canvas.height / layout.height, 0, 0)
-  ctx.font = '550 13px system-ui, sans-serif'
-  ctx.lineJoin = 'round'
-  ctx.textAlign = 'center'
-  ctx.lineWidth = 5
-  ctx.strokeStyle = colors.paper
-  ctx.globalAlpha = 0.97
-  function label(node, title, dy) {
-    const px = node.x * k + x,
-      py = node.y * k + y + dy
-    if (px < 0 || py < 15 || px > bounds.width || py > bounds.height - 5) return
-    if (title === null && node.id) title = branchName(node)
-    if (!title) return
-    const t = short(title, /[\u4e00-\u9fff]/.test(title) ? 15 : 26)
-    const w = ctx.measureText(t).width / 2 + 8
-    if (
-      px - w < 0 ||
-      px + w > bounds.width ||
-      taken.some((r) => Math.abs(r.x - px) < r.w + w && Math.abs(r.y - py) < 30)
-    )
-      return
-    ctx.strokeText(t, px, py)
-    ctx.fillText(t, px, py)
-    taken.push({ x: px, y: py, w })
-  }
-  if (k < 7 && !focus) {
-    ctx.fillStyle = colors.ink
-    const routes = layout.sectors.flatMap((s) => s.routes).sort((a, b) => b.radius - a.radius)
-    for (const r of routes) {
-      if (taken.length >= Math.max(5, Math.round(layout.width / 78))) break
-      if (r.radius * k < 26 || (matches && !r.items.some((n) => matches.has(n)))) continue
-      label({ x: r.cx, y: r.cy }, r.title, 4)
-    }
-  } else {
-    const nodes = focus ? focus.nodes : matches || layout.graph.nodes
-    for (const n of nodes) {
-      if (!focus && taken.length > 25) break
-      if (focus && focus.nodes.size > 36 && n !== focus.node && k < 2) continue
-      ctx.fillStyle = focus?.node === n ? colors.rest : colors.ink
-      label(n, null, -12)
-    }
-  }
-  ctx.restore()
+function highlightRoute(ctx, route, scale, colors) {
+  const { cx, cy, radius } = route
+  const edge = colors.sector
+  const surface = routeEdge(ctx, route, scale)
+  surface.addColorStop(0, edge + '00')
+  surface.addColorStop(0.42, edge + '19')
+  surface.addColorStop(0.68, edge + (colors.dark ? '99' : '73'))
+  surface.addColorStop(1, edge + '00')
+  ctx.fillStyle = surface
+  ctx.globalAlpha = 1
+  const r = radius + 2 / scale
+  ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r)
 }
 
-// A static layer for the complete graph, a separate layer for travel along
-// edges. Pointer motion never re-renders thousands of React components.
+// The graph and its highlights are static. Only the gradient overlay moves.
 function paint(ctx, layout, camera, view, colors, previewScale = 0) {
-  const { width, height, sectors, links, graph } = layout
+  const { width, height, links, graph } = layout
   const { k, x, y } = camera
-  const { focus, matches, edges } = view
+  const { focus, matches, edges, highlight } = view
   ctx.clearRect(0, 0, width, height)
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(k, k)
   const inView = (n) =>
-    n.x * k + x >= -20 && n.x * k + x <= width + 20 && n.y * k + y >= -20 && n.y * k + y <= height + 20
+    n.x * k + x >= -24 && n.x * k + x <= width + 24 && n.y * k + y >= -24 && n.y * k + y <= height + 24
+  // Size the cached drag preview for the destination scale.
+  const scale = previewScale || k
   const active = focus?.nodes || matches
   const emphasis = []
-  const flowing = []
-  if (k < 3) for (const s of sectors) background(ctx, s, k, colors)
-  for (const s of sectors)
-    for (const r of s.routes) {
-      if (r.items.length < 6 || !inView({ x: r.cx, y: r.cy })) continue
-      halo(ctx, r.cx, r.cy, r.radius * 1.6, colors.route, active || k > 5 ? 0.026 : 0.13)
-    }
-  if (edges) {
-    ctx.strokeStyle = colors.edge
-    ctx.lineWidth = 0.65 / k
-    ctx.globalAlpha = active ? 0.022 : Math.min(0.135, 0.044 * Math.sqrt(k))
-    ctx.beginPath()
-    for (const l of links) {
-      if (
-        (l.a.x * k + x < 0 && l.b.x * k + x < 0) ||
-        (l.a.y * k + y < 0 && l.b.y * k + y < 0) ||
-        (l.a.x * k + x > width && l.b.x * k + x > width) ||
-        (l.a.y * k + y > height && l.b.y * k + y > height)
-      )
-        continue
-      if (
-        focus &&
-        (l.a === focus.node ||
-          l.b === focus.node ||
-          (view.deep && focus.nodes.has(l.a) && focus.nodes.has(l.b)))
-      ) {
-        emphasis.push(l)
-      } else {
-        curve(ctx, l)
-        if (!focus && (!matches || (matches.has(l.a) && matches.has(l.b))) && l.length * k > 30)
-          flowing.push(l)
-      }
-    }
-    ctx.stroke()
-    // Bring out a few long, real inter-area links against the dense local mesh.
-    if (!active && k < 2.8) {
-      ctx.lineWidth = 0.83 / k
-      ctx.globalAlpha = 0.25
-      const bridges = flowing.filter((l) => l.a.field !== l.b.field)
-      const step = Math.max(1, Math.ceil(bridges.length / (width < 720 ? 14 : 38)))
-      for (let i = 0; i < bridges.length; i += step) {
-        ctx.strokeStyle = i % 3 ? colors.proved : colors.rest
-        ctx.beginPath()
-        curve(ctx, bridges[i])
-        ctx.stroke()
-      }
-    }
-    for (const l of emphasis) {
-      const isDirect = l.a === focus.node || l.b === focus.node
-      ctx.strokeStyle = focus.before.has(l.a) && l.a !== focus.node ? colors.upstream : colors.downstream
-      ctx.globalAlpha = isDirect ? 0.82 : 0.36
-      ctx.lineWidth = (isDirect && emphasis.length < 36 ? 1.55 : 1) / k
-      ctx.beginPath()
-      curve(ctx, l)
-      ctx.stroke()
-      if (isDirect && emphasis.length < 40 && l.length * k > 26) {
-        const a = Math.atan2(l.b.y - l.y, l.b.x - l.x)
-        ctx.save()
-        ctx.translate(l.b.x, l.b.y)
-        ctx.rotate(a)
-        ctx.beginPath()
-        ctx.moveTo(-14 / k, -3 / k)
-        ctx.lineTo(-7 / k, 0)
-        ctx.lineTo(-14 / k, 3 / k)
-        ctx.stroke()
-        ctx.restore()
-      }
-    }
+  let flowing = []
+  if (scale < 3) for (const sector of layout.sectors) background(ctx, sector, scale, colors)
+  for (const route of layout.routes) {
+    const { cx, cy, radius, field, items } = route
+    if (items.length < 6 || !inView({ x: cx, y: cy })) continue
+    const dim = active || scale > 5 || (highlight && field !== highlight)
+    halo(ctx, cx, cy, radius * 1.6, colors.route, dim ? 0.026 : 0.13)
   }
-  // The cached region is wider than the screen. Size markers for the
-  // on-screen scale, so they don't jump in size when a drag ends.
-  const sizeScale = previewScale || k
+  if (focus) {
+    const route = routeAt(layout, focus.node.x, focus.node.y)
+    if (route?.items.length > 1) highlightRoute(ctx, route, scale, colors)
+  }
+  if (edges) {
+    for (const l of links) {
+      if (focus) {
+        const direct = l.a === focus.node || l.b === focus.node
+        if (direct || (view.deep && focus.nodes.has(l.a) && focus.nodes.has(l.b))) {
+          const tone = focus.before.has(l.a) && l.a !== focus.node ? 'upstream' : 'downstream'
+          emphasis.push({ link: l, tone, direct })
+        }
+      } else {
+        // Avoid a web of unrelated lines crossing an enlarged viewport.
+        // Hover and pinned paths still extend to off-screen neighbours.
+        if (!inView(l.a) || !inView(l.b)) continue
+        if (matches && (!matches.has(l.a) || !matches.has(l.b))) continue
+        if (highlight && (l.a.field !== highlight || l.b.field !== highlight)) continue
+        flowing.push({ link: l, tone: l.a.state === 'rest' ? 'rest' : 'proved' })
+      }
+    }
+    if (flowing.length) {
+      flowing = backgroundPaths(flowing, width)
+      ctx.strokeStyle = colors.edge
+      // Batch each layer so overlapping paths don't pile up into dark knots.
+      const bridgeAlpha = width < 720 ? 0.22 : 0.29
+      const localAlpha = flowing.length > 40 ? 0.22 : 0.35
+      for (const cross of [false, true]) {
+        ctx.lineWidth = (cross ? 0.85 : 0.9) / k
+        ctx.globalAlpha = cross ? bridgeAlpha : localAlpha
+        ctx.beginPath()
+        for (const path of flowing) if (isBridge(path) === cross) curve(ctx, path.link)
+        ctx.stroke()
+      }
+    }
+    if (emphasis.length) traceLinks(ctx, emphasis, k, colors, false)
+  }
+  let starRadius = 0
   for (const n of graph.nodes) {
     if (!inView(n) || (view.linkedOnly && !n.linked)) continue
-    const on = !active || active.has(n)
+    const on = (!active || active.has(n)) && (!highlight || n.field === highlight)
     const color = colors[n.state]
-    const isolated = !active && !n.linked && sizeScale < 2
-    const r = Math.min(5.8, n.size * sizeScale ** 0.78 * (isolated ? colors.isolatedSize : 1)) / sizeScale
-    const radius = active && on && active.size < 160 ? Math.max(r, (focus ? 2.7 : 2.25) / sizeScale) : r
-    if (
+    const isolated = !active && !n.linked && scale < 2
+    const r = Math.min(5.8, n.size * scale ** 0.78 * (isolated ? colors.isolatedSize : 1)) / scale
+    let radius = active && on && active.size < 160 ? Math.max(r, (focus ? 2.7 : 2.25) / scale) : r
+    const goal = n === graph.goal && on
+    if (goal) {
+      radius = Math.min(5.8, 3.2 * scale ** 0.4) / scale
+      starRadius = radius
+      halo(ctx, n.x, n.y, radius * 6, colors.glow, 0.48)
+    } else if (
       on &&
-      ((n.input.length + n.output.length >= 6 && sizeScale < 8) ||
+      ((n.input.length + n.output.length >= 6 && scale < 8) ||
         (focus && focus.nodes.size < 160) ||
         (matches && matches.size <= 100))
     ) {
@@ -226,32 +244,41 @@ function paint(ctx, layout, camera, view, colors, previewScale = 0) {
     ctx.beginPath()
     ctx.arc(n.x, n.y, radius, 0, tau)
     ctx.fill()
-    if (on && ((focus && focus.nodes.size < 48) || sizeScale > 4)) {
+    if (goal) {
+      star(ctx, n, radius * 2.7, colors.rest, 1)
+      star(ctx, n, radius * 0.95, colors.dark ? '#fffdf1' : '#ffdd83', 1)
+    } else if (on && ((focus && focus.nodes.size < 48) || scale > 4)) {
       ctx.globalAlpha = 0.65
       ctx.strokeStyle = color
-      ctx.lineWidth = 0.75 / sizeScale
+      ctx.lineWidth = 0.75 / scale
       ctx.beginPath()
-      ctx.arc(n.x, n.y, radius + 2 / sizeScale, 0, tau)
+      ctx.arc(n.x, n.y, radius + 2 / scale, 0, tau)
       ctx.stroke()
     }
   }
-  if (focus) paintOrigin(ctx, focus.node, sizeScale, colors)
   if (focus) {
+    paintOrigin(ctx, focus.node, scale, colors)
     ctx.strokeStyle = colors.focus
-    ctx.lineWidth = 1.5 / sizeScale
+    ctx.lineWidth = 1.5 / scale
     ctx.globalAlpha = 1
     ctx.beginPath()
-    ctx.arc(focus.node.x, focus.node.y, 12 / sizeScale, 0, tau)
+    ctx.arc(focus.node.x, focus.node.y, 12 / scale, 0, tau)
     ctx.stroke()
   }
   ctx.globalAlpha = 1
-  if (!previewScale) paintLabels(ctx, layout, camera, focus, matches, colors)
+  const badges = !previewScale && routeLabels(layout, camera, view)
+  if (!previewScale) paintLabels(ctx, layout, camera, focus, matches, colors, badges)
   ctx.restore()
   if (previewScale) return
-  // Moving lights follow actual dependencies, including cross-field links.
-  const paths = focus ? emphasis : flowing
-  const stride = Math.max(1, Math.ceil(paths.length / (width < 720 ? 26 : focus ? 48 : 72)))
-  return paths.filter((l, i) => !(i % stride))
+  // Original propositions and cuts are clickable but never part of the
+  // dependency traversal. Only add them to the hit targets for this frame.
+  let targets = active
+  if (focus) {
+    const { node } = focus
+    if (node.origin) targets = new Set([...targets, node.origin])
+    else if (!node.linked && node.cuts?.length) targets = new Set([...targets, ...node.cuts])
+  }
+  return { targets, badges, starRadius, lights: flowPaths(focus ? emphasis : flowing, k, width, focus) }
 }
 
 // Prefer the side covering the fewest neighbours. Never cover the pointer.
@@ -370,6 +397,35 @@ function arrowAt(ctx, link, t, k, size) {
   ctx.restore()
 }
 
+// Stroke each direction and depth in one pass so coincident dependencies
+// don't accumulate into a solid wedge at a heavily cited lemma.
+function traceLinks(ctx, paths, k, colors, hover) {
+  const busy = paths.length > 44
+  for (const direct of [false, true]) {
+    for (const tone of ['upstream', 'downstream']) {
+      const group = paths.filter((p) => p.direct === direct && p.tone === tone)
+      if (!group.length) continue
+      ctx.strokeStyle = colors[tone]
+      ctx.fillStyle = colors[tone]
+      ctx.beginPath()
+      for (const { link } of group) curve(ctx, link)
+      if (direct && hover && !busy) {
+        ctx.lineWidth = 7 / k
+        ctx.globalAlpha = 0.1
+        ctx.stroke()
+      }
+      ctx.lineWidth = (direct && !busy ? (hover ? 2 : 1.6) : 1) / k
+      ctx.globalAlpha = direct ? (busy ? 0.62 : 0.86) : busy ? 0.16 : 0.46
+      ctx.stroke()
+      if (group.length > 16 || (!direct && (busy || !hover))) continue
+      for (const { link } of group) {
+        const length = link.length * k
+        if (length > 34) arrowAt(ctx, link, hover ? 0.62 : 1 - 10 / length, k, direct ? 5 : 4)
+      }
+    }
+  }
+}
+
 function sourceLine(ctx, from, to, k, color) {
   ctx.save()
   ctx.setLineDash([5 / k, 5 / k])
@@ -396,9 +452,9 @@ function paintOrigin(ctx, node, k, colors) {
   }
 }
 
-function mark(ctx, n, k, color, r, outline) {
+function mark(ctx, n, k, color, r, outline, opacity = 1) {
   if (outline) halo(ctx, n.x, n.y, (r + 12) / k, color, 0.46)
-  ctx.globalAlpha = 1
+  ctx.globalAlpha = opacity
   ctx.beginPath()
   ctx.arc(n.x, n.y, r / k, 0, tau)
   ctx.fillStyle = color
@@ -415,43 +471,28 @@ function mark(ctx, n, k, color, r, outline) {
   }
 }
 
-// Cache the glow, depth hierarchy and direction arrows once per hover. Only
-// the small light trails need animation, including for very long proof chains.
+// Cache the preview once per hover, even for very long proof chains.
 function paintPreview(ctx, layout, camera, focus, colors) {
   const { k, x, y } = camera
-  const { node, paths, before, after } = focus
-  const busy = paths.length > 70
+  const { node, paths, before, after, group } = focus
+  const busy = paths.length > 44
   ctx.clearRect(0, 0, layout.width, layout.height)
   ctx.save()
   ctx.fillStyle = colors.wash
   ctx.globalAlpha = node.linked || node.origin || node.cuts?.length ? 0.8 : 0.48
-  ctx.fillRect(0, 0, layout.width, layout.height)
   ctx.translate(x, y)
   ctx.scale(k, k)
-  paintOrigin(ctx, node, k, colors)
-  // A dimmer mesh behind the solid immediate arcs preserves multi-hop context.
-  for (const direct of [false, true]) {
-    for (const { link, side, depth } of paths) {
-      if (direct !== (depth === 0)) continue
-      const color = side === 'before' ? colors.upstream : colors.downstream
-      ctx.strokeStyle = color
-      ctx.fillStyle = color
-      ctx.beginPath()
-      curve(ctx, link)
-      if (direct && !busy) {
-        ctx.lineWidth = 7 / k
-        ctx.globalAlpha = 0.135
-        ctx.stroke()
-      }
-      ctx.lineWidth = (direct ? (busy ? 1.35 : 2.25) : busy ? 0.85 : 1.35) / k
-      ctx.globalAlpha = direct ? 0.97 : busy ? 0.25 : 0.68
-      ctx.stroke()
-      if (link.length * k > 34 && (direct || !busy)) {
-        ctx.globalAlpha = direct ? 1 : 0.85
-        arrowAt(ctx, link, 0.62, k, direct ? 6 : 4.5)
-      }
-    }
+  // Leave the local route visible underneath the dependency preview.
+  if (group) {
+    const wash = routeEdge(ctx, group, k)
+    wash.addColorStop(0, colors.wash + '80')
+    wash.addColorStop(1, colors.wash)
+    ctx.fillStyle = wash
   }
+  ctx.fillRect(-x / k, -y / k, layout.width / k, layout.height / k)
+  if (group) highlightRoute(ctx, group, k, colors)
+  paintOrigin(ctx, node, k, colors)
+  traceLinks(ctx, paths, k, colors, true)
   for (const [depths, color] of [
     [before, colors.upstream],
     [after, colors.downstream],
@@ -465,6 +506,7 @@ function paintPreview(ctx, layout, camera, focus, colors) {
         color,
         depth === 1 ? (busy ? 3.2 : 4.6) : busy ? 1.85 : 3.1,
         depth === 1 && !busy ? colors.paper : null,
+        busy && depth > 1 ? 0.4 : 1,
       )
     }
   }
@@ -474,7 +516,7 @@ function paintPreview(ctx, layout, camera, focus, colors) {
   return labelBranches(ctx, layout, camera, focus, colors)
 }
 
-// The same glow colours recur on every frame. Rasterize each only once.
+// Reuse one soft brush per tint across the whole catalogue.
 const glows = new Map()
 function glow(ctx, x, y, radius, color, alpha) {
   if (!glows.has(color)) {
@@ -487,56 +529,69 @@ function glow(ctx, x, y, radius, color, alpha) {
   ctx.drawImage(glows.get(color), x - radius, y - radius, radius * 2, radius * 2)
 }
 
-function sparks(ctx, layout, paths, camera, time, highlight, preview, colors) {
+// The control point is offset perpendicular to the chord. Projecting the
+// gradient onto that chord gives the exact Bézier parameter, even on bends.
+function paintMotion(ctx, layout, paths, camera, time, highlight, labels, colors, starRadius) {
   const { width, height } = layout
   const { k, x, y } = camera
   ctx.clearRect(0, 0, width, height)
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(k, k)
-  // Keep travelling lights behind the text of callouts.
-  if (preview?.length) {
+  if (labels?.length) {
     ctx.beginPath()
     ctx.rect(-x / k, -y / k, width / k, height / k)
-    for (const box of preview) ctx.rect((box.x - x) / k, (box.y - y - 15) / k, box.w / k, 30 / k)
+    for (const box of labels) ctx.rect((box.x - x) / k, (box.y - y - 15) / k, box.w / k, 30 / k)
     ctx.clip('evenodd')
   }
-  ctx.lineWidth = (highlight ? 2.5 : width < 720 ? 1.12 : 1.65) / k
-  ctx.lineCap = 'round'
-  paths.forEach((path, i) => {
-    const l = preview ? path.link : path
-    // A pulse travels towards the current node, then out along its descendants.
-    const t = preview
-      ? (time / 1750 + (i % 3) * 0.08 + (path.side === 'before' ? path.depth : -path.depth) * 0.23 + 10) % 1
-      : (time / (3200 + 191 * (i % 14)) + i * 0.61803) % 1
-    const point = (f) => [
-      (1 - f) ** 2 * l.a.x + 2 * (1 - f) * f * l.x + f * f * l.b.x,
-      (1 - f) ** 2 * l.a.y + 2 * (1 - f) * f * l.y + f * f * l.b.y,
-    ]
-    const [px, py] = point(t)
-    if (px * k + x < -10 || px * k + x > width + 10 || py * k + y < -10 || py * k + y > height + 10) return
-    const a = Math.sin(Math.PI * t)
-    const hue = preview
-      ? path.side === 'before'
-        ? colors.upstream
-        : colors.downstream
-      : i % 4
-        ? colors.proved
-        : colors.rest
-    glow(ctx, px, py, (preview ? 11 : 7) / k, hue, a * (preview ? 0.85 : 0.52))
-    ctx.strokeStyle = colors.spark
-    ctx.globalAlpha = a * 0.98
-    const tail = Math.min(0.11, (width < 720 ? 4 : 7) / (l.length * k))
+  paths.forEach(({ link, tone }, i) => {
+    const { a, b, length } = link
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    const span = Math.min(0.55, 210 / (length * k))
+    const period = ((highlight ? 2600 : 4000) + length * k * 4) / MAP_FLOW_SPEED
+    const t = ((time / period + i * 0.61803) % 1) * (1 + 2 * span) - span
+    const band = () =>
+      ctx.createLinearGradient(
+        a.x + (t - span) * dx,
+        a.y + (t - span) * dy,
+        a.x + (t + span) * dx,
+        a.y + (t + span) * dy,
+      )
+    const gradient = band()
+    const hue = colors.stream[tone]
+    gradient.addColorStop(0, hue + '00')
+    gradient.addColorStop(0.2, hue + '36')
+    gradient.addColorStop(0.46, hue + 'ec')
+    gradient.addColorStop(0.58, colors.dark ? '#f0fff9' : hue)
+    gradient.addColorStop(0.76, hue + '72')
+    gradient.addColorStop(1, hue + '00')
     ctx.beginPath()
-    ctx.moveTo(...point(Math.max(0, t - tail)))
-    ctx.lineTo(px, py)
+    curve(ctx, link)
+    ctx.strokeStyle = gradient
+    ctx.lineWidth = (highlight ? 5 : 3.5) / k
+    ctx.globalAlpha = colors.dark ? 0.16 : 0.12
     ctx.stroke()
-    ctx.beginPath()
-    ctx.globalAlpha = a * 0.32
-    ctx.moveTo(...point(Math.max(0, t - tail * 3)))
-    ctx.lineTo(px, py)
+    ctx.lineWidth = (highlight ? 1.7 : 1.2) / k
+    ctx.globalAlpha = highlight ? 1 : 0.85
     ctx.stroke()
+    if (!colors.dark) {
+      const glint = band()
+      glint.addColorStop(0.22, '#ffffff00')
+      glint.addColorStop(0.56, '#f3fff9')
+      glint.addColorStop(0.82, '#ffffff00')
+      ctx.strokeStyle = glint
+      ctx.lineWidth = 0.5 / k
+      ctx.stroke()
+    }
   })
+  if (starRadius) {
+    const goal = layout.graph.goal
+    const pulse = (0.5 - 0.5 * Math.cos((tau * time) / 2400)) ** 2
+    glow(ctx, goal.x, goal.y, starRadius * (4 + pulse * 3), colors.glow, 0.38 * pulse)
+    star(ctx, goal, starRadius * (2.7 + pulse * 0.8), colors.rest, pulse)
+    star(ctx, goal, starRadius * (0.95 + pulse * 0.85), '#fffcdd', pulse)
+  }
   ctx.restore()
 }
 
@@ -561,7 +616,7 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
   }
   const ctx = context(canvas)
   const traceLayer = context(trails)
-  // Only the small, moving lights need to be composited every frame.
+  // Animate the streams and the conjecture without repainting the catalogue.
   const fx = context(particles, Math.min(ratio, 1.25))
   const surface = select(canvas)
   let colors = atlasPalette(canvas)
@@ -569,17 +624,20 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
     destination,
     view = initial,
     lights = [],
+    starRadius = 0,
+    targets,
     frame,
     previous = 0,
     moving = false
   let pointed = null,
+    indicated = null,
     pendingNode,
     hoverTimer,
     labels = [],
     previewLights = []
   function tick(now) {
     if (now - previous >= 1000 / 35) {
-      sparks(
+      paintMotion(
         fx,
         layout,
         pointed ? previewLights : lights,
@@ -588,6 +646,7 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
         view.focus || pointed,
         pointed && labels,
         colors,
+        pointed ? 0 : starRadius,
       )
       previous = now
     }
@@ -599,24 +658,46 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
       frame = null
       fx.clearRect(0, 0, width, height)
     }
-    if (view.motion && !moving && (pointed ? previewLights : lights).length)
+    if (view.motion && !moving && (pointed ? previewLights.length : lights.length || starRadius))
       frame = requestAnimationFrame(tick)
   }
-  function pointAt(node) {
+  // Only touch the transparent foreground as the pointer crosses routes.
+  function indicate(route, force = false) {
+    if (!force && indicated === route) return
+    indicated = route
+    callbacks.route(route)
+    if (pointed) return
+    traceLayer.clearRect(0, 0, width, height)
+    if (!route) return
+    traceLayer.save()
+    traceLayer.translate(camera.x, camera.y)
+    traceLayer.scale(camera.k, camera.k)
+    highlightRoute(traceLayer, route, camera.k, colors)
+    traceLayer.restore()
+  }
+  function pointAt(node, route = null) {
     clearTimeout(hoverTimer)
     pendingNode = null
-    if ((pointed?.node ?? null) === node) return
+    if ((pointed?.node ?? null) === node) {
+      if (!node) indicate(route)
+      return
+    }
     if (node) {
       const trace = previewTrace(layout, node)
+      trace.group = indicated
+      trace.paths = trace.paths.map(({ link, side, depth }) => ({
+        link,
+        tone: side === 'before' ? 'upstream' : 'downstream',
+        direct: depth === 0,
+      }))
       trace.panel = choosePanel(layout, camera, trace)
       pointed = trace
       labels = paintPreview(traceLayer, layout, camera, trace, colors)
-      const stride = Math.max(1, Math.ceil(trace.paths.length / 72))
-      previewLights = trace.paths.filter((p, i) => i % stride === 0)
+      previewLights = flowPaths(trace.paths, camera.k, width, true)
       callbacks.hover({ ...trace, point: camera.apply([node.x, node.y]) })
     } else {
       pointed = null
-      traceLayer.clearRect(0, 0, width, height)
+      indicate(route, true)
       callbacks.hover(null)
     }
     syncLights()
@@ -640,7 +721,11 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
   function draw() {
     dirty = false
     overviewReady = camera.k === 1 && !camera.x && !camera.y
-    lights = paint(ctx, layout, camera, view, colors)
+    const scene = paint(ctx, layout, camera, view, colors)
+    callbacks.badges(scene.badges)
+    lights = scene.lights
+    starRadius = scene.starRadius
+    targets = scene.targets
     syncLights()
   }
   function renderCamera() {
@@ -715,6 +800,7 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
       return
     }
     if (pointed) labels = paintPreview(traceLayer, layout, camera, pointed, colors)
+    else if (indicated) indicate(indicated, true)
     draw()
   })
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
@@ -734,23 +820,30 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
       ((event.clientY - box.top) * height) / box.height,
     ]
   }
-  function pick(event) {
+  function pick(event, hover = false) {
     const [u, v] = eventPoint(event)
     const [x, y] = camera.invert([u, v])
-    const radius = (event.pointerType === 'touch' ? 18 : 10) / camera.k
-    return findAtlasNode(layout.tree, view, x, y, radius)
+    const radius =
+      (event.pointerType === 'touch'
+        ? 18
+        : hover
+          ? Math.min(9, Math.max(3, layout.spacing * camera.k * 0.4))
+          : 10) / camera.k
+    return findAtlasNode(layout.tree, dirty ? view : { matches: targets }, x, y, radius)
   }
   surface
     .on('pointermove.atlas', (e) => {
       if (moving || e.pointerType === 'touch' || e.buttons) return
-      const n = pick(e)
+      const n = pick(e, true)
       canvas.style.cursor = n ? 'pointer' : 'grab'
       // Small movements over the same lemma must not restart the timer.
       if (n && (n === pointed?.node || n === pendingNode)) return
-      pointAt(null)
+      const [x, y] = n ? [n.x, n.y] : camera.invert(eventPoint(e))
+      const route = !view.focus && !view.searching && routeAt(layout, x, y)
+      pointAt(null, route?.items.length > 1 && route.field !== 'external' ? route : null)
       if (n) {
         pendingNode = n
-        hoverTimer = setTimeout(() => pointAt(n), 75)
+        hoverTimer = setTimeout(() => pointAt(n), layout.spacing * camera.k < 14 ? 160 : 75)
       }
     })
     .on('pointerleave.atlas', () => pointAt(null))
@@ -788,6 +881,7 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
       if (
         !selectionChanged &&
         previous.edges === next.edges &&
+        previous.highlight === next.highlight &&
         previous.deep === next.deep &&
         previous.linkedOnly === next.linkedOnly
       ) {
@@ -822,9 +916,10 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
     reset() {
       fly(zoomIdentity)
     },
-    field(sector) {
-      const k = Math.max(1, Math.min(20, (0.45 * Math.min(width, height)) / sector.radius))
-      fly(constrainCamera(layout, null, cameraAt(sector.x, sector.y, k, width / 2, height / 2)))
+    indicate,
+    field({ x, y, radius }) {
+      const k = Math.max(1.5, Math.min(maxZoom, (0.47 * Math.min(width, height)) / radius))
+      fly(constrainCamera(layout, null, cameraAt(x, y, k, width / 2, height / 2)))
     },
     destroy() {
       themeObserver.disconnect()

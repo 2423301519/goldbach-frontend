@@ -233,6 +233,7 @@ function RoutePanel({ id, title, panel, counts, openGap }) {
 
 export function Research({ profile, query, map, children }) {
   const overview = query.data
+  const [mapMode, setMapMode] = useState(null)
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('lemma'))
   const [filters, setFilters] = useState({ q: '', state: 'all', program: '', page: 1 })
   const disclosure = useRef(null)
@@ -261,15 +262,20 @@ export function Research({ profile, query, map, children }) {
                 : tr('哥德巴赫研究地图', 'Goldbach research map')}
             </h2>
             <p>
-              {topic
+              {mapMode === 'classic'
                 ? tr(
-                    '选择一条路线，查看研究进展和引理的核验证据。',
-                    'Choose a route to explore its progress and proof evidence.',
+                    '选择路线卡片查看上下游关系，双击卡片或点「查看」进入引理列表。',
+                    'Select a card to highlight related routes. Double-click it or choose View to open the lemma list.',
                   )
-                : tr(
-                    '每个点是一条引理，光从前提流向结论。',
-                    'Each dot is a lemma. Light flows from a premise to the lemmas that use it.',
-                  )}
+                : topic || (mapMode && mapMode !== 'atlas')
+                  ? tr(
+                      '选择一条路线，查看研究进展和引理的核验证据。',
+                      'Choose a route to explore its progress and proof evidence.',
+                    )
+                  : tr(
+                      '每个点是一条引理，光从前提流向结论。',
+                      'Each dot is a lemma. Light flows from a premise to the lemmas that use it.',
+                    )}
             </p>
           </div>
           {!topic && (
@@ -286,6 +292,8 @@ export function Research({ profile, query, map, children }) {
         {overview ? (
           <Suspense fallback={<Loading />}>
             <MapBoard
+              mode={mapMode}
+              setMode={setMapMode}
               overview={overview}
               profile={profile}
               programs={programs}

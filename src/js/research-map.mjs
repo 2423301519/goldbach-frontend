@@ -570,6 +570,7 @@ export function createRouteView(root, { openGap, onFocus }) {
   })
 
   return {
+    enterTrack,
     update(next) {
       const first = !model
       model = next

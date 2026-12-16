@@ -914,6 +914,7 @@ test('the classic board and its cards follow the system theme and manual overrid
   await board.waitFor()
   async function check(theme) {
     await page.locator('html[data-theme="' + theme + '"]').waitFor()
+    await settleLayout(page)
     const values = await board.evaluate((root) =>
       [root, root.querySelector('.rm-goal'), root.querySelector('.track')].map((el) => {
         const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number)

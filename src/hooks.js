@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchPublicJson, loadTaskPage } from './js/api.mjs'
-import { lang, topic, OVERVIEW_MIN_INTERVAL } from './js/config.mjs'
+import { invalidateTasks, taskPageQuery } from './api/tasks.mjs'
+import { overviewQuery } from './api/overview'
+import { lang, topic } from './js/config.mjs'
 import { frontendData } from './js/frontend.mjs'
-import { mergeOverview } from './js/overview.mjs'
+
+function frontendKey(resource, params = {}) {
+  return ['frontend', resource, lang, params]
+}
 
 export function useFrontend(resource, params = {}) {
   return useQuery({
-    queryKey: ['frontend', resource, lang, params],
+    queryKey: frontendKey(resource, params),
     queryFn: ({ signal }) => frontendData(resource, params, signal),
     retry: false,
     staleTime: Infinity,
@@ -17,38 +21,29 @@ export function useFrontend(resource, params = {}) {
 
 export function useOverview(enabled = true) {
   const client = useQueryClient()
-  const queryKey = ['overview', topic, lang]
-  const result = useQuery({
-    queryKey,
-    enabled,
-    queryFn: async ({ signal }) => {
-      const previous = client.getQueryData(queryKey)
-      const params = new URLSearchParams({ lang })
-      const known = previous?.tracks_revision || previous?.catalogue_revision
-      if (known) params.set('known_tracks', known)
-      const next = await fetchPublicJson('api/overview?' + params, signal, 30000)
-      return mergeOverview(previous, next)
-    },
-    refetchInterval: 120000,
-    staleTime: OVERVIEW_MIN_INTERVAL,
-    refetchOnWindowFocus: true,
-  })
+  const result = useQuery({ ...overviewQuery(client), enabled })
   const revision = result.data?.catalogue_revision
-  const lastRevision = useRef()
+  const tracks = result.data?.tracks_revision
+  const previous = useRef()
   useEffect(() => {
-    if (!revision) return
-    if (lastRevision.current && lastRevision.current !== revision) window.location.reload()
-    lastRevision.current = revision
-  }, [revision])
+    if (!result.dataUpdatedAt || !enabled) return
+    const old = previous.current
+    previous.current = { revision, tracks, updatedAt: result.dataUpdatedAt }
+    if (!old || old.updatedAt === result.dataUpdatedAt) return
+    const key = frontendKey('desks/' + (topic || 'goldbach'))
+    const catalogueChanged = old.revision !== revision || old.tracks !== tracks
+    if (catalogueChanged || client.getQueryState(key)?.status === 'error') {
+      client.invalidateQueries({ queryKey: key })
+    }
+    // A release and a claim can cancel out in route totals. Only active
+    // observers refetch, including the map and any open task dialog.
+    invalidateTasks(client)
+  }, [client, enabled, revision, tracks, result.dataUpdatedAt])
   return result
 }
 
 export function useTaskPage(params, enabled = true) {
-  return useQuery({
-    queryKey: ['tasks', topic, lang, params],
-    enabled,
-    queryFn: ({ signal }) => loadTaskPage(params, signal),
-  })
+  return useQuery({ ...taskPageQuery(params), enabled })
 }
 
 export function useDebounced(value, delay = 250) {

@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sys
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
 import assets
@@ -108,7 +108,21 @@ def read(path, mime):
     return body
 
 
-def check(data):
+def check_catalogue(changes):
+    for path, expected in changes.items():
+        if expected is not None:
+            require(read(path, 'text/html') == expected, 'Wrong catalogue content on ' + path)
+            continue
+        try:
+            read(path, 'text/html')
+        except HTTPError as error:
+            if error.code not in (404, 410):
+                raise
+        else:
+            raise ValueError('Removed catalogue entry still public on ' + path)
+
+
+def check(data, changes=None):
     revision = data['revision']
     bundle = data['record']['bundle']
     base = cdn.HOST + '/' + assets.PREFIX + bundle + '/'
@@ -120,8 +134,13 @@ def check(data):
              and re.fullmatch('[a-z0-9-]{1,100}', r['slug'])]
     desk = 'twin-primes' if 'twin-primes' in slugs else next(iter(slugs), None)
     paths = list(PAGES) + ([f'/problems/{desk}/'] if desk else [])
+    pending = dict(changes or {})
     for path in paths:
-        page = read(path + '?lang=zh', 'text/html').decode()
+        url = path + '?lang=zh'
+        body = read(url, 'text/html')
+        if url in pending:
+            require(body == pending.pop(url), 'Wrong catalogue content on ' + url)
+        page = body.decode()
         require(f'name="frontend-revision" content="{revision}"' in page
                 and f'name="frontend-bundle" content="{bundle}"' in page
                 and prefs_path(data) in page and 'assets/site/staging/' not in page
@@ -129,6 +148,7 @@ def check(data):
         for ext in ('.css', '.js'):
             require(any(base + name in page for name in data['record']['files']
                         if name.startswith('assets/site-') and name.endswith(ext)), 'Missing entry asset')
+    check_catalogue(pending)
     require(read(prefs_path(data), 'text/javascript') == data['preferences'].encode(),
             'Preferences do not match the build')
     old = read('/?entry=legacy', 'text/html').decode()
@@ -137,11 +157,11 @@ def check(data):
     print(f'Live entry OK {revision} {bundle} ({len(paths)} pages, preferences, Web health and legacy)', flush=True)
 
 
-def wait(data, seconds):
+def wait(data, seconds, changes=None):
     deadline = time.monotonic() + seconds
     while True:
         try:
-            check(data)
+            check(data, changes)
             return
         except (URLError, OSError, ValueError, KeyError) as exc:
             if time.monotonic() >= deadline:

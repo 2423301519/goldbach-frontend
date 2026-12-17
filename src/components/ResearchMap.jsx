@@ -24,8 +24,10 @@ import {
   Orbit,
   Undo2,
 } from 'lucide-react'
-import { lang, locale, topic, tr } from '../js/config.mjs'
+import { lang, locale, strings, topic, tr } from '../js/config.mjs'
 import { filterRoutes, localize, researchMap } from '../js/overview.mjs'
+import { useQueryClient } from '@tanstack/react-query'
+import { mapQueries } from '../api/tasks.mjs'
 import { createRouteView } from '../js/research-map.mjs'
 import { LemmaAtlas } from './LemmaAtlas'
 import { MapDirections } from './MapDirections'
@@ -265,8 +267,7 @@ function LemmaMatches({ text, showMatches }) {
   const q = useDebounced(text)
   const query = useTaskPage({ q, limit: 3 }, !!q)
   if (!text || text !== q) return null
-  if (query.isError) return <Failure query={query} />
-  if (!query.data) return <Loading />
+  if (!query.data) return query.isError ? <Failure query={query} /> : <Loading />
   const { total, gaps } = query.data
   return (
     <div id="rm-search-results" className="rm-matches" aria-live="polite">
@@ -278,6 +279,7 @@ function LemmaMatches({ text, showMatches }) {
           <Formula>{localize(gap.plain_statement, lang) || gap.id}</Formula>
         </button>
       ))}
+      {query.isError && <Failure query={query} text={strings.stale} />}
       {total > gaps.length && (
         <button type="button" onClick={() => showMatches(q)}>
           {tr('查看全部匹配', 'See all matches')} →
@@ -451,8 +453,10 @@ export default function MapBoard({
     setPath(path.slice(0, -1))
   }
 
+  const client = useQueryClient()
   useEffect(() => {
     const graph = createRouteView(element.current, {
+      queries: mapQueries(client),
       openGap,
       onFocus: (id) => {
         setFull(false)
@@ -470,7 +474,7 @@ export default function MapBoard({
       graph.destroy()
       map.current = null
     }
-  }, [openGap, map, setMode])
+  }, [client, openGap, map, setMode])
   useEffect(() => {
     map.current.update(model)
   }, [model, map, openGap])

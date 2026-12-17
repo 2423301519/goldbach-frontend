@@ -1,3 +1,5 @@
+import { readDesk } from '../api/desk'
+import { ApiError, request } from '../api/http.mjs'
 import { lang } from './config.mjs'
 
 export function safeLink(url) {
@@ -19,23 +21,27 @@ export function formulaText(formula) {
 
 export async function frontendData(resource, params, signal) {
   const query = new URLSearchParams({ lang, ...params })
-  const response = await fetch('/api/frontend/' + resource + '?' + query, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    cache: resource === 'account' ? 'no-store' : 'default',
-    headers: { Accept: 'application/json' },
-  })
-  if (response.ok) return response.json()
-  const error = await response.json().catch(() => null)
-  // Old goldbach-web releases reply with an empty 404 for unknown API routes.
-  // Never fall back on a hidden desk, disabled feature, denial or service failure.
-  if (
-    import.meta.env.VITE_WEB_FRAGMENTS !== 'false' &&
-    response.status === 404 &&
-    error?.constructor === Object &&
-    Object.keys(error).length === 0
-  ) {
-    const { legacyData } = await import('./legacy.mjs')
-    return legacyData(resource, query, signal)
+  try {
+    const response = await request('/api/frontend/' + resource + '?' + query, {
+      signal,
+      timeout: 15000,
+      fallback: 'Frontend data unavailable',
+      cache: resource === 'account' ? 'no-store' : 'default',
+      headers: { Accept: 'application/json' },
+    })
+    const data = await response.json()
+    return resource.startsWith('desks/') ? readDesk(resource.slice('desks/'.length), data) : data
+  } catch (error) {
+    // Only an empty 404 from a pre-API Web may read the legacy HTML.
+    if (
+      import.meta.env.VITE_WEB_FRAGMENTS !== 'false' &&
+      error instanceof ApiError &&
+      error.status === 404 &&
+      error.emptyObject
+    ) {
+      const { legacyData } = await import('./legacy.mjs')
+      return legacyData(resource, query, signal)
+    }
+    throw error
   }
-  throw Object.assign(new Error(error?.error || 'Frontend data unavailable'), { status: response.status })
 }

@@ -145,7 +145,7 @@ export function bindPromptCopy(
   if (!button || !prompt) return
   const label = [...button.childNodes].map((node) => node.cloneNode(true))
   let reset
-  button.addEventListener('click', async () => {
+  async function copy() {
     try {
       await navigator.clipboard.writeText(prompt.textContent)
       if (trackKey) trackEvent(trackKey)
@@ -171,5 +171,10 @@ export function bindPromptCopy(
       selection.addRange(range)
       announcement.textContent = manualMessage
     }
-  })
+  }
+  button.addEventListener('click', copy)
+  return () => {
+    button.removeEventListener('click', copy)
+    window.clearTimeout(reset)
+  }
 }

@@ -63,7 +63,7 @@ function ThemeToggle() {
   )
 }
 
-export function Navigation({ desk, title, formula, showcase = false }) {
+export function Navigation({ desk, title, formula, showcase = false, rankings = true }) {
   const [open, setOpen] = useState(false)
   const other = tr('en', 'zh')
   const [href, setHref] = useState(location.href)
@@ -112,7 +112,7 @@ export function Navigation({ desk, title, formula, showcase = false }) {
               ) : (
                 <a href="#research-story">{tr('背景故事', 'Story')}</a>
               )}
-              <a href="#rankings">{tr('贡献榜', 'Leaderboard')}</a>
+              {rankings && <a href="#rankings">{tr('贡献榜', 'Leaderboard')}</a>}
               <a href="#community" data-spy-extra="records">
                 {tr('动态与日志', 'Activity & log')}
               </a>

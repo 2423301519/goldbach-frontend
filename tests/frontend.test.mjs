@@ -5,7 +5,8 @@ import { branchPaths, chainOf, layoutNetwork, routeDepths } from '../src/js/rout
 import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
 import { homePrompt, strings } from '../src/js/config.mjs'
-import { loadTaskDetail, invalidateTaskDetail } from '../src/js/api.mjs'
+import { QueryClient } from '@tanstack/react-query'
+import { taskQuery, taskPageQuery, mapQueries, invalidateTasks } from '../src/api/tasks.mjs'
 import { feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
 
 test('desk links preserve the requested lemma, language and graph state', () => {
@@ -171,12 +172,17 @@ test('task detail deduplicates in-flight requests, invalidates and retries error
     calls++
     return calls === 2 ? new Response('', { status: 503 }) : Response.json({ id: 'L-test' })
   })
-  const req = loadTaskDetail('L-test')
-  assert.equal(req, loadTaskDetail('L-test'))
-  assert.deepEqual(await req, { id: 'L-test' })
-  invalidateTaskDetail('L-test')
-  await assert.rejects(loadTaskDetail('L-test'))
-  await loadTaskDetail('L-test')
+  const client = new QueryClient()
+  t.after(() => client.clear())
+  const map = mapQueries(client)
+  const request = map.detail('L-test')
+  const concurrent = client.fetchQuery(taskQuery('L-test'))
+  assert.deepEqual(await request, { id: 'L-test' })
+  assert.equal(await concurrent, await request)
+  assert.equal(calls, 1)
+  await invalidateTasks(client, 'L-test')
+  await assert.rejects(client.fetchQuery({ ...taskQuery('L-test'), retry: false }))
+  await map.detail('L-test')
   assert.equal(calls, 3)
 })
 
@@ -202,4 +208,44 @@ test('rating summary badge and 100-char private feedback helpers normalize clean
   assert.equal(rated.shortText, '★ 4.6 (5)')
   assert.equal(normalizeFeedbackInput('  第一行\n\n第二行  '), '第一行 第二行')
   assert.equal(feedbackCharLength('字'.repeat(100)), 100)
+})
+
+test('map and list observers share one active task page and cancel only when both leave', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', (url, { signal }) => {
+    calls.push({ url, signal })
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+  })
+  const client = new QueryClient()
+  t.after(() => client.clear())
+  const source = mapQueries(client)
+  const cancelOne = source.watchPage({ page: 1, q: 'prime' }, assert.fail, assert.fail)
+  const cancelTwo = source.watchPage({ q: 'prime', page: 1 }, assert.fail, assert.fail)
+  assert.equal(calls.length, 1)
+  cancelOne()
+  assert.equal(calls[0].signal.aborted, false)
+  cancelTwo()
+  assert.equal(calls[0].signal.aborted, true)
+})
+
+test('invalid task responses do not overwrite the previous good snapshot', async (t) => {
+  const client = new QueryClient()
+  t.after(() => client.clear())
+  const page = taskPageQuery({ page: 1 })
+  const good = { page: 1, total: 1, gaps: [{ id: 'L-test' }] }
+  client.setQueryData(page.queryKey, good)
+  const bad = [
+    { gaps: [null], page: 1, total: 1 },
+    { ...good, page: 0 },
+    { ...good, total: -1 },
+  ]
+  t.mock.method(globalThis, 'fetch', async () => Response.json(bad.shift() || { id: 'L-another' }))
+  while (bad.length) {
+    await assert.rejects(client.fetchQuery({ ...page, staleTime: 0, retry: false }), /Invalid task page/)
+    assert.deepEqual(client.getQueryData(page.queryKey), good)
+  }
+  await assert.rejects(client.fetchQuery({ ...taskQuery('L-test'), retry: false }), /Invalid task detail/)
+  assert.throws(() => mergeOverview(null, { counts: {}, results: [] }), /Invalid overview/)
 })

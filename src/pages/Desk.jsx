@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { formulaText } from '../js/frontend.mjs'
-import { lang, topic, tr } from '../js/config.mjs'
+import { deskProfile } from '../features/desks/profile'
+import { ModuleBoundary } from '../components/ModuleBoundary'
+import { lang, strings, topic, tr } from '../js/config.mjs'
 import { renderMathIn } from '../js/latex.mjs'
 import { initClickTracker, initDesktopChrome, initPromptControls, initStageDialogs } from '../js/chrome.mjs'
 import { useFrontend, useInitialAnchor, useOverview, useTitle } from '../hooks'
@@ -16,61 +17,9 @@ import { Announcement } from '../content/News'
 import { Credits, ShareDialog } from '../content/Notices'
 import { Contribute } from '../content/Participation'
 import { Story } from '../content/Story'
+import { TwinPreview } from '../features/desks/TwinPreview'
 
-function deskProfile(desk) {
-  const programs = new Map()
-  const panels = new Map()
-  for (const route of desk?.routes ?? []) {
-    programs.set(route.id, route.title)
-    panels.set(route.id, {
-      description: route.description,
-      total: route.total + tr(' 题', ' tasks'),
-      meta: route.refutations?.join(' · '),
-      feeds: route.feeds.map((item) => ({ href: '#track-' + item.id, label: item.title })),
-    })
-  }
-  return {
-    ...desk,
-    formula: formulaText(desk?.formula),
-    programs,
-    panels,
-    prompt: import.meta.env.VITE_PUBLIC_SITE ? undefined : desk?.prompt || undefined,
-  }
-}
-
-function TwinPreview({ profile, site }) {
-  return (
-    <>
-      <Navigation title={profile.title} formula={profile.formula} />
-      <main className="shell problem-directory" id="main">
-        <span className="problem-formula">{profile.formula}</span>
-        <h1>{profile.title}</h1>
-        <p>
-          {profile.question} {profile.examples}
-        </p>
-        <section>
-          <h2>{profile.history}</h2>
-          <p>
-            {profile.chen}{' '}
-            <a href="https://doi.org/10.1142/9789812776600_0021">{tr('陈景润原论文', 'Chen’s paper')}</a>
-          </p>
-          <p>
-            {profile.zhang}{' '}
-            <a href="https://doi.org/10.4007/annals.2014.179.3.7">{tr('张益唐原论文', 'Zhang’s paper')}</a>
-          </p>
-        </section>
-        <section>
-          <h2>{profile.status}</h2>
-          <p>{profile.route}</p>
-          <a href="https://github.com/CGandGameEngineLearner/goldbach-proofs/pull/2388">{profile.proposal}</a>
-        </section>
-      </main>
-      <CommunityBand site={site} />
-    </>
-  )
-}
-
-function Board({ site, profile, query }) {
+function Board({ site, profile, query, desk }) {
   const graph = useRef(null)
   const { data, isError } = query
   useTitle(
@@ -94,15 +43,45 @@ function Board({ site, profile, query }) {
   useInitialAnchor(Boolean(data || isError))
   return (
     <>
-      <Navigation desk title={profile.title} formula={profile.formula} />
-      <Status data={data} site={site} prompt={profile.prompt} />
+      <Navigation desk title={profile.title} formula={profile.formula} rankings={profile.features.rankings} />
+      <ModuleBoundary version={data} retry={query.refetch}>
+        <Status data={data} site={site} prompt={profile.prompt} />
+      </ModuleBoundary>
       <main id="main" className="shell">
-        <Overview query={query} site={site} profile={profile} />
-        <Rankings prompt={profile.prompt} data={data?.desk} failed={isError} snapshot={query.dataUpdatedAt} />
-        {site?.donations && <Donations labels={site.donations} />}
+        {desk.data && desk.isError && (
+          <Failure
+            query={desk}
+            text={tr(
+              '研究台资料更新失败，当前显示上次加载的内容。',
+              'Showing the previous desk information because the refresh failed.',
+            )}
+          />
+        )}
+        <ModuleBoundary version={data} retry={query.refetch}>
+          <Overview query={query} site={site} profile={profile} />
+        </ModuleBoundary>
+        {profile.features.rankings && (
+          <ModuleBoundary
+            id="rankings"
+            version={data?.desk?.rankings}
+            retry={query.refetch}
+            label={strings.rankingsUnavailable}
+          >
+            <Rankings prompt={profile.prompt} data={data?.desk} failed={isError} query={query} />
+          </ModuleBoundary>
+        )}
+        {site?.donations && (
+          <ModuleBoundary id="donations" version={site.donations}>
+            <Donations labels={site.donations} />
+          </ModuleBoundary>
+        )}
         <Research profile={profile} query={query} map={graph}>
-          <Community desk={data?.desk} failed={isError} />
-          <Records latest={data?.results[0]} />
+          <ModuleBoundary id="community" version={data?.desk} retry={query.refetch}>
+            <Community desk={data?.desk} failed={isError} />
+          </ModuleBoundary>
+          <ModuleBoundary id="records" version={data?.results}>
+            <Records latest={data?.results[0]} />
+          </ModuleBoundary>
         </Research>
         {!topic && <Story />}
         <Contribute />
@@ -139,14 +118,14 @@ export default function Desk() {
   const site = useFrontend('site')
   const desk = useFrontend('desks/' + (topic || 'goldbach'))
   const profile = useMemo(() => deskProfile(desk.data), [desk.data])
-  const query = useOverview(!topic || (desk.isSuccess && !profile.preview))
+  const query = useOverview(!topic || (Boolean(desk.data) && desk.error?.status !== 404 && !profile.preview))
   if (topic && desk.isPending)
     return (
       <main className="shell page-state">
         <Loading />
       </main>
     )
-  if (topic && desk.isError)
+  if (topic && desk.isError && (!desk.data || desk.error.status === 404))
     return (
       <>
         <Navigation />
@@ -162,5 +141,5 @@ export default function Desk() {
       </>
     )
   if (profile.preview) return <TwinPreview profile={profile} site={site.data} />
-  return <Board site={site.data} profile={profile} query={query} />
+  return <Board site={site.data} profile={profile} query={query} desk={desk} />
 }

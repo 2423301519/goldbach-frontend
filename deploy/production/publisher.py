@@ -275,6 +275,8 @@ def poll():
     latest = [f"{r['id']}:{r.get('conclusion') or r['status']}" for r in runs if release_source(r)]
     print(f"Poll: {len(runs)} recent frontend runs, {len(active)} eligible, "
           f"latest release runs={latest[:3]}", flush=True)
+    if not active:
+        promote.refresh_catalogue(get)
     for run in active:
         process(run)
 

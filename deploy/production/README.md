@@ -43,3 +43,19 @@ python3 -m unittest discover -s deploy/production
 # 从 Actions 下载 production-<PR 号>-<资源 SHA-256> 中的 production.json 后
 python3 deploy/production/assets.py verify production.json --output readback.json
 ~~~
+
+## 公开研究台目录同步
+
+安装更新后的发布器后，下一次通过校验的 main 发布会保存该版本的入口清单。没有活跃发布任务时，定时器读取中英文公开目录。只有生成的 HTML 发生变化、两种语言的研究台集合一致且 Web 健康时，才会用当前版本的模板和资源重新生成入口。旧发布器留下的普通目录没有清单，定时器会跳过它。存在 `hold` 或代码版本已切换时，发布器会停止同步。
+
+`current` 和 `previous` 仍指向 `releases/<sha>-<run>-<attempt>`。只有新的 main 版本通过公网校验后，才会将 `previous` 更新为上个代码版本。每个新版本在 `releases/` 下用相对符号链接指向带页面摘要的同级目录。目录同步只原子替换这一层链接，保留两个代码版本指针。
+
+切换后逐一回读新增和变更的中英文页面，核对 HTML 全文，并确认已移除的入口返回 404 或 410。校验超时后立即恢复该版本上次的页面，并在 `releases/.failed-<sha>-<run>-<attempt>-<摘要>` 留下时间标记。同一版本的相同内容等待 30 分钟后再试。目录内容或代码版本改变时可立即尝试。校验成功会清除对应的失败标记。
+
+目录同步沿用现有的 `/api/frontend/problems` 和 `/health`，不会上传 CDN 对象，无需修改 Web 或 Nginx。宿主机上的发布器需要单独更新。管理台和镜像维持原有发布路径。
+
+### 降级发布器
+
+1. 暂停 `goldbach-frontend-assets.timer`，等待本轮 service 退出。
+2. 在 `/var/lib/goldbach-frontend-live` 下用 `readlink current` 和 `readlink previous` 核对代码版本路径。首次发布可以没有 `previous`。确认每条现有链接都能访问中英文入口，保留整条链接及其目标目录。
+3. 按独立部署步骤恢复同一版本的旧发布器文件，运行容器的 `--check` 后重新启用 timer。旧发布器仍可发布和回滚 main，公开目录将随下一次 main 发布更新。

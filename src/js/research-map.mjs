@@ -1,4 +1,4 @@
-import { loadDisclosure, loadTaskDetail, loadTaskPage } from './api.mjs'
+import { loadDisclosure } from './map-detail.mjs'
 import { PAGE_SIZE, lang, repository, strings, topic, tr } from './config.mjs'
 import { closedClaimLabel, element, reportLabel, routeDescription, runLink, taskHref } from './dom.mjs'
 import { cutEvidence, taskClaimMetrics } from './evidence.mjs'
@@ -7,7 +7,7 @@ import { assigned, challengeOnlySummary, hardFlagSummary, ratingSummaryBadge } f
 
 // The React map opens this hash-addressable lemma view. Its dependency rail
 // is measured after the rows and their mathematical expressions render.
-export function createRouteView(root, { openGap, onFocus }) {
+export function createRouteView(root, { queries, openGap, onFocus }) {
   const controller = new AbortController()
   const listen = (target, type, listener) =>
     target.addEventListener(type, listener, { signal: controller.signal })
@@ -16,7 +16,8 @@ export function createRouteView(root, { openGap, onFocus }) {
     model,
     trackData = null,
     trackPage = 1,
-    trackRequest = 0,
+    stopTrack,
+    staleNotice,
     trackSearchTimer,
     pendingFilter = 'all'
   function hasRoute(id) {
@@ -115,6 +116,7 @@ export function createRouteView(root, { openGap, onFocus }) {
     else renderRoute()
   }
   function renderRoute() {
+    stopTrack?.()
     let wasTrack = currentTrack
     let m = location.hash.match(/^#route=(.+)$/),
       id = m ? new URLSearchParams(location.hash.slice(1)).get('route') : null
@@ -237,38 +239,52 @@ export function createRouteView(root, { openGap, onFocus }) {
           : `<pre>${esc(g.statement || tr('未提供', 'Not provided'))}</pre>`
     return `<div class="detail-inline"><div class="detail-title"><b>${esc(g.id)}</b><span class="state ${status(g)}">● ${statusText(g)} ${esc(reportLabel(g))}</span><span class="role">${esc(roleName[g.role] || tr('命题', 'Statement'))}</span>${rowBadgesHtml(g)}<button type="button" class="open-detail-btn" data-open-gap="${esc(g.id)}">${tr('打开详情弹窗 ↗', 'Open detail modal ↗')}</button></div><p>${esc(g.plain_statement?.[lang] || tr('无中文说明', 'No statement available'))}</p>${g.brief?.[lang] ? `<p class="muted">${esc(g.brief[lang])}</p>` : ''}${taskClaimMetrics(g).outerHTML}<div class="related"><b>${tr('上游依赖：', 'Prerequisites: ')}</b>${links(g.depends_on || [])}<br><b>${tr('下游影响：', 'Supports: ')}</b>${links(parents)}</div><p class="muted">${tr('文件路径：', 'File: ')}${esc(g.file || tr('未指定', 'Not specified'))}</p><b>${tr('Lean 表述', 'Lean statement')}</b>${g.latest ? runLink(g.latest, strings.latestRun).outerHTML : ''}${refutationBadgeHtml(g)}${g.source && /^https?:\/\//i.test(g.source) ? ` <a href="${esc(g.source)}" rel="noopener noreferrer">${tr('阅读来源 ↗', 'Read source ↗')}</a>` : ''}${statementBlock}${cutEvidence(g).outerHTML}</div>`
   }
-  async function refreshTrack({ focus: task = null, preserve = false } = {}) {
+  function refreshTrack({ focus: task = null } = {}) {
     if (!currentTrack) return
-    const route = currentTrack
-    const request = ++trackRequest
-    const hadData = Boolean(trackData)
-    try {
-      const data = await loadTaskPage({
-        route,
+    stopTrack?.()
+    stopTrack = queries.watchPage(
+      {
+        route: currentTrack,
         page: trackPage,
         state: localFilter,
         q: localSearch.trim().slice(0, 500),
         ...(task ? { focus: task } : {}),
-      })
-      if (request !== trackRequest || route !== currentTrack) return
-
-      trackData = data
-      trackPage = data.page
-      G = new Map(data.gaps.map((gap) => [gap.id, gap]))
-      renderTrack()
-      if (!hadData && !preserve) root.querySelector('#back-overview')?.focus({ preventScroll: true })
-      if (task && !preserve)
-        root.querySelector(`[data-item="${CSS.escape(task)}"]`)?.scrollIntoView({ block: 'center' })
-    } catch {
-      if (request !== trackRequest || route !== currentTrack) return
-      if (hadData) return
-      trackData = null
-      const back = element('button', tr('返回研究地图', 'Back to research map'))
-      back.id = 'back-overview'
-      const retry = element('button', tr('重试', 'Retry'))
-      retry.onclick = () => refreshTrack({ focus: task })
-      root.querySelector('#map-route-view').replaceChildren(back, element('p', strings.failure), retry)
-    }
+      },
+      (data, retryPage) => {
+        staleNotice?.remove()
+        staleNotice = null
+        if (retryPage) {
+          staleNotice = element('div', strings.stale, 'load-error')
+          staleNotice.setAttribute('role', 'status')
+          const retry = element('button', tr('重试', 'Retry'))
+          retry.onclick = retryPage
+          staleNotice.append(retry)
+          // Don't recreate the expanded detail, input or its caret on failure.
+          if (trackData === data) {
+            root.querySelector('.backbar').append(staleNotice)
+            return
+          }
+        }
+        const first = !trackData
+        trackData = data
+        trackPage = data.page
+        G = new Map(data.gaps.map((gap) => [gap.id, gap]))
+        renderTrack()
+        if (first) root.querySelector('#back-overview')?.focus({ preventScroll: true })
+        if (task) {
+          root.querySelector(`[data-item="${CSS.escape(task)}"]`)?.scrollIntoView({ block: 'center' })
+          task = null
+        }
+      },
+      (retryPage) => {
+        trackData = null
+        const back = element('button', tr('返回研究地图', 'Back to research map'))
+        back.id = 'back-overview'
+        const retry = element('button', tr('重试', 'Retry'))
+        retry.onclick = retryPage
+        root.querySelector('#map-route-view').replaceChildren(back, element('p', strings.failure), retry)
+      },
+    )
   }
 
   function renderTrack() {
@@ -368,6 +384,7 @@ export function createRouteView(root, { openGap, onFocus }) {
           ${controls}
         </div>
         ${shown.length ? (indexMode && !hasDependencies ? `<div class="index-area">${expanded && shown.some((g) => g.id === expanded) ? `<div class="index-detail" data-item="${esc(expanded)}">${details(G.get(expanded))}</div>` : ''}<div class="index-grid">${chips}</div></div>` : `<div class="proof ${graph.hasEdges ? 'has-rail' : ''}">${graph.hasEdges ? `<div class="rail"><svg aria-label="${tr('路线内真实依赖关系', 'Dependencies within this route')}"></svg></div>` : ''}<div class="listing"><div class="table-head"><span>${tr('引理编号', 'Lemma ID')}</span><span>${tr('状态', 'Status')}</span><span>${tr('角色', 'Role')}</span><span>${tr('引理陈述', 'Statement')}</span><span>${tr('操作', 'Action')}</span></div><div class="items">${rows}</div></div></div>`) : `<p class="empty">${tr('没有匹配的命题；请选择全部或清除搜索。', 'No matches; clear the search or filters.')}</p>`}</section>`
+    if (staleNotice) root.querySelector('.backbar').append(staleNotice)
     if (focused) {
       const input = root.querySelector('#track-search')
       input.focus({ preventScroll: true })
@@ -381,7 +398,7 @@ export function createRouteView(root, { openGap, onFocus }) {
       const summary = G.get(expanded)
       loadDisclosure(
         detailTarget,
-        () => loadTaskDetail(summary.id),
+        () => queries.detail(summary.id),
         (detail) => {
           const parent = detailTarget.parentElement
           detailTarget.outerHTML = resolvedDetails({ ...summary, ...detail })
@@ -468,7 +485,7 @@ export function createRouteView(root, { openGap, onFocus }) {
   }
   async function jumpGap(id) {
     try {
-      const gap = G.get(id) || (await loadTaskDetail(id))
+      const gap = G.get(id) || (await queries.detail(id))
       if (!hasRoute(gap.map_route)) {
         openGap(id)
         return
@@ -480,7 +497,7 @@ export function createRouteView(root, { openGap, onFocus }) {
       localFilter = 'all'
       localSearch = ''
       expanded = id
-      await refreshTrack({ focus: id })
+      refreshTrack({ focus: id })
     } catch {
       openGap(id)
     }
@@ -553,7 +570,7 @@ export function createRouteView(root, { openGap, onFocus }) {
   function searchTrack(e) {
     if (e.target.id !== 'track-search') return
     clearTimeout(trackSearchTimer)
-    trackRequest++
+    stopTrack?.()
     if (e.type === 'compositionstart' || e.isComposing) return
     localSearch = e.target.value
     trackPage = 1
@@ -575,14 +592,14 @@ export function createRouteView(root, { openGap, onFocus }) {
       const first = !model
       model = next
       T = model.byId
-      if (first || (currentTrack && !hasRoute(currentTrack))) renderRoute()
-      else if (currentTrack && document.activeElement?.id !== 'track-search') refreshTrack({ preserve: true })
+      if (first) renderRoute()
+      else if (currentTrack && !hasRoute(currentTrack)) goOverview()
     },
     destroy() {
       controller.abort()
       observer?.disconnect()
       currentTrack = null
-      trackRequest++
+      stopTrack?.()
       for (const timer of [trackSearchTimer, enterTimer, expandTimer]) clearTimeout(timer)
     },
   }

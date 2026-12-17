@@ -278,7 +278,8 @@ function paint(ctx, layout, camera, view, colors, previewScale = 0) {
     if (node.origin) targets = new Set([...targets, node.origin])
     else if (!node.linked && node.cuts?.length) targets = new Set([...targets, ...node.cuts])
   }
-  return { targets, badges, starRadius, lights: flowPaths(focus ? emphasis : flowing, k, width, focus) }
+  // Keep pinned dependencies on the static layer, independent of the goal star.
+  return { targets, badges, starRadius, lights: focus ? [] : flowPaths(flowing, k, width, false) }
 }
 
 // Prefer the side covering the fewest neighbours. Never cover the pointer.
@@ -643,7 +644,7 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
         pointed ? previewLights : lights,
         camera,
         now,
-        view.focus || pointed,
+        pointed,
         pointed && labels,
         colors,
         pointed ? 0 : starRadius,
@@ -836,10 +837,12 @@ export function mountAtlas({ canvas, trails, particles, preview }, layout, initi
       if (moving || e.pointerType === 'touch' || e.buttons) return
       const n = pick(e, true)
       canvas.style.cursor = n ? 'pointer' : 'grab'
+      // Keep neighbours clickable without covering the pinned paths or search results.
+      if (view.focus || view.searching) return
       // Small movements over the same lemma must not restart the timer.
       if (n && (n === pointed?.node || n === pendingNode)) return
       const [x, y] = n ? [n.x, n.y] : camera.invert(eventPoint(e))
-      const route = !view.focus && !view.searching && routeAt(layout, x, y)
+      const route = routeAt(layout, x, y)
       pointAt(null, route?.items.length > 1 && route.field !== 'external' ? route : null)
       if (n) {
         pendingNode = n

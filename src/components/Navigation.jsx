@@ -97,7 +97,9 @@ export function Navigation({ desk, title, formula, showcase = false, rankings = 
                 p + q ?
               </span>
             )}
-            <span className="header-title">{topic ? title : tr('哥德巴赫研究台', 'Goldbach Research')}</span>
+            <span className="header-title" title={topic ? title : undefined}>
+              {topic ? title : tr('哥德巴赫研究台', 'Goldbach Research')}
+            </span>
           </a>
           {desk && (
             <nav

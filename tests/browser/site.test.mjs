@@ -1222,6 +1222,49 @@ test('desktop masthead keeps the site title and navigation on one line', async (
   }
 })
 
+test('long desk titles leave room for every desktop navigation link', async (t) => {
+  const titles = {
+    zh: '自引力物质的最稳形状（Thomas–Fermi–Choquard）',
+    en: 'The Lowest-Energy Shape of Self-Attracting Matter (Thomas–Fermi–Choquard)',
+  }
+  const { page } = await visit(t, '/problems/tfc/?lang=zh', 1280, (p) =>
+    p.route('**/api/frontend/desks/tfc?*', (route) => {
+      const lang = new URL(route.request().url()).searchParams.get('lang')
+      return route.fulfill({
+        json: { slug: 'tfc', title: titles[lang], formula: 'u + u^(q−1) = (I_α ∗ u^p) u^(p−1)' },
+      })
+    }),
+  )
+  for (const [lang, widths] of [
+    ['zh', [1241, 1280, 1366, 1440, 1551]],
+    ['en', [1541, 1600, 1760, 1920, 2400]],
+  ]) {
+    if (lang === 'en') await page.goto(base + '/problems/tfc/?lang=en')
+    const title = page.locator('.masthead .header-title').filter({ hasText: titles[lang] })
+    assert.equal(await title.getAttribute('title'), titles[lang])
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 })
+      await settleLayout(page)
+      const layout = await page.locator('.masthead-inner').evaluate((header) => {
+        const label = header.querySelector('.header-title')
+        const links = [...header.querySelectorAll('#site-nav a')]
+        return {
+          titleVisible:
+            label.clientWidth > 0 &&
+            label.getBoundingClientRect().right <= links[0].getBoundingClientRect().left,
+          oneRow: links.every((link) => link.offsetWidth > 0 && link.offsetTop === links[0].offsetTop),
+          fits: header.scrollWidth <= header.clientWidth + 1,
+        }
+      })
+      if (width === 1241 || width === 2400) {
+        assert.equal(await page.locator('.masthead .wordmark').isVisible(), width === 2400)
+      }
+      assert.deepEqual(layout, { titleVisible: true, oneRow: true, fits: true }, `${lang} ${width}`)
+    }
+  }
+})
+
 test('ratings navigation goes directly to the board and preserves language', async (t) => {
   const { page } = await visit(t, '/?lang=zh#top', 1366)
   const link = page.locator('#site-nav a').filter({ hasText: '题目评价' })

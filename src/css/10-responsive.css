@@ -320,7 +320,7 @@
   .lemma-detail-content { min-height:0; overflow:auto; overscroll-behavior:contain; }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1240px) {
   .masthead .navigation.expanded {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
     gap:.15rem .65rem; padding-block:.45rem 0; margin-top:.25rem; border-top:1px solid var(--line);

@@ -23,7 +23,7 @@ export function deskProfile(desk?: Desk) {
     programs.set(route.id, route.title)
     panels.set(route.id, {
       description: route.description,
-      total: route.total + tr(' 题', ' tasks'),
+      total: route.total + tr(' 题', route.total === 1 ? ' task' : ' tasks'),
       meta: route.refutations?.join(' · '),
       feeds: (route.feeds ?? []).map((item) => ({ href: '#track-' + item.id, label: item.title })),
     })

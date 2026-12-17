@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test, before, after } from 'node:test'
 import { loadEnv, preview } from 'vite'
 import { chromium } from 'playwright-core'
-import { atlasGraph, atlasLayout } from '../../src/js/atlas-layout.mjs'
+import { fitFocus } from '../../src/js/atlas-camera.mjs'
+import { atlasGraph, atlasLayout, traceAtlas } from '../../src/js/atlas-layout.mjs'
 import { mockAtlas, mockBackend, overview, task } from './fixtures.mjs'
 
 let server, browser, base
@@ -507,6 +508,13 @@ test('theme changes repaint the atlas in place and keep the focused lemma and zo
   assert.equal(fixture.transfers.length, 2)
 })
 
+async function layoutForCanvas(canvas, rows) {
+  const programs = new Map(rows.map(({ program }) => [program, program]))
+  const graph = atlasGraph(rows, programs, new Map())
+  const [width, height] = await canvas.evaluate((el) => [el.clientWidth, el.clientHeight])
+  return atlasLayout(graph, width, height)
+}
+
 test('hover shows both directions through indirect lemma dependencies even with reduced motion', async (t) => {
   let rows
   const { page, requests } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
@@ -515,10 +523,7 @@ test('hover shows both directions through indirect lemma dependencies even with 
   const canvas = page.locator('canvas.atlas-canvas')
   await canvas.waitFor()
   assert.equal(await page.locator('.rm-visual').getAttribute('data-motion'), 'false')
-  const programs = new Map(rows.map(({ program }) => [program, program]))
-  const graph = atlasGraph(rows, programs, new Map())
-  const [width, height] = await canvas.evaluate((el) => [el.clientWidth, el.clientHeight])
-  atlasLayout(graph, width, height)
+  const { graph } = await layoutForCanvas(canvas, rows)
   const point = (id) => {
     const { x, y } = graph.byId.get(id)
     return { x, y }
@@ -568,6 +573,65 @@ test('hover shows both directions through indirect lemma dependencies even with 
   assert.ok(!requests.some((url) => url.pathname === '/api/task'))
 })
 
+// Without a goal star, only the dependency streams paint this layer.
+function hasStreams() {
+  const el = document.querySelector('.atlas-sparks')
+  const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
+  return pixels.some((v) => v !== 0)
+}
+
+test('pinning a lemma hides dependency streams until the reader returns to the atlas', async (t) => {
+  let rows
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.clock.install()
+    rows = (await mockAtlas(p)).rows
+  })
+  const canvas = page.locator('.atlas-canvas')
+  await canvas.waitFor()
+  const layout = await layoutForCanvas(canvas, rows)
+  const node = layout.graph.byId.get('L-extra-grh-0')
+  const position = { x: node.x, y: node.y }
+  await canvas.hover({ position })
+  const preview = page.locator('.atlas-tooltip')
+  await preview.waitFor()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await preview.locator('.rm-flow animateTransform').first().waitFor({ state: 'attached' })
+  await page.waitForFunction(hasStreams)
+
+  await canvas.click({ position })
+  assert.equal(await page.locator('.atlas-detail code').textContent(), node.id)
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.atlas-preview').hidden &&
+      document.querySelector('.atlas-scale').textContent !== '100%',
+  )
+  await settleLayout(page)
+  assert.equal(await page.evaluate(hasStreams), false)
+  assert.equal(await page.locator('.atlas-detail .rm-flow').count(), 0)
+  assert.ok(await page.locator('.atlas-detail .atlas-flow path').count())
+
+  // Allow the hover delay to expire before clicking through to a neighbour.
+  const { target } = fitFocus(layout, traceAtlas(node, true))
+  const neighbour = node.input[0]
+  const next = { x: target.applyX(neighbour.x), y: target.applyY(neighbour.y) }
+  await canvas.hover({ position: next })
+  await page.clock.fastForward(250)
+  assert.equal(await preview.count(), 0)
+  assert.equal(await page.evaluate(hasStreams), false)
+  await canvas.click({ position: next })
+  await page.locator('.atlas-detail code').getByText(neighbour.id, { exact: true }).waitFor()
+  assert.equal(await page.locator('.atlas-detail .rm-flow').count(), 0)
+
+  await page.keyboard.press('Escape')
+  await page.locator('.atlas-detail').waitFor({ state: 'hidden' })
+  await page.waitForFunction(hasStreams)
+  await canvas.hover({ position })
+  await preview.locator('.rm-flow animateTransform').first().waitFor({ state: 'attached' })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await preview.locator('.rm-flow').first().waitFor({ state: 'detached' })
+  assert.ok(await preview.locator('.atlas-flow path').count())
+})
+
 test('the goal twinkles independently of links and stays visible with motion paused', async (t) => {
   let rows
   const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
@@ -578,9 +642,7 @@ test('the goal twinkles independently of links and stays visible with motion pau
   await canvas.waitFor()
   await page.locator('.rm-visual[data-motion=true]').waitFor()
   await page.getByRole('button', { name: '依赖连线', exact: true }).click()
-  const graph = atlasGraph(rows, new Map(rows.map(({ program }) => [program, program])), new Map())
-  const [width, height] = await canvas.evaluate((el) => [el.clientWidth, el.clientHeight])
-  atlasLayout(graph, width, height)
+  const { graph } = await layoutForCanvas(canvas, rows)
   const point = [graph.goal.x, graph.goal.y]
   // With the dependency layer switched off, only the goal can animate.
   await page.waitForFunction(([x, y]) => {
@@ -641,13 +703,7 @@ test('atlas reuses the base image during gestures and when pausing motion', asyn
   const clears = () => canvas.evaluate((el) => el.clears)
   await page.getByRole('button', { name: '暂停动效' }).click()
   await settleLayout(page)
-  assert.equal(
-    await overlay.evaluate((el) => {
-      const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
-      return pixels.some((v) => v !== 0)
-    }),
-    false,
-  )
+  assert.equal(await page.evaluate(hasStreams), false)
   await page.getByRole('button', { name: '开启动效' }).click()
   assert.equal(await clears(), 0)
   await page.getByRole('button', { name: '放大', exact: true }).click()
@@ -672,9 +728,7 @@ test('atlas reuses the base image during gestures and when pausing motion', asyn
   await page.locator('#rm-search').fill(task.id)
   await page.locator('#rm-search').press('Enter')
   assert.equal(await page.locator('.atlas-detail code').textContent(), task.id)
-  await page.locator('.atlas-detail .rm-flow animateTransform').first().waitFor({ state: 'attached' })
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.locator('.atlas-detail .rm-flow').first().waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.atlas-detail .rm-flow').count(), 0)
   assert.ok(await page.locator('.atlas-detail .atlas-flow path').count())
 })
 

@@ -182,7 +182,7 @@ function Matches({ matches, pick, clear }) {
 
 // The main plot keeps its spatial layout. This small, layered view
 // separates neighbours that project to the same few pixels or fall off screen.
-function FlowSide({ depths, upstream }) {
+function FlowSide({ depths, upstream, showFlow }) {
   const layers = []
   const points = new Map()
   for (const [n, depth] of depths) {
@@ -216,7 +216,7 @@ function FlowSide({ depths, upstream }) {
   return (
     <g className={upstream ? 'atlas-up' : 'atlas-down'} fill="none" stroke="currentColor">
       <path d={lines} opacity={links.length > 90 ? 0.31 : 0.68} strokeWidth={links.length > 90 ? 0.8 : 1.3} />
-      {links.length <= 90 && <MapFlow d={lines} x2={310} />}
+      {showFlow && links.length <= 90 && <MapFlow d={lines} x2={310} />}
       <path
         d={dots.join('')}
         strokeWidth={Math.max(3, Math.min(7, 104 / Math.max(...layers.map((l) => l.length))))}
@@ -226,7 +226,7 @@ function FlowSide({ depths, upstream }) {
   )
 }
 
-const PathDiagram = memo(function PathDiagram({ trace }) {
+const PathDiagram = memo(function PathDiagram({ trace, showFlow = false }) {
   const up = trace.before.size - 1,
     down = trace.after.size - 1
   return (
@@ -243,8 +243,8 @@ const PathDiagram = memo(function PathDiagram({ trace }) {
         </span>
       </div>
       <svg viewBox="0 0 310 88" aria-hidden="true">
-        <FlowSide depths={trace.before} upstream />
-        <FlowSide depths={trace.after} />
+        <FlowSide depths={trace.before} upstream showFlow={showFlow} />
+        <FlowSide depths={trace.after} showFlow={showFlow} />
         <circle cx="155" cy="44" r="10" fill="var(--atlas-surface)" stroke="var(--atlas-focus)" />
         <circle cx="155" cy="44" r="5" fill="var(--atlas-focus)" className="atlas-core" />
       </svg>
@@ -304,7 +304,7 @@ function Hover({ hover, field, width, height }) {
         <p>{clean(node.text || node.id)}</p>
         {node.linked ? (
           <>
-            <PathDiagram trace={hover} />
+            <PathDiagram trace={hover} showFlow />
             <div className="atlas-direct">
               <span className="atlas-up">
                 {tr('直接前提', 'Direct inputs')} {node.input.length}

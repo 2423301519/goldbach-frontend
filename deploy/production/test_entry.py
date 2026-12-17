@@ -122,8 +122,12 @@ class EntryTests(unittest.TestCase):
         return self.catalogues[url[-2:]]
 
     def test_idle_poll_syncs_catalogue_only_in_both_languages(self):
+        old = 'releases/' + 'b'*40 + '-12-1'
+        promote.pointer('current', old)
         self.activate(Mock())
-        original = os.readlink(self.root/'current')
+        release = os.readlink(self.root/'current')
+        self.assertRegex(release, r'^releases/[a-f0-9]{40}-[0-9]+-[0-9]+$')
+        original = (self.root/'current').resolve()
         with patch.object(publisher, 'api', return_value={'workflow_runs': []}), \
                 patch.object(publisher, 'get', side_effect=self.live_data), \
                 patch.object(entry, 'wait') as probe, patch.object(publisher, 'publish') as publish:
@@ -132,9 +136,9 @@ class EntryTests(unittest.TestCase):
             for lang in ('zh', 'en'):
                 self.catalogues[lang]['items'].append(dict(slug='legendre', title=f'New {lang}'))
             publisher.poll()
-            current = os.readlink(self.root/'current')
-            self.assertNotEqual(current, original)
-            self.assertEqual(os.readlink(self.root/'previous'), original)
+            self.assertNotEqual((self.root/'current').resolve(), original)
+            self.assertEqual(os.readlink(self.root/'current'), release)
+            self.assertEqual(os.readlink(self.root/'previous'), old)
             for lang in ('zh', 'en'):
                 html = (self.root/f'current/{lang}/problems/legendre/index.html').read_text()
                 self.assertIn(f'<title>New {lang}</title>', html)
@@ -149,11 +153,13 @@ class EntryTests(unittest.TestCase):
             publisher.poll()
             self.assertFalse((self.root/'current/zh/problems/twin-primes/index.html').exists())
             self.assertEqual(probe.call_count, 3)
+            self.assertEqual(os.readlink(self.root/'current'), release)
+            self.assertEqual(os.readlink(self.root/'previous'), old)
             publish.assert_not_called()
 
     def test_catalogue_sync_rejects_inconsistent_data_respects_hold_and_rolls_back(self):
         self.activate(Mock())
-        original = os.readlink(self.root/'current')
+        original = (self.root/'current').resolve()
         self.catalogues['en']['items'].append(dict(slug='new', title='New'))
         with self.assertRaisesRegex(ValueError, 'Catalogue changed'):
             promote.refresh_catalogue(self.live_data)
@@ -168,10 +174,62 @@ class EntryTests(unittest.TestCase):
         with patch.object(entry, 'wait', side_effect=ValueError('bad public entry')):
             with self.assertRaisesRegex(ValueError, 'bad public entry'):
                 promote.refresh_catalogue(self.live_data)
-        self.assertEqual(os.readlink(self.root/'current'), original)
+        self.assertEqual((self.root/'current').resolve(), original)
+        self.catalogues['zh']['items'][-1]['title'] = '更新'
         with patch.object(entry, 'wait'):
             promote.refresh_catalogue(self.live_data)
         self.assertTrue((self.root/'current/zh/problems/new/index.html').exists())
+
+    def test_failed_catalogue_waits_before_retry_without_touching_code_pointers(self):
+        old = 'releases/' + 'b'*40 + '-12-1'
+        promote.pointer('current', old)
+        self.activate(Mock())
+        release = os.readlink(self.root/'current')
+        original = (self.root/'current').resolve()
+        self.catalogues['en']['items'][0]['title'] = 'Updated'
+        with patch.object(entry, 'wait', side_effect=ValueError('stale HTML')):
+            with self.assertRaisesRegex(ValueError, 'stale HTML'):
+                promote.refresh_catalogue(self.live_data)
+        self.assertEqual((self.root/'current').resolve(), original)
+        self.assertEqual(os.readlink(self.root/'previous'), old)
+        now = promote.time.time()
+        with patch.object(promote.time, 'time', return_value=now + 1790), \
+                patch.object(promote, 'pointer') as switch, patch.object(entry, 'wait') as probe:
+            promote.refresh_catalogue(self.live_data)
+            switch.assert_not_called()
+            probe.assert_not_called()
+        with patch.object(promote.time, 'time', return_value=now + 1801), \
+                patch.object(entry, 'wait') as probe:
+            promote.refresh_catalogue(self.live_data)
+            probe.assert_called_once()
+        self.assertNotEqual((self.root/'current').resolve(), original)
+        self.assertEqual(os.readlink(self.root/'current'), release)
+        self.assertEqual(os.readlink(self.root/'previous'), old)
+
+    def test_main_after_catalogue_sync_only_advances_previous_on_success(self):
+        old = 'releases/' + 'b'*40 + '-12-1'
+        promote.pointer('current', old)
+        # Plain directories from the old publisher have no verified manifest.
+        (self.root/old).mkdir(parents=True)
+        promote.refresh_catalogue(Mock(side_effect=AssertionError))
+        self.activate(Mock())
+        release = os.readlink(self.root/'current')
+        self.catalogues['zh']['items'][0]['title'] = '更新'
+        with patch.object(entry, 'wait'):
+            promote.refresh_catalogue(self.live_data)
+        synced = (self.root/'current').resolve()
+        self.run.update(id=18, head_sha='c'*40)
+        self.data.update(run_id=18, revision='c'*40)
+        with self.assertRaisesRegex(ValueError, 'failed'):
+            self.activate(Mock(), ValueError('failed'))
+        self.assertEqual((self.root/'current').resolve(), synced)
+        self.assertEqual(os.readlink(self.root/'previous'), old)
+        self.catalogues['zh']['items'][0]['title'] = '重试'
+        self.activate(Mock())
+        self.assertIn('<title>重试</title>', (self.root/'current/zh/problems/twin-primes/index.html').read_text())
+        self.assertEqual(os.readlink(self.root/'previous'), release)
+        self.assertEqual((self.root/'previous').resolve(), synced)
+        self.assertEqual(os.readlink(self.root/'current'), 'releases/' + 'c'*40 + '-18-1')
 
     def public_read(self, path, mime):
         if mime == 'application/json':
@@ -192,11 +250,12 @@ class EntryTests(unittest.TestCase):
 
     def test_catalogue_readback_rolls_back_if_either_language_still_serves_old_html(self):
         self.activate(Mock())
-        original = os.readlink(self.root/'current')
+        original = (self.root/'current').resolve()
         old = dict(entry.pages(self.data, self.catalogues))
         for lang in ('zh', 'en'):
             self.catalogues[lang]['items'][0]['title'] = f'New {lang}'
         for stale in ('zh', 'en'):
+            self.catalogues[stale]['items'][0]['title'] += ' updated'
             def read(path, mime):
                 if path == '/problems/twin-primes/?lang=' + stale:
                     return old[stale + '/problems/twin-primes/index.html'].encode()
@@ -206,11 +265,11 @@ class EntryTests(unittest.TestCase):
                 clock.monotonic.side_effect = [0, 36]
                 with self.assertRaisesRegex(ValueError, 'Wrong catalogue'):
                     promote.refresh_catalogue(self.live_data)
-                self.assertEqual(os.readlink(self.root/'current'), original)
+                self.assertEqual((self.root/'current').resolve(), original)
 
     def test_catalogue_readback_checks_added_and_removed_pages_in_both_languages(self):
         self.activate(Mock())
-        original = os.readlink(self.root/'current')
+        original = (self.root/'current').resolve()
         old = dict(entry.pages(self.data, self.catalogues))
         for lang in ('zh', 'en'):
             self.catalogues[lang]['items'] = [dict(slug='new', title=f'New {lang}')]
@@ -224,11 +283,12 @@ class EntryTests(unittest.TestCase):
             clock.monotonic.side_effect = [0, 36]
             with self.assertRaisesRegex(ValueError, 'Removed catalogue'):
                 promote.refresh_catalogue(self.live_data)
-        self.assertEqual(os.readlink(self.root/'current'), original)
+        self.assertEqual((self.root/'current').resolve(), original)
 
-        with patch.object(entry, 'read', side_effect=self.public_read) as read:
+        with patch.object(entry, 'read', side_effect=self.public_read) as read, \
+                patch.object(promote.time, 'time', return_value=promote.time.time() + 1801):
             promote.refresh_catalogue(self.live_data)
-        self.assertNotEqual(os.readlink(self.root/'current'), original)
+        self.assertNotEqual((self.root/'current').resolve(), original)
         for lang in ('zh', 'en'):
             for slug in ('new', 'twin-primes'):
                 read.assert_any_call(f'/problems/{slug}/?lang={lang}', 'text/html')

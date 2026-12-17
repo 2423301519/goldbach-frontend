@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 import assets
 import entry
@@ -114,3 +115,191 @@ class EntryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.activate(Mock(), ValueError('failed'))
         self.assertEqual(os.readlink(self.root/'current'), old)
+
+    def live_data(self, url):
+        if url.endswith('/health'):
+            return dict(status='ok', mode='three-db-readwrite', maintenance=False)
+        return self.catalogues[url[-2:]]
+
+    def test_idle_poll_syncs_catalogue_only_in_both_languages(self):
+        old = 'releases/' + 'b'*40 + '-12-1'
+        promote.pointer('current', old)
+        self.activate(Mock())
+        release = os.readlink(self.root/'current')
+        self.assertRegex(release, r'^releases/[a-f0-9]{40}-[0-9]+-[0-9]+$')
+        original = (self.root/'current').resolve()
+        with patch.object(publisher, 'api', return_value={'workflow_runs': []}), \
+                patch.object(publisher, 'get', side_effect=self.live_data), \
+                patch.object(entry, 'wait') as probe, patch.object(publisher, 'publish') as publish:
+            publisher.poll()
+            probe.assert_not_called()
+            for lang in ('zh', 'en'):
+                self.catalogues[lang]['items'].append(dict(slug='legendre', title=f'New {lang}'))
+            publisher.poll()
+            self.assertNotEqual((self.root/'current').resolve(), original)
+            self.assertEqual(os.readlink(self.root/'current'), release)
+            self.assertEqual(os.readlink(self.root/'previous'), old)
+            for lang in ('zh', 'en'):
+                html = (self.root/f'current/{lang}/problems/legendre/index.html').read_text()
+                self.assertIn(f'<title>New {lang}</title>', html)
+                self.assertIn(self.data['record']['bundle'], html)
+            publisher.poll()
+            probe.assert_called_once()
+            self.catalogues['en']['items'][1]['title'] = 'Changed'
+            publisher.poll()
+            self.assertIn('<title>Changed</title>', (self.root/'current/en/problems/legendre/index.html').read_text())
+            for lang in ('zh', 'en'):
+                self.catalogues[lang]['items'].pop(0)
+            publisher.poll()
+            self.assertFalse((self.root/'current/zh/problems/twin-primes/index.html').exists())
+            self.assertEqual(probe.call_count, 3)
+            self.assertEqual(os.readlink(self.root/'current'), release)
+            self.assertEqual(os.readlink(self.root/'previous'), old)
+            publish.assert_not_called()
+
+    def test_catalogue_sync_rejects_inconsistent_data_respects_hold_and_rolls_back(self):
+        self.activate(Mock())
+        original = (self.root/'current').resolve()
+        self.catalogues['en']['items'].append(dict(slug='new', title='New'))
+        with self.assertRaisesRegex(ValueError, 'Catalogue changed'):
+            promote.refresh_catalogue(self.live_data)
+        self.catalogues['zh']['items'].append(dict(slug='new', title='新'))
+        (self.root/'hold').touch()
+        promote.refresh_catalogue(Mock(side_effect=AssertionError))
+        (self.root/'hold').unlink()
+        def maintenance(url):
+            return dict(status='ok', maintenance=True) if url.endswith('/health') else self.live_data(url)
+        with self.assertRaisesRegex(ValueError, 'not ready'):
+            promote.refresh_catalogue(maintenance)
+        with patch.object(entry, 'wait', side_effect=ValueError('bad public entry')):
+            with self.assertRaisesRegex(ValueError, 'bad public entry'):
+                promote.refresh_catalogue(self.live_data)
+        self.assertEqual((self.root/'current').resolve(), original)
+        self.catalogues['zh']['items'][-1]['title'] = '更新'
+        with patch.object(entry, 'wait'):
+            promote.refresh_catalogue(self.live_data)
+        self.assertTrue((self.root/'current/zh/problems/new/index.html').exists())
+
+    def test_failed_catalogue_waits_before_retry_without_touching_code_pointers(self):
+        old = 'releases/' + 'b'*40 + '-12-1'
+        promote.pointer('current', old)
+        self.activate(Mock())
+        release = os.readlink(self.root/'current')
+        original = (self.root/'current').resolve()
+        self.catalogues['en']['items'][0]['title'] = 'Updated'
+        with patch.object(entry, 'wait', side_effect=ValueError('stale HTML')):
+            with self.assertRaisesRegex(ValueError, 'stale HTML'):
+                promote.refresh_catalogue(self.live_data)
+        self.assertEqual((self.root/'current').resolve(), original)
+        self.assertEqual(os.readlink(self.root/'previous'), old)
+        now = promote.time.time()
+        with patch.object(promote.time, 'time', return_value=now + 1790), \
+                patch.object(promote, 'pointer') as switch, patch.object(entry, 'wait') as probe:
+            promote.refresh_catalogue(self.live_data)
+            switch.assert_not_called()
+            probe.assert_not_called()
+        with patch.object(promote.time, 'time', return_value=now + 1801), \
+                patch.object(entry, 'wait') as probe:
+            promote.refresh_catalogue(self.live_data)
+            probe.assert_called_once()
+        self.assertNotEqual((self.root/'current').resolve(), original)
+        self.assertEqual(os.readlink(self.root/'current'), release)
+        self.assertEqual(os.readlink(self.root/'previous'), old)
+
+    def test_main_after_catalogue_sync_only_advances_previous_on_success(self):
+        old = 'releases/' + 'b'*40 + '-12-1'
+        promote.pointer('current', old)
+        # Plain directories from the old publisher have no verified manifest.
+        (self.root/old).mkdir(parents=True)
+        promote.refresh_catalogue(Mock(side_effect=AssertionError))
+        self.activate(Mock())
+        release = os.readlink(self.root/'current')
+        self.catalogues['zh']['items'][0]['title'] = '更新'
+        with patch.object(entry, 'wait'):
+            promote.refresh_catalogue(self.live_data)
+        synced = (self.root/'current').resolve()
+        self.run.update(id=18, head_sha='c'*40)
+        self.data.update(run_id=18, revision='c'*40)
+        with self.assertRaisesRegex(ValueError, 'failed'):
+            self.activate(Mock(), ValueError('failed'))
+        self.assertEqual((self.root/'current').resolve(), synced)
+        self.assertEqual(os.readlink(self.root/'previous'), old)
+        self.catalogues['zh']['items'][0]['title'] = '重试'
+        self.activate(Mock())
+        self.assertIn('<title>重试</title>', (self.root/'current/zh/problems/twin-primes/index.html').read_text())
+        self.assertEqual(os.readlink(self.root/'previous'), release)
+        self.assertEqual((self.root/'previous').resolve(), synced)
+        self.assertEqual(os.readlink(self.root/'current'), 'releases/' + 'c'*40 + '-18-1')
+
+    def public_read(self, path, mime):
+        if mime == 'application/json':
+            data = self.live_data(path)
+            if path == '/health':
+                data['static_stylesheet_url'] = '/site.css'
+            return json.dumps(data).encode()
+        if path == entry.prefs_path(self.data):
+            return self.data['preferences'].encode()
+        if path == '/?entry=legacy':
+            return b'<link href="/site.css">'
+        route, lang = path.split('?lang=')
+        leaf = route + ('index.html' if route.endswith('/') else '.html')
+        page = self.root/'current'/(lang + leaf)
+        if not page.exists():
+            raise HTTPError(entry.URL + path, 404, 'Not Found', None, None)
+        return page.read_bytes()
+
+    def test_catalogue_readback_rolls_back_if_either_language_still_serves_old_html(self):
+        self.activate(Mock())
+        original = (self.root/'current').resolve()
+        old = dict(entry.pages(self.data, self.catalogues))
+        for lang in ('zh', 'en'):
+            self.catalogues[lang]['items'][0]['title'] = f'New {lang}'
+        for stale in ('zh', 'en'):
+            self.catalogues[stale]['items'][0]['title'] += ' updated'
+            def read(path, mime):
+                if path == '/problems/twin-primes/?lang=' + stale:
+                    return old[stale + '/problems/twin-primes/index.html'].encode()
+                return self.public_read(path, mime)
+            with self.subTest(stale=stale), patch.object(entry, 'read', side_effect=read), \
+                    patch.object(entry, 'time') as clock:
+                clock.monotonic.side_effect = [0, 36]
+                with self.assertRaisesRegex(ValueError, 'Wrong catalogue'):
+                    promote.refresh_catalogue(self.live_data)
+                self.assertEqual((self.root/'current').resolve(), original)
+
+    def test_catalogue_readback_checks_added_and_removed_pages_in_both_languages(self):
+        self.activate(Mock())
+        original = (self.root/'current').resolve()
+        old = dict(entry.pages(self.data, self.catalogues))
+        for lang in ('zh', 'en'):
+            self.catalogues[lang]['items'] = [dict(slug='new', title=f'New {lang}')]
+
+        def stale_removal(path, mime):
+            if path == '/problems/twin-primes/?lang=en':
+                return old['en/problems/twin-primes/index.html'].encode()
+            return self.public_read(path, mime)
+
+        with patch.object(entry, 'read', side_effect=stale_removal), patch.object(entry, 'time') as clock:
+            clock.monotonic.side_effect = [0, 36]
+            with self.assertRaisesRegex(ValueError, 'Removed catalogue'):
+                promote.refresh_catalogue(self.live_data)
+        self.assertEqual((self.root/'current').resolve(), original)
+
+        with patch.object(entry, 'read', side_effect=self.public_read) as read, \
+                patch.object(promote.time, 'time', return_value=promote.time.time() + 1801):
+            promote.refresh_catalogue(self.live_data)
+        self.assertNotEqual((self.root/'current').resolve(), original)
+        for lang in ('zh', 'en'):
+            for slug in ('new', 'twin-primes'):
+                read.assert_any_call(f'/problems/{slug}/?lang={lang}', 'text/html')
+
+    def test_catalogue_removal_needs_a_definitive_missing_response(self):
+        path = '/problems/removed/?lang=en'
+        for code in (404, 410, 503):
+            error = HTTPError(entry.URL + path, code, 'Test response', None, None)
+            with self.subTest(code=code), patch.object(entry, 'read', side_effect=error):
+                if code == 503:
+                    with self.assertRaises(HTTPError):
+                        entry.check_catalogue({path: None})
+                else:
+                    entry.check_catalogue({path: None})

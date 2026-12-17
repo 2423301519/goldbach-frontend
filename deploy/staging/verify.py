@@ -47,7 +47,8 @@ def check(sha):
     if os.getenv('EXPECTED_ASSET_BASE') and os.environ['EXPECTED_ASSET_BASE'] != public:
         raise ValueError('Staging asset base does not match the published manifest')
     assets = set()
-    for route, name in [('/', 'site'), ('/problems/', 'site'), ('/admin/', 'admin')]:
+    for route, name in [('/', 'site'), ('/problems/', 'site'), ('/?view=ratings&lang=zh', 'site'),
+                        ('/admin/', 'admin')]:
         mime, body = get(route)
         html = body.decode()
         if mime != 'text/html' or f'name="frontend-revision" content="{sha}"' not in html:

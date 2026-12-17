@@ -1,4 +1,4 @@
-import { loadTaskPage } from './api.mjs'
+import { loadTaskPage } from '../api/tasks.mjs'
 import { cdnAtlasLoader } from './atlas-cdn.mjs'
 import { localize } from './overview.mjs'
 

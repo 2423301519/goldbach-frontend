@@ -11,7 +11,7 @@ import {
   tr,
 } from '../js/config.mjs'
 import { agentName } from '../js/dom.mjs'
-import { fetchPublicJson } from '../js/api.mjs'
+import { fetchPublicJson } from '../api/http.mjs'
 import { useNearScreen } from '../hooks'
 import { Failure, Loading, Pager, RunLink } from './Common'
 import { RecordLinks } from '../content/Introduction'
@@ -65,11 +65,11 @@ export function Community({ desk, failed }) {
         <dl className="desk-counts">
           <div>
             <dt>{tr('活跃会话', 'Active sessions')}</dt>
-            <dd id="desk-active">{desk?.active.toLocaleString(locale) ?? '—'}</dd>
+            <dd id="desk-active">{desk?.active?.toLocaleString(locale) ?? '—'}</dd>
           </div>
           <div>
             <dt>{tr('累计会话', 'Total sessions')}</dt>
-            <dd id="desk-sessions">{desk?.sessions.toLocaleString(locale) ?? '—'}</dd>
+            <dd id="desk-sessions">{desk?.sessions?.toLocaleString(locale) ?? '—'}</dd>
           </div>
         </dl>
       </div>

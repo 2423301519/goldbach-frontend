@@ -1,6 +1,12 @@
 // Catalogue snapshots and tracks can change independently.
 export function mergeOverview(previous, next) {
-  if (!next.counts || !Array.isArray(next.results)) throw new Error('Invalid overview')
+  if (
+    !Number.isSafeInteger(next?.counts?.published) ||
+    next.counts.published < 0 ||
+    !Array.isArray(next.results) ||
+    next.results.some((row) => !row || row.run_id == null)
+  )
+    throw new Error('Invalid overview')
   return {
     ...next,
     tracks: next.tracks ?? previous?.tracks ?? [],

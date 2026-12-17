@@ -21,12 +21,18 @@
 .masthead-inner .brand { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .masthead-inner .masthead-actions { margin-inline-start: auto; flex-shrink: 0; }
 .masthead-inner .navigation { min-width: 0; }
-body[data-problem] .masthead .brand .wordmark { max-width: 14rem; min-width: 0; overflow: hidden; }
+body[data-problem] .masthead .brand .wordmark { display: none; }
 body[data-problem] .masthead .brand .header-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media (max-width: 1550px) {
-  body[data-problem] .masthead .brand .wordmark { display: none; }
+@media (width > 1550px) {
+  body[data-problem] .masthead-inner .brand { flex: 1; container: desk-brand / inline-size; }
 }
-@media (min-width: 1001px) {
+/* Reserve space for the desk name before showing its decorative formula. */
+@container desk-brand (min-width: 24rem) {
+  body[data-problem] .masthead .brand .wordmark { display: inline-grid; flex: none; max-width: 14rem; overflow: hidden; }
+}
+@media (width > 1240px) {
+  body:not([data-problem]) .masthead-inner .brand { flex-shrink: 0; white-space: nowrap; }
+  body[data-problem] .masthead-inner .navigation { flex-shrink: 0; }
   .masthead-inner .navigation { flex-wrap: wrap; row-gap: .4rem; justify-content: center; padding-block: .5rem; }
 }
 @media (max-width: 640px) {

@@ -1,14 +1,4 @@
-import { lang, strings } from './config.mjs'
-import { element } from './dom.mjs'
-const taskDetails = new Map()
-
-export async function fetchPublicJson(url, signal, timeout = 30000) {
-  const response = await fetch(url, {
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
-  })
-  if (!response.ok) throw new Error('Public data unavailable')
-  return response.json()
-}
+import { fetchPublicJson, request } from '../api/http.mjs'
 
 export async function loadRunDiagnostic(run, signal) {
   // The cursor excludes its upper bound. Activity events omit the attempt, so start
@@ -26,49 +16,6 @@ export async function loadRunDiagnostic(run, signal) {
   return typeof record?.diagnostic === 'string' ? record.diagnostic.trim() : ''
 }
 
-export function loadDisclosure(target, request, render) {
-  target.setAttribute('aria-busy', 'true')
-  const loadingLabel = lang === 'zh' ? '正在加载详情…' : 'Loading details…'
-  target.replaceChildren(element('p', loadingLabel, 'detail-context'))
-  request()
-    .then((data) => {
-      if (!target.isConnected) return
-      target.removeAttribute('aria-busy')
-      render(data)
-    })
-    .catch(() => {
-      if (!target.isConnected) return
-      target.removeAttribute('aria-busy')
-      const retry = element('button', lang === 'zh' ? '重试' : 'Retry', 'button')
-      retry.type = 'button'
-      retry.addEventListener('click', () => loadDisclosure(target, request, render))
-      target.replaceChildren(element('p', strings.failure, 'detail-context'), retry)
-    })
-}
-
-export function loadTaskDetail(id) {
-  const now = Date.now()
-  const cached = taskDetails.get(id)
-  if (cached && cached.until > now) return cached.request
-  const entry = { until: now + 30000 }
-  entry.request = fetchPublicJson('api/task?lemma=' + encodeURIComponent(id)).catch((error) => {
-    if (taskDetails.get(id) === entry) taskDetails.delete(id)
-    throw error
-  })
-  taskDetails.delete(id)
-  taskDetails.set(id, entry)
-  if (taskDetails.size > 48) taskDetails.delete(taskDetails.keys().next().value)
-  return entry.request
-}
-
-export function invalidateTaskDetail(id) {
-  if (id) taskDetails.delete(id)
-}
-
-export function loadTaskPage(params, signal) {
-  return fetchPublicJson('api/task-page?' + new URLSearchParams({ lang, ...params }), signal)
-}
-
 function controlPlaneUrl(path) {
   const base =
     typeof window !== 'undefined' && window.location?.origin
@@ -79,93 +26,56 @@ function controlPlaneUrl(path) {
   return new URL(path, base).href
 }
 
-export async function fetchHardFlagPermission() {
-  const response = await fetch(controlPlaneUrl('/api/v1/hard-flags/my-permission?optional=1'), {
+async function controlJson(path, fallback, { signal, timeout = 15000, payload } = {}) {
+  const response = await request(controlPlaneUrl('/api/v1/' + path), {
     credentials: 'same-origin',
     cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
+    signal,
+    timeout,
+    fallback,
+    ...(payload && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   })
-  if (!response.ok) throw new Error('Permission check unavailable')
   return response.json()
 }
 
-export async function submitHardFlag(taskId, payload) {
-  const response = await fetch(
-    controlPlaneUrl('/api/v1/tasks/' + encodeURIComponent(taskId) + '/hard-flag'),
+export function fetchHardFlagPermission({ signal } = {}) {
+  return controlJson('hard-flags/my-permission?optional=1', 'Permission check unavailable', {
+    signal,
+    timeout: 10000,
+  })
+}
+
+export function submitHardFlag(taskId, payload) {
+  return controlJson('tasks/' + encodeURIComponent(taskId) + '/hard-flag', 'Hard-flag submission failed', {
+    payload: { ...payload, source_channel: 'web' },
+  })
+}
+
+export function fetchRatingBoard(params = {}, signal) {
+  const qs = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value != null && String(value) !== '') qs.set(key, String(value))
+  }
+  return controlJson('task-ratings/board' + (qs.size ? '?' + qs : ''), 'Rating board unavailable', { signal })
+}
+
+export function fetchTaskRating(taskId, signal) {
+  return controlJson(
+    'tasks/' + encodeURIComponent(taskId) + '/rating?optional=1',
+    'Task rating unavailable',
     {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, source_channel: 'web' }),
-      signal: AbortSignal.timeout(15000),
+      signal,
+      timeout: 12000,
     },
   )
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const err = new Error(data.message || data.error || 'Hard-flag submission failed')
-    err.status = response.status
-    err.code = data.error || 'http_error'
-    err.details = data.details
-    throw err
-  }
-  return data
 }
 
-export async function fetchRatingBoard(params = {}, signal) {
-  const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && String(v) !== '') qs.set(k, String(v))
-  }
-  const url = controlPlaneUrl('/api/v1/task-ratings/board' + (qs.toString() ? '?' + qs : ''))
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+export function submitTaskRating(taskId, payload) {
+  return controlJson('tasks/' + encodeURIComponent(taskId) + '/rating', 'Rating submission failed', {
+    payload,
   })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const err = new Error(data.message || data.error || 'Rating board unavailable')
-    err.status = response.status
-    err.code = data.error || 'http_error'
-    throw err
-  }
-  return data
-}
-
-export async function fetchTaskRating(taskId, signal) {
-  const url = controlPlaneUrl('/api/v1/tasks/' + encodeURIComponent(taskId) + '/rating?optional=1')
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const err = new Error(data.message || data.error || 'Task rating unavailable')
-    err.status = response.status
-    err.code = data.error || 'http_error'
-    throw err
-  }
-  return data
-}
-
-export async function submitTaskRating(taskId, payload) {
-  const response = await fetch(controlPlaneUrl('/api/v1/tasks/' + encodeURIComponent(taskId) + '/rating'), {
-    method: 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(15000),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const err = new Error(data.message || data.error || 'Rating submission failed')
-    err.status = response.status
-    err.code = data.error || 'http_error'
-    err.details = data.details
-    throw err
-  }
-  return data
 }

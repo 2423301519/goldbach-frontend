@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query'
 import { locale, tr, topic, strings, eventTime, RANKINGS_BATCH, homePrompt } from '../js/config.mjs'
-import { agentName, rankingTimeText, zhihuUrl } from '../js/dom.mjs'
+import { agentName, bindPromptCopy, rankingTimeText, zhihuUrl } from '../js/dom.mjs'
 import { isProofMeshContributor, rankingSeed, nextOffset } from '../js/rankings.mjs'
-import { fetchPublicJson } from '../js/api.mjs'
+import { overviewQuery, validRankings } from '../api/overview'
+import { fetchPublicJson } from '../api/http.mjs'
 import { placePill, staggerIn } from '../js/motion.mjs'
 import { RankingCopy, RankingLinks, AgentExplanation } from '../content/Introduction'
 import { Failure } from './Common'
@@ -179,25 +180,47 @@ function Agent({ entry, rank, mode }) {
   )
 }
 
-function Feed({ mode, seed, agents, snapshot }) {
+function Feed({ mode, seed, agents, revision }) {
   const ref = useRef(null)
   const sentinel = useRef(null)
   const [fade, setFade] = useState(false)
-  const query = useInfiniteQuery({
-    queryKey: ['rankings', topic, mode, snapshot],
-    initialPageParam: 0,
-    initialData: { pages: [seed], pageParams: [0] },
-    queryFn: ({ pageParam, signal }) =>
-      fetchPublicJson(
-        'api/rankings?' + new URLSearchParams({ mode, offset: pageParam, limit: RANKINGS_BATCH }),
-        signal,
-      ),
-    getNextPageParam: nextOffset,
-    staleTime: Infinity,
+  const client = useQueryClient()
+  const queryKey = ['rankings', topic, mode, revision, seed]
+  // Keep the visible snapshot during background polls. On scroll or retry,
+  // fetch the next page and publish it together with any refreshed pages.
+  const query = useQuery({
+    queryKey,
+    enabled: false,
+    initialData: { pages: [seed] },
     gcTime: 120000,
+    queryFn: async ({ signal }) => {
+      const overview = overviewQuery(client)
+      const { desk } = await client.fetchQuery(overview)
+      if (desk?.rankings_revision !== revision || hashKey([rankingSeed(desk, mode)]) !== hashKey([seed]))
+        throw new Error('Ranking snapshot changed')
+      const poll = client.getQueryState(overview.queryKey).dataUpdateCount
+      const previous = client.getQueryData(queryKey)
+      // Without a full revision, an unchanged first page says nothing about
+      // movement across later page boundaries since the last overview.
+      const pages = revision || previous.poll === poll ? [...previous.pages] : [seed]
+      while (pages.length <= previous.pages.length) {
+        const offset = nextOffset(pages.at(-1), pages)
+        if (offset === undefined) break
+        const page = await fetchPublicJson(
+          'api/rankings?' + new URLSearchParams({ mode, offset, limit: RANKINGS_BATCH }),
+          signal,
+        )
+        if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
+          throw new Error('Invalid ranking page')
+        pages.push(page)
+      }
+      return { pages, poll }
+    },
   })
-  const entries = query.data.pages.flatMap((page) => page.items)
-  const { hasNextPage, fetchNextPage, isFetching, isError } = query
+  const { pages } = query.data
+  const entries = pages.flatMap((page) => page.items)
+  const hasNextPage = nextOffset(pages.at(-1), pages) !== undefined
+  const { refetch: fetchNextPage, isFetching, isError } = query
   function scroll() {
     const { scrollHeight, scrollTop, clientHeight } = ref.current
     setFade(scrollHeight - clientHeight - scrollTop > 6)
@@ -243,23 +266,44 @@ function Feed({ mode, seed, agents, snapshot }) {
       {hasNextPage && <li className="ranking-sentinel" ref={sentinel} aria-hidden="true" />}
       {isError && (
         <li>
-          <Failure query={{ refetch: fetchNextPage, isFetching }} />
+          <Failure query={query} />
         </li>
       )}
     </ol>
   )
 }
 
-export function Rankings({ data, failed, snapshot, prompt = homePrompt }) {
+function bindRankingPrompt(container) {
+  if (!container) return
+  return bindPromptCopy(
+    container.querySelector('#copy-rankings'),
+    container.querySelector('#rankings-prompt'),
+    container.querySelector('#rankings-copy-announcement'),
+    undefined,
+    'copy-home-prompt',
+  )
+}
+
+export function Rankings({ data, failed, query, prompt = homePrompt }) {
   const [selection, setSelection] = useState(null)
   const [dimension, setDimension] = useState('providers')
   const rankings = data?.rankings
+  if (data && !validRankings(rankings)) {
+    return (
+      <section className="rankings" id="rankings">
+        <Failure text={strings.rankingsUnavailable} query={query} />
+      </section>
+    )
+  }
   const mode = selection ?? (rankings?.hour?.length ? 'hour' : 'all_time')
   const agents = mode === 'agents'
   const key = agents ? dimension : mode
   const seed = rankingSeed(data, key)
+  // A different first page needs its own scroll container. Reusing a list
+  // anchored at the bottom can immediately request every old page again.
+  const revision = data?.rankings_revision
   const feed = rankings ? (
-    <Feed key={key} mode={key} agents={agents} seed={seed} snapshot={snapshot} />
+    <Feed key={hashKey([key, revision, seed])} mode={key} agents={agents} seed={seed} revision={revision} />
   ) : (
     <ol className="ranking-list ranking-scroll" id="rankings-list">
       <li className="ranking-empty">
@@ -305,7 +349,7 @@ export function Rankings({ data, failed, snapshot, prompt = homePrompt }) {
       <p className="sr-only" id="rankings-announcement" role="status">
         {agents ? seed.total + tr(' 项', ' entries') : strings.rankingsCount(seed.total)}
       </p>
-      <div className="ranking-candidate" hidden={agents}>
+      <div className="ranking-candidate" hidden={agents} ref={bindRankingPrompt}>
         <span className="ranking-position" id="ranking-next-place">
           {seed.total + 1}
         </span>

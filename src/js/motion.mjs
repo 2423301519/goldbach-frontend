@@ -13,6 +13,7 @@ const motionQuery =
 
 export const motionOK = () => !motionQuery.matches
 export const EASE_OUT = 'cubic-bezier(.2,.7,.2,1)'
+export const MAP_FLOW_SPEED = 2.1
 
 export function settle(el, delay = 0, duration = 200, from = { opacity: 0, transform: 'translateY(4px)' }) {
   if (el?.animate && motionOK()) {

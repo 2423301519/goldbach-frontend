@@ -75,7 +75,7 @@ function Board({ site, profile, query, desk }) {
             <Donations labels={site.donations} />
           </ModuleBoundary>
         )}
-        <Research profile={profile} overview={data} retry={query.refetch} map={graph}>
+        <Research profile={profile} query={query} map={graph}>
           <ModuleBoundary id="community" version={data?.desk} retry={query.refetch}>
             <Community desk={data?.desk} failed={isError} />
           </ModuleBoundary>

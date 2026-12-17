@@ -25,28 +25,31 @@ export function taskQuery(id) {
   })
 }
 
+/** @param {PageParams} params @param {AbortSignal} [signal] */
+export async function loadTaskPage(params, signal) {
+  const search = new URLSearchParams({ lang })
+  for (const [name, value] of Object.entries(params)) search.set(name, String(value))
+  /** @type {TaskPage} */
+  const result = await fetchPublicJson('api/task-page?' + search, signal)
+  if (
+    !Array.isArray(result?.gaps) ||
+    !result.gaps.every((gap) => typeof gap?.id === 'string') ||
+    !Number.isSafeInteger(result.page) ||
+    result.page < 1 ||
+    !Number.isSafeInteger(result.total) ||
+    result.total < 0
+  )
+    throw new Error('Invalid task page')
+  return result
+}
+
 /** @param {PageParams} params */
 export function taskPageQuery(params) {
   return queryOptions({
     queryKey: ['tasks', topic, lang, params],
     staleTime: 30000,
     gcTime: 60000,
-    queryFn: async ({ signal }) => {
-      const search = new URLSearchParams({ lang })
-      for (const [name, value] of Object.entries(params)) search.set(name, String(value))
-      /** @type {TaskPage} */
-      const result = await fetchPublicJson('api/task-page?' + search, signal)
-      if (
-        !Array.isArray(result?.gaps) ||
-        !result.gaps.every((gap) => typeof gap?.id === 'string') ||
-        !Number.isSafeInteger(result.page) ||
-        result.page < 1 ||
-        !Number.isSafeInteger(result.total) ||
-        result.total < 0
-      )
-        throw new Error('Invalid task page')
-      return result
-    },
+    queryFn: ({ signal }) => loadTaskPage(params, signal),
   })
 }
 
@@ -65,23 +68,33 @@ export function mapQueries(client) {
   return {
     /** @param {string} id */
     detail: (id) => client.fetchQuery(taskQuery(id)),
-    /** @param {PageParams} params @param {(data:TaskPage)=>void} render @param {()=>void} fail */
+    /**
+     * @param {PageParams} params
+     * @param {(data:TaskPage, retry:(()=>void)|null)=>void} render
+     * @param {(retry:()=>void)=>void} fail
+     */
     watchPage(params, render, fail) {
       const observer = new QueryObserver(client, {
         ...taskPageQuery(params),
         // Merely crossing staleTime must not replace the route's DOM or caret.
         notifyOnChangeProps: ['data', 'error', 'fetchStatus'],
       })
+      // Retry the same key, including any focus used to find the initial page.
+      const retry = () => {
+        void observer.refetch()
+      }
       /** @param {ReturnType<typeof observer.getCurrentResult>} result */
       const show = (result) => {
         if (result.isFetching) return
-        if (result.isError) return fail()
-        if (result.isSuccess) {
-          try {
-            render(result.data)
-          } catch {
-            fail()
-          }
+        // A failed refetch keeps the last page for this exact route/filter.
+        if (!result.data) {
+          if (result.isError) fail(retry)
+          return
+        }
+        try {
+          render(result.data, result.isError ? retry : null)
+        } catch {
+          fail(retry)
         }
       }
       const unsubscribe = observer.subscribe(show)

@@ -53,8 +53,6 @@
 .button.secondary:hover { background: var(--blue-pale); border-color: var(--blue); }
 .hero .open-status { border-color: var(--open-pill-border); background: var(--open-pill-bg); color: var(--open-pill-ink); }
 .hero .open-status span { background: var(--open-dot); }
-.target-card { border-color: var(--desk-border); }
-.target-figure { background: var(--target-figure-bg); }
 .metrics { background: var(--surface-tint); }
 .metrics > div { border-color: var(--line-metric); }
 .metrics > div:nth-child(n + 3) { border-top-color: var(--line-metric); }
@@ -105,11 +103,7 @@
 .ranking-candidate .ranking-copy:hover { border-color: var(--cand-btn-hover); background: var(--cand-btn-hover); color: var(--cand-btn-ink); }
 .rankings-modes button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--btn-primary-ink); }
 .rankings-modes button { background: var(--sheet); border-color: var(--line); color: var(--body); }
-.rankings-modes button:hover { border-color: var(--line-strong); color: var(--ink); }
-.contribute { border: 1px solid var(--desk-border); }
-.button-inverse { background: var(--btn-inverse-bg); color: var(--btn-inverse-ink); }
-.button-inverse:hover { background: var(--btn-inverse-hover); color: var(--btn-inverse-ink); }
-.prompt-box { border-color: var(--prompt-border); background: var(--prompt-bg); border-radius: var(--r-sm); }
+.rankings-modes button:not([aria-pressed="true"]):hover { border-color: var(--line-strong); color: var(--ink); }
 .story-ladder > div + div { border-top-color: var(--line-soft); }
 .story-ladder > div:hover dt { color: var(--gold-text); }
 .story-conjecture { background: var(--surface-note); }
@@ -125,41 +119,15 @@ dialog[open]::backdrop, .stage-news::backdrop { background: var(--backdrop); }
 }
 .to-top { background: var(--desk-dark); border: 1px solid var(--desk-border); color: var(--desk-gold); }
 .to-top:hover { background: var(--blue-pale); color: var(--ink); }
-.research-map-v4 .rm-tools input, .research-map-v4 .rm-tools select, .research-map-v4 .toolbar input {
+.research-map-v4 .toolbar input {
   border-color: var(--line);
   background: var(--sheet);
   color: var(--ink);
 }
-.research-map-v4 .map-program-button {
-  background: var(--sheet);
-  border-color: var(--line);
-  color: var(--ink);
-}
-.research-map-v4 .segments, .research-map-v4 .rm-segments { border-color: var(--map-seg-border); }
-.research-map-v4 .segments button, .research-map-v4 .rm-segments button { background: var(--sheet); color: var(--map-seg-ink); }
-.research-map-v4 .segments button.active, .research-map-v4 .rm-segments button.active {
-  background: var(--map-seg-active-bg);
-  color: var(--map-seg-active-ink);
-}
-.research-map-v4 .rm-segments.pill-ready { background: var(--sheet); }
-.research-map-v4 .rm-segments.seg-pill::before { background: var(--map-seg-active-bg); }
-.research-map-v4 .rm-search-results button, .research-map-v4 .expand, .research-map-v4 .enter-small { color: var(--map-enter-ink); }
-.research-map-v4 .map-program-button[aria-pressed="true"] {
-  background: var(--map-seg-active-bg);
-  border-color: var(--map-seg-active-bg);
-  color: var(--map-seg-active-ink);
-}
-.research-map-v4 .map-program-button[aria-pressed="true"]::after { color: var(--map-seg-active-ink); }
-.research-map-v4 .track {
-  background: var(--map-track-bg);
-  color: var(--map-track-ink);
-  border-color: var(--map-track-border);
-}
-.research-map-v4 .track strong { color: var(--map-track-ink); }
-.research-map-v4 .track .description { color: var(--map-track-muted); }
-.research-map-v4 .track .stats { color: var(--map-track-stats); }
-.research-map-v4 .track .bar { background: var(--map-track-bar); }
-.research-map-v4 .target-badge { background: var(--map-target-bg); color: var(--map-target-ink); }
+.research-map-v4 .segments { border-color: var(--map-seg-border); }
+.research-map-v4 .segments button { background: var(--sheet); color: var(--map-seg-ink); }
+.research-map-v4 .segments button.active { background: var(--map-seg-active-bg); color: var(--map-seg-active-ink); }
+.research-map-v4 .expand { color: var(--map-enter-ink); }
 .research-map-v4 .track-content { border-color: var(--line); }
 .research-map-v4 .row { border-color: var(--line-soft); }
 .research-map-v4 .row.active { background: var(--map-row-active); }
@@ -174,7 +142,7 @@ dialog[open]::backdrop, .stage-news::backdrop { background: var(--backdrop); }
 .research-map-v4 .verified { color: var(--map-ver-ink); }
 .research-map-v4 .progress { color: var(--map-prog-ink); }
 .research-map-v4 .target { color: var(--map-target-text); }
-.research-map-v4 .breadcrumb, .research-map-v4 .focus-copy p { color: var(--muted); }
+.research-map-v4 .breadcrumb { color: var(--muted); }
 .research-map-v4 .toolbar button, .research-map-v4 .backbar button {
   background: var(--sheet);
   border-color: var(--line);
@@ -204,6 +172,7 @@ dialog[open]::backdrop, .stage-news::backdrop { background: var(--backdrop); }
   --green: #a2d6b1;
   --green-pale: #1e3729;
   --desk-dark: #20382d;
+  --desk-panel: var(--desk-dark);
   --desk-border: #556b5d;
   --desk-gold: #e3c580;
   --shadow-1: 0 .0625rem .125rem rgba(0, 0, 0, .28);
@@ -298,6 +267,7 @@ dialog[open]::backdrop, .stage-news::backdrop { background: var(--backdrop); }
   --map-target-text: #ecc875;
   --map-enter-ink: #e3c580;
   --target-figure-bg: radial-gradient(circle at 50% 50%, #315343, #192d24 74%);
+  --target-progress-fill: linear-gradient(90deg, #b8964f, var(--desk-gold));
 }
 :root[data-theme="dark"] .masthead-actions .theme-toggle.util-icon {
   background: #26342a;
@@ -336,6 +306,7 @@ dialog[open]::backdrop, .stage-news::backdrop { background: var(--backdrop); }
     --green: #a2d6b1;
     --green-pale: #1e3729;
     --desk-dark: #20382d;
+    --desk-panel: var(--desk-dark);
     --desk-border: #556b5d;
     --desk-gold: #e3c580;
     --shadow-1: 0 .0625rem .125rem rgba(0, 0, 0, .28);
@@ -430,6 +401,7 @@ dialog[open]::backdrop, .stage-news::backdrop { background: var(--backdrop); }
     --map-target-text: #ecc875;
     --map-enter-ink: #e3c580;
     --target-figure-bg: radial-gradient(circle at 50% 50%, #315343, #192d24 74%);
+    --target-progress-fill: linear-gradient(90deg, #b8964f, var(--desk-gold));
   }
   :root:not([data-theme="light"]) .masthead-actions .theme-toggle.util-icon {
     background: #26342a;

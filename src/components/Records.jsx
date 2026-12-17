@@ -32,7 +32,7 @@ function Activity({ event }) {
           <time dateTime={date.toISOString()}>{eventTime.format(date)}</time>
         )}
         {event.run_id > 0 ? (
-          <RunLink run={event} />
+          <RunLink key={event.run_id} run={event} />
         ) : (
           event.pr > 0 && (
             <a className="evidence-link" href={repository + '/pull/' + event.pr}>

@@ -45,9 +45,32 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 - [src/api](src/api) 集中管理公开请求、接口类型和任务查询。地图、列表、详情共用当前研究台的查询缓存。每次概览轮询成功后，刷新正在查看的任务页和详情。榜单在后台轮询时保留分页和滚动位置。继续翻页时先检查概览时效，如果没有全榜版本号且概览已刷新，会重新读取已加载的后续分页，再一起显示新结果。管理台仍有独立的请求和登录态。
 - [src/features/desks](src/features/desks) 将研究台资料转换成页面配置。`features.rankings` 和 `features.researchMap` 默认为开启，`features.metric` 可指定 `exponent`。未配置时保留原有研究台展示。
 - [src/components](src/components) 管理页面渲染、分页、筛选、难题标记和弹窗。数据刷新和请求取消见 [hooks.js](src/hooks.js)。
-- [src/js](src/js) 保留了原站数学解析、SVG 研究地图、证明证据、分享图、二维码和赞助墙等专用模块。地图通过 React 组件接收筛选、搜索和弹窗回调。KaTeX 和字体由 Vite 按需加载。
+- [src/js](src/js) 保留了原站数学解析、SVG 研究地图、证明证据、分享图、二维码和赞助墙等专用模块。路线内的引理依赖和 `#route=…` 跳转由 [research-map.mjs](src/js/research-map.mjs) 处理。KaTeX 和字体由 Vite 按需加载。
 - [src/content](src/content) 包含双语内容和公开参与提示词。CLI 规则更新时，请同步核对后端的 `deploy/web/prompts.py` 与本仓库的 [prompts.mjs](src/content/prompts.mjs)。
+- 研究地图按需加载 [ResearchMap.jsx](src/components/ResearchMap.jsx) 和 D3。哥德巴赫默认打开[引理全图](src/components/LemmaAtlas.jsx)，其余研究台可切换到全图。每个点对应一个编号，外部引用单独计数。悬停同时预览上下游路径，单击固定、双击缩放，按 `/` 搜索，按 `Esc` 返回。另有研究方向、路线导览和[路线全景图](src/js/route-graph.mjs)。
+- 最后一个视图[「引理全览」](src/components/ClassicMap.jsx)保留旧版分层路线卡片。单击聚焦上下游，双击或点「查看」打开路线的引理列表。可切换精简或完整卡片，按方向、状态和关键词筛选，或只看相关链路。桌面沿用之前保存的横向或纵向偏好，窄屏自动使用纵向排列。
 - [src/css](src/css) 保留公开站点的分层样式、深色模式和响应式布局。控制台样式随独立入口打包。
+
+## 引理全图数据
+
+[atlas-data.mjs](src/js/atlas-data.mjs) 在地图进入视口后并行加载哥德巴赫的公共图结构及当前语言的文字。证明状态与任务分配不会写入静态文件。
+
+- **后台自动发布**　当 `/api/overview` 包含 `atlas` 时，[CDN 加载器](src/js/atlas-cdn.mjs) 按 `atlas.environment` 获取图结构和当前语言的 gzip 文件。生产环境（`production`）使用 `https://static.goldbach.tech/assets/site/prod/atlas/v1/`，预发环境（`staging`）使用 `https://static.goldbach.tech/assets/site/staging/atlas/v1/`。浏览器核对 SHA-256、数据长度和已证明数量后，按同一概览中的位图更新证明状态。只变更证明结果时复用已验证的文件，无需请求目录或任务分页。后端上传、CDN 设置和开关见 goldbach-web 的 `docs/atlas-cdn.md`。
+- **差量补齐**　概览提供 `atlas_delta` 时，先完整校验 CDN 底图和当前语言。只有新增 1 到 48 条引理且其余内容及顺序不变时，才向 `/api/atlas-delta?sha256=<摘要>` 请求一个补丁。上限为压缩后 32 KiB、解压后 256 KiB。相同文件共享并发请求，验证通过后在内存复用。
+- **失败处理**　没有 CDN 版本、只有 `atlas_origin`、下载超时或校验失败时，地图区域直接提示不可用。前端不向源站下载整图，不查询目录或批量读取引理分页。手动重试只重新下载缺少的 CDN 图层。补丁失败时等待下次正常概览更新。使用 HTTPS 或本机 localhost 打开页面以启用浏览器的 SHA-256 校验。
+- **发布顺序**　先确认后端的 `/api/overview?lang=zh` 已返回 `atlas` 或可用的 `atlas_delta`，再发布前端。前端构建无需同步官网任务列表。其他研究台沿用各自的分页接口。
+
+全图初始就绘制每条引理和外部引用，每个编号对应一个点。哥德巴赫地图的大圈代表研究方向，内部的小圈代表该方向下的路线，外部引用单独成组。每组引理沿黄金角螺旋排列，圆点的颜色表示证明状态或外部引用。主命题用一颗金色四角星标出。关闭依赖连线后星星仍会闪烁，暂停动效或使用系统的减少动态效果设置时保留静态星形。
+
+点击方向标签放大区域，再点击小圈内的路线名可查看整组引理。空间足够时会显示可点击的路线名。悬停或用键盘聚焦标签可高亮对应区域。悬停引理时会标出所属的小圈，同名路线在不同研究方向下分别展示。
+
+背景只展示部分真实依赖。对于当前视野和筛选条件下有依赖的每对大圈，先保留一条连线，再按两圈之间依赖总数的平方根分配剩余名额。每对最多显示 5 条，双向有依赖时优先各取一条。跨圈连线合计最多 30 条，画布窄于 720 像素时最多 18 条。
+
+流光优先分给关联较强的跨圈连线，尽量覆盖不同的大圈组合。流光从前提指向引用它的引理。悬停或固定引理可查看所属方向和相关路径，此时流光跟随所选引理的依赖。流光可在工具栏暂停，也会遵循系统的减少动态效果设置。
+
+追踪时蓝色路径表示上游前提，金色路径表示下游引用。展开图按最短依赖层级排列，分方向按编号去重，保留外部引用。紫色虚线单独展示拆题所属原命题（`route_parent`），不计为证明依赖。「只看有路径」依据公开的 `depends_on` 连线筛选。关闭背景连线仍可在悬停时查看路径。
+
+布局、连线选择与绘制见 [atlas-layout.mjs](src/js/atlas-layout.mjs)、[atlas-links.mjs](src/js/atlas-links.mjs) 和 [atlas-canvas.mjs](src/js/atlas-canvas.mjs)。
 
 ## 构建与回归测试
 

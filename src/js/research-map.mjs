@@ -1,40 +1,32 @@
 import { loadDisclosure } from './map-detail.mjs'
-import { PAGE_SIZE, lang, locale, repository, strings, topic } from './config.mjs'
+import { PAGE_SIZE, lang, repository, strings, topic, tr } from './config.mjs'
 import { closedClaimLabel, element, reportLabel, routeDescription, runLink, taskHref } from './dom.mjs'
 import { cutEvidence, taskClaimMetrics } from './evidence.mjs'
 import { plainTextOf, renderMathIn } from './latex.mjs'
-import { motionOK, settle } from './motion.mjs'
 import { assigned, challengeOnlySummary, hardFlagSummary, ratingSummaryBadge } from './tasks.mjs'
 
-// The graph owns its SVG, measured layout and keyboard interactions.
-// React owns the selected program, full list and task dialog.
-export function createResearchMap(root, { openGap, showMatches, queries }) {
+// The React map opens this hash-addressable lemma view. Its dependency rail
+// is measured after the rows and their mathematical expressions render.
+export function createRouteView(root, { queries, openGap, onFocus }) {
   const controller = new AbortController()
   const listen = (target, type, listener) =>
     target.addEventListener(type, listener, { signal: controller.signal })
-  let tracks = [],
-    T = new Map(),
+  let T = new Map(),
     G = new Map(),
-    groups = new Map(),
-    upstream = new Map(),
-    initialized = false
-  let routeMetrics = {},
-    totalTasks = 0,
+    model,
     trackData = null,
     trackPage = 1,
-    stopTrack
-  let trackSearchTimer, globalSearchTimer, stopSearch
-  function metrics(id, programName = null) {
-    const grouped = routeMetrics[id] || {}
-    const result = { total: 0, open: 0, open_target: 0, verified: 0, available: 0, target: 0, progress: 0 }
-    for (const row of programName ? [grouped[programName] || {}] : Object.values(grouped)) {
-      for (const [key, value] of Object.entries(row)) result[key] = (result[key] || 0) + value
-    }
-    result.pct = result.total ? (100 * result.verified) / result.total : 0
-    return result
+    stopTrack,
+    staleNotice,
+    trackSearchTimer,
+    pendingFilter = 'all'
+  function hasRoute(id) {
+    return T.has(id) || (!topic && (id === '__core' || id === '__goal'))
+  }
+  function metrics(id) {
+    return id === '__goal' ? model.goal : id === '__core' ? model.core : T.get(id).counts
   }
   const endpointId = 'L-goldbach-binary-pointwise-positivity'
-  const tr = (zh, en) => (lang === 'zh' ? zh : en)
   const goalTitle = () =>
     topic
       ? plainTextOf(document.getElementById('page-title')).trim()
@@ -44,27 +36,15 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     )
-  const palette = { foundation: '#a0c6a1', grh: '#9ab9d7', correlation: '#ebc883', exceptions: '#c4acd7' },
-    roleName =
-      lang === 'zh'
-        ? { target: '待突破', conditional: '条件归约', lemma: '支撑引理', endpoint: '终点' }
-        : {
-            target: 'Open target',
-            conditional: 'Conditional',
-            lemma: 'Supporting lemma',
-            endpoint: 'Target',
-          },
-    distance = new Map()
-  function dist(id, seen = new Set()) {
-    if (distance.has(id)) return distance.get(id)
-    if (seen.has(id) || !T.has(id)) return 0
-    let next = new Set(seen)
-    next.add(id)
-    let out = T.get(id).feeds || [],
-      d = out.length ? 1 + Math.max(...out.map((x) => dist(x, next))) : 0
-    distance.set(id, d)
-    return d
-  }
+  const roleName =
+    lang === 'zh'
+      ? { target: '待突破', conditional: '条件归约', lemma: '支撑引理', endpoint: '终点' }
+      : {
+          target: 'Open target',
+          conditional: 'Conditional',
+          lemma: 'Supporting lemma',
+          endpoint: 'Target',
+        }
   function closure(id, next) {
     let set = new Set(),
       stack = [id]
@@ -76,19 +56,10 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
     }
     return set
   }
-  let boardRevealed = false,
-    pendingChalk = false,
-    enterTimer = 0,
-    expandTimer = 0
-  let focus = null,
-    hover = null,
-    onlyChain = false,
-    compact = true,
-    horizontal = false,
-    directionChosen = false,
-    field = null,
-    globalFilter = 'all',
-    savedScrollY = 0,
+  let enterTimer = 0,
+    expandTimer = 0,
+    savedScrollY = null,
+    trigger = null,
     currentTrack = null,
     observer = null,
     pendingGap = null,
@@ -96,22 +67,6 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
     localFilter = 'all',
     localSearch = '',
     indexMode = false
-  const directionKey = 'goldbach-map-direction',
-    wideDirection = () => window.innerWidth >= 2400
-  try {
-    const saved = localStorage.getItem(directionKey)
-    if (saved === 'horizontal' || saved === 'vertical') {
-      horizontal = saved === 'horizontal'
-      directionChosen = true
-    }
-  } catch {}
-  if (!directionChosen) horizontal = wideDirection()
-  function syncDirection() {
-    root
-      ?.querySelectorAll('[data-direction]')
-      .forEach((x) => x.classList.toggle('active', (x.dataset.direction === 'horizontal') === horizontal))
-  }
-  syncDirection()
   function status(g) {
     if (g.refutation) return g.refutation.status === 'verified' ? 'refuted' : 'progress'
     if (g.proved || g.resolved) return 'verified'
@@ -127,25 +82,29 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
     }
     if (g.resolved && !g.proved) return tr('已解决', 'Resolved')
     return {
-      verified: lang === 'zh' ? '已核查' : 'Verified',
+      verified: lang === 'zh' ? '已核验' : 'Verified',
       progress: lang === 'zh' ? '处理中' : 'In progress',
       target: lang === 'zh' ? '待突破' : 'Open target',
       available: lang === 'zh' ? '可领取' : 'Available',
     }[status(g)]
   }
-  function trackSets(id) {
-    return { up: closure(id, (x) => upstream.get(x) || []), down: closure(id, (x) => T.get(x)?.feeds || []) }
-  }
   function scrollRestore() {
     requestAnimationFrame(() => {
-      window.scrollTo({ top: savedScrollY, behavior: 'instant' })
-      requestAnimationFrame(drawBoard)
+      if (savedScrollY === null) root.closest('#lemmas')?.scrollIntoView({ behavior: 'instant' })
+      else window.scrollTo({ top: savedScrollY, behavior: 'instant' })
+      savedScrollY = null
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+      trigger = null
     })
   }
-  function enterTrack(id, gap) {
-    if (!groups.has(id)) return
-    if (!currentTrack) savedScrollY = window.scrollY
+  function enterTrack(id, gap, filter = 'all') {
+    if (!hasRoute(id)) return
+    if (!currentTrack) {
+      savedScrollY = window.scrollY
+      trigger = document.activeElement
+    }
     pendingGap = gap || null
+    pendingFilter = filter
     if (location.hash === `#route=${encodeURIComponent(id)}`) {
       renderRoute()
       return
@@ -153,36 +112,36 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
     location.hash = `route=${encodeURIComponent(id)}`
   }
   function goOverview() {
-    if (currentTrack) location.hash = ''
+    if (currentTrack) location.hash = 'lemmas'
     else renderRoute()
   }
   function renderRoute() {
     stopTrack?.()
-    clearTimeout(trackSearchTimer)
     let wasTrack = currentTrack
     let m = location.hash.match(/^#route=(.+)$/),
       id = m ? new URLSearchParams(location.hash.slice(1)).get('route') : null
-    if (id && !groups.has(id)) id = null
+    if (id && !hasRoute(id)) id = null
     currentTrack = id
     observer?.disconnect()
+    clearTimeout(trackSearchTimer)
     root.classList.add('rm-entering')
     clearTimeout(enterTimer)
     enterTimer = setTimeout(() => root.classList.remove('rm-entering'), 1200)
     if (id) {
-      localFilter = 'all'
+      localFilter = pendingFilter
+      pendingFilter = 'all'
       localSearch = ''
       indexMode = false
       expanded = pendingGap
       pendingGap = null
       trackPage = 1
       trackData = null
-      G.clear()
+      if (!wasTrack && savedScrollY === null && T.has(id)) onFocus(id)
       root.querySelector('#map-overview').hidden = true
       root.querySelector('#map-route-view').hidden = false
       root
         .querySelector('#map-route-view')
         .replaceChildren(element('p', tr('正在加载路线…', 'Loading route…')))
-      root.querySelector('#map-focusbar').hidden = true
       refreshTrack({ focus: expanded })
       root.scrollIntoView({ block: 'start', behavior: 'instant' })
       if (expanded)
@@ -193,187 +152,11 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       root.querySelector('#map-overview').hidden = false
       root.querySelector('#map-route-view').hidden = true
       root.querySelector('#map-route-view').innerHTML = ''
-      renderBoard()
-      renderFocus()
-      if (wasTrack) scrollRestore()
+      if (wasTrack && (!location.hash || location.hash === '#lemmas')) scrollRestore()
     }
   }
-  function renderBoard() {
-    let html = ''
-    let active = focus || hover,
-      sets = active ? trackSets(active) : null,
-      board = root.querySelector('#rm-board'),
-      isHorizontal = horizontal && window.innerWidth > 640
-    board.classList.toggle('horizontal', isHorizontal)
-    board.classList.toggle('chain-horizontal', isHorizontal && onlyChain && !!focus)
-    for (let d = 0; d <= Math.max(...distance.values()); d++) {
-      let list = tracks
-        .filter((t) => dist(t.id) === d)
-        .filter((t) => !onlyChain || !focus || sets.up.has(t.id) || sets.down.has(t.id))
-        .filter(
-          (t) =>
-            metrics(t.id, field)[
-              globalFilter === 'all' ? 'total' : globalFilter === 'target' ? 'open_target' : 'open'
-            ] > 0,
-        )
-        .sort(
-          (a, b) =>
-            Number(b.id.startsWith('frontier-')) - Number(a.id.startsWith('frontier-')) ||
-            a.title[lang].localeCompare(b.title[lang], locale),
-        )
-      if (!list.length) continue
-      html += `<section class="level" data-depth="${d}"><h3>${lang === 'zh' ? '第 ' + (d + 1) + ' 层' : 'Layer ' + (d + 1)} · ${d === 0 ? tr('无已登记的下游路线', 'No listed downstream routes') : `${tr('研究链长度', 'Research chain length')} ${d}`}</h3><div class="grid count-${Math.min(list.length, 4)}">`
-      for (const t of list) {
-        let c = metrics(t.id, field),
-          n = c.open_target,
-          muted = active && !sets.up.has(t.id) && !sets.down.has(t.id)
-        html += `<div class="track ${compact ? 'compact' : 'full'} ${focus === t.id ? 'selected' : ''} ${muted ? 'dim' : ''}" data-track="${esc(t.id)}" style="--c:${palette[Object.keys(routeMetrics[t.id] || {}).sort((a, b) => metrics(t.id, b).total - metrics(t.id, a).total)[0]] || palette.foundation}" tabindex="0" role="button" aria-label="${tr('聚焦', 'Focus')} ${esc(t.title[lang])}" title="${esc(t.description[lang])}"><div class="track-title"><strong>${esc(t.title[lang])}</strong>${n ? `<span class="target-badge">${lang === 'zh' ? `${n} 待突破` : `${n} open target${n === 1 ? '' : 's'}`}</span>` : ''}</div>${compact ? '' : `<span class="description">${esc(t.description[lang])}</span>`}<span class="stats">${tr('已核查 / 全部', 'Verified / Total')}：${c.verified} / ${c.total}</span><span class="bar"><i style="width:${c.pct}%"></i></span><button class="enter-small" data-enter="${esc(t.id)}">${tr('查看', 'View')} ${c.total} ${tr('条引理', 'lemmas')} →</button></div>`
-      }
-      html += '</div></section>'
-    }
-    root.querySelector('#rm-levels').innerHTML = html
-    renderMathIn(root.querySelector('#rm-levels'), { inlineOnly: true })
-    if (!boardRevealed && motionOK() && 'IntersectionObserver' in window) {
-      boardRevealed = true
-      board.classList.add('rm-pending')
-      let reveal = new IntersectionObserver(
-        (es) => {
-          if (es.some((e) => e.isIntersecting)) {
-            board.classList.remove('rm-pending')
-            reveal.disconnect()
-          }
-        },
-        { threshold: 0.12 },
-      )
-      reveal.observe(board)
-    }
-    requestAnimationFrame(drawBoard)
-  }
-  function drawBoard() {
-    if (currentTrack) return
-    let board = root.querySelector('#rm-board'),
-      svg = root.querySelector('#rm-board-svg')
-    if (!board || !svg) return
-    let rect = board.getBoundingClientRect()
-    svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`)
-    let isHorizontal = board.classList.contains('horizontal'),
-      center = (el) => {
-        let r = el.getBoundingClientRect()
-        return {
-          x: r.left - rect.left + r.width / 2,
-          y: r.top - rect.top + r.height / 2,
-          left: r.left - rect.left,
-          right: r.right - rect.left,
-          top: r.top - rect.top,
-          bottom: r.bottom - rect.top,
-        }
-      },
-      nodes = new Map([...board.querySelectorAll('[data-track]')].map((x) => [x.dataset.track, center(x)])),
-      paths = ''
-    function edge(a, b, gold, op, from, to) {
-      let d
-      if (isHorizontal) {
-        let x1 = a.right,
-          x2 = b.left - 2,
-          span = Math.max(0, x2 - x1),
-          lead = Math.min(12, Math.max(6, span * 0.22)),
-          ex = x2 - lead,
-          dx = Math.max(8, (ex - x1) * 0.5)
-        d = `M ${x1} ${a.y} C ${x1 + dx} ${a.y}, ${ex - dx} ${b.y}, ${ex} ${b.y} L ${x2} ${b.y}`
-      } else {
-        let y1 = a.top,
-          y2 = b.bottom + 2,
-          span = Math.max(0, y1 - y2),
-          lead = Math.min(12, Math.max(6, span * 0.22)),
-          ey = y2 + lead,
-          dy = Math.max(10, (y1 - ey) * 0.5)
-        d = `M ${a.x} ${y1} C ${a.x} ${y1 - dy}, ${b.x} ${ey + dy}, ${b.x} ${ey} L ${b.x} ${y2}`
-      }
-      paths += `<path data-from="${esc(from)}" data-to="${esc(to)}" d="${d}"/>`
-    }
-    for (const track of tracks) {
-      if (!nodes.has(track.id)) continue
-      for (const downstream of track.feeds || []) {
-        if (nodes.has(downstream))
-          edge(nodes.get(track.id), nodes.get(downstream), 0, 0, track.id, downstream)
-      }
-    }
-    svg.innerHTML = `<defs><marker id="arr-gold" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#e3c580"/></marker><marker id="arr-mint" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a0c6a1"/></marker></defs>${paths}`
-    paintBoard()
-  }
-  function paintBoard() {
-    let board = root.querySelector('#rm-board'),
-      svg = root.querySelector('#rm-board-svg')
-    if (!board || !svg || currentTrack) return
-    let active = focus || hover,
-      sets = active ? trackSets(active) : null
-    svg.classList.toggle('has-active', !!active)
-    for (const p of svg.querySelectorAll('path[data-from]')) {
-      let a = p.dataset.from,
-        b = p.dataset.to,
-        down = !!active && sets.down.has(a) && sets.down.has(b),
-        up = !!active && sets.up.has(a) && sets.up.has(b)
-      p.classList.toggle('on', down || up)
-      p.classList.toggle('on-down', down)
-    }
-    for (const el of board.querySelectorAll('[data-track]')) {
-      el.classList.toggle('selected', focus === el.dataset.track)
-      el.classList.toggle(
-        'dim',
-        !!active && !sets.up.has(el.dataset.track) && !sets.down.has(el.dataset.track),
-      )
-    }
-    if (pendingChalk) {
-      pendingChalk = false
-      if (motionOK())
-        for (const p of svg.querySelectorAll('path.on')) {
-          let len = p.getTotalLength()
-          if (len)
-            p.animate(
-              [
-                { strokeDasharray: `${len} ${len}`, strokeDashoffset: len },
-                { strokeDasharray: `${len} ${len}`, strokeDashoffset: 0 },
-              ],
-              { duration: 600, easing: 'cubic-bezier(.3,0,.1,1)' },
-            )
-        }
-    }
-  }
-  function setFocus(id) {
-    let rebuild = onlyChain
-    focus = id
-    hover = null
-    pendingChalk = !!id
-    if (!id) onlyChain = false
-    if (rebuild) renderBoard()
-    else paintBoard()
-    renderFocus()
-  }
-  function renderFocus() {
-    let bar = root.querySelector('#map-focusbar'),
-      wasHidden = bar.hidden
-    bar.hidden = !focus || !!currentTrack
-    if (bar.hidden) return
-    if (wasHidden)
-      settle(bar, 0, 200, { opacity: 0, transform: `translateY(${window.innerWidth <= 640 ? 8 : -8}px)` })
-    let t = T.get(focus),
-      up = upstream.get(focus) || [],
-      down = t.feeds || [],
-      buttons = (a) =>
-        a
-          .map(
-            (x) => `<button class="flow-focus" data-focus="${esc(x)}">${esc(T.get(x).title[lang])}</button>`,
-          )
-          .join('、'),
-      summarize = (a) =>
-        a.length > 3
-          ? `${buttons(a.slice(0, 3))} ${lang === 'zh' ? '等 ' + a.length + ' 条' : 'and ' + a.length + ' total'}`
-          : buttons(a)
-    bar.innerHTML = `<div class="focus-inner"><div class="focus-copy"><div class="flowline">${up.length ? `${summarize(up)} → ` : ''}<b>${lang === 'zh' ? `【当前：${esc(t.title[lang])}】` : `Current: ${esc(t.title[lang])}`}</b>${down.length ? ` → ${summarize(down)}` : ''}</div></div><div class="focus-actions"><button id="chain-toggle" aria-pressed="${onlyChain}">${onlyChain ? tr('显示全部路线', 'Show all routes') : tr('仅看相关链路', 'Related routes only')}</button><button data-enter="${esc(focus)}" class="primary">${tr('查看', 'View')} ${metrics(focus).total} ${tr('条引理', 'lemmas')} →</button><button id="clear-focus">${tr('取消聚焦', 'Clear focus')}</button></div></div>`
-    renderMathIn(bar, { inlineOnly: true })
-  }
-  function gapGraph(id) {
-    let all = groups.get(id),
+  function gapGraph() {
+    let all = trackData.gaps,
       set = new Set(all.map((g) => g.id)),
       parents = new Map(all.map((g) => [g.id, []])),
       depths = new Map()
@@ -397,9 +180,9 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       b = closure(id, (x) => graph.parents.get(x) || [])
     return new Set([...a, ...b])
   }
-  function ordered(id, graph) {
+  function ordered(graph) {
     let rank = (g) => (g.role === 'target' ? 2 : g.role === 'conditional' ? 1 : 0)
-    return [...groups.get(id)].sort(
+    return [...trackData.gaps].sort(
       (a, b) =>
         rank(b) - rank(a) ||
         graph.depths.get(b.id) - graph.depths.get(a.id) ||
@@ -458,32 +241,47 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
   }
   function refreshTrack({ focus: task = null } = {}) {
     if (!currentTrack) return
-    const route = currentTrack
     stopTrack?.()
     stopTrack = queries.watchPage(
       {
-        route,
+        route: currentTrack,
         page: trackPage,
         state: localFilter,
         q: localSearch.trim().slice(0, 500),
         ...(task ? { focus: task } : {}),
       },
-      (data) => {
+      (data, retryPage) => {
+        staleNotice?.remove()
+        staleNotice = null
+        if (retryPage) {
+          staleNotice = element('div', strings.stale, 'load-error')
+          staleNotice.setAttribute('role', 'status')
+          const retry = element('button', tr('重试', 'Retry'))
+          retry.onclick = retryPage
+          staleNotice.append(retry)
+          // Don't recreate the expanded detail, input or its caret on failure.
+          if (trackData === data) {
+            root.querySelector('.backbar').append(staleNotice)
+            return
+          }
+        }
+        const first = !trackData
         trackData = data
         trackPage = data.page
-        groups.set(route, data.gaps)
         G = new Map(data.gaps.map((gap) => [gap.id, gap]))
         renderTrack()
+        if (first) root.querySelector('#back-overview')?.focus({ preventScroll: true })
         if (task) {
           root.querySelector(`[data-item="${CSS.escape(task)}"]`)?.scrollIntoView({ block: 'center' })
           task = null
         }
       },
-      () => {
+      (retryPage) => {
+        trackData = null
         const back = element('button', tr('返回研究地图', 'Back to research map'))
         back.id = 'back-overview'
         const retry = element('button', tr('重试', 'Retry'))
-        retry.onclick = () => refreshTrack({ focus: task })
+        retry.onclick = retryPage
         root.querySelector('#map-route-view').replaceChildren(back, element('p', strings.failure), retry)
       },
     )
@@ -498,31 +296,39 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
     const id = currentTrack,
       t = T.get(id),
       ct = metrics(id),
-      graph = gapGraph(id)
-    graph.hasEdges ||= trackData.has_edges
-    const shown = trackData.gaps,
-      all = { length: ct.total }
+      graph = gapGraph()
+    const hasDependencies = graph.hasEdges || trackData.has_edges
+    const shown = trackData.gaps
     const toButton = (x) => `<button data-nav="${esc(x)}">${esc(T.get(x).title[lang])}</button>`
     const feed = t?.feeds || [],
-      ups = upstream.get(id) || []
-    const description =
-      t?.description[lang] ||
-      (id === '__goal'
+      ups = t?.upstream || []
+    const title = t ? t.title[lang] || id : id === '__goal' ? goalTitle() : tr('核心主干引理', 'Core lemmas')
+    const description = t
+      ? t.description[lang]
+      : id === '__goal'
         ? tr('查看主命题的正式表述。', 'Read the formal statement.')
-        : tr('支撑研究地图的早期核心命题。', 'Early statements supporting the research map.'))
-    const downstream = feed.length
-      ? `<span>${tr('研究成果可供', 'Research supports')}</span>${feed.map(toButton).join(' ')}`
-      : t
-        ? `<span>${tr('无已登记的下游路线', 'No listed downstream routes')}</span>`
+        : tr('支撑研究地图的早期核心命题。', 'Early statements supporting the research map.')
+    const note =
+      description.length > (lang === 'zh' ? 180 : 360)
+        ? `<details class="route-links"><summary>${tr('完整路线说明', 'Full route description')}</summary>${routeDescription(description)}</details>`
+        : description && routeDescription(description)
+    const connections =
+      ups.length + feed.length
+        ? `<details class="route-links">
+          <summary>${tr('关联路线', 'Related routes')} · ${tr('上游', 'Upstream')} ${ups.length} · ${tr('下游', 'Downstream')} ${feed.length}</summary>
+          ${ups.length ? `<div class="track-flows"><span>${tr('上游路线', 'Upstream')}</span>${ups.map(toButton).join(' ')}</div>` : ''}
+          ${feed.length ? `<div class="track-flows"><span>${tr('下游路线', 'Downstream')}</span>${feed.map(toButton).join(' ')}</div>` : ''}
+        </details>`
         : ''
     let toolbar = [
-      ['all', `${tr('全部', 'All')} ${all.length}`],
-      ['open', tr('仅未通过', 'Not verified')],
+      ['all', `${tr('全部', 'All')} ${ct.total}`],
+      ['open', tr('未解决', 'Unresolved')],
       ['target', tr('仅待突破', 'Open targets')],
-      ...(graph.hasEdges ? [['chain', tr('仅依赖链', 'Dependency chain')]] : []),
+      ...(hasDependencies ? [['chain', tr('仅依赖链', 'Dependency chain')]] : []),
     ]
       .map(
-        ([k, v]) => `<button data-filter="${k}" class="${localFilter === k ? 'active' : ''}">${v}</button>`,
+        ([k, v]) =>
+          `<button data-filter="${k}" aria-pressed="${localFilter === k}" class="${localFilter === k ? 'active' : ''}">${v}</button>`,
       )
       .join('')
     let rows = shown
@@ -537,8 +343,48 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
           `<button data-index="${esc(g.id)}" class="index-chip ${status(g)} ${expanded === g.id ? 'selected' : ''}" title="${esc(g.id)}"><span>●</span> ${esc(g.id.replace(/^L-goldbach-/, ''))}</button>`,
       )
       .join('')
-    root.querySelector('#map-route-view').innerHTML =
-      `<div class="backbar"><button id="back-overview">← ${tr('返回研究地图', 'Back to research map')}</button><span class="breadcrumb">${esc(goalTitle())} / ${t ? `${lang === 'zh' ? '第 ' + (dist(id) + 1) + ' 层' : 'Layer ' + (dist(id) + 1)} / ${esc(t.title[lang])}` : id === '__goal' ? tr('主命题', 'Main statement') : tr('核心主干引理', 'Core lemmas')}</span></div><div class="track-header"><div class="header-info"><h1>${esc(t?.title[lang] || (id === '__goal' ? tr('强哥德巴赫猜想', 'Strong Goldbach conjecture') : tr('核心主干引理', 'Core lemmas')))} <small>（${all.length} ${tr('条', 'lemmas')}）</small></h1>${routeDescription(description)}<div class="track-flows">${ups.length ? `<span>${tr('上游路线：', 'Upstream: ')}</span>${ups.map(toButton).join(' ')}` : ''}${downstream}</div></div><div class="header-progress"><span>${tr('已核查 / 全部', 'Verified / Total')}</span><b>${ct.verified} / ${all.length}</b><div class="bar"><i style="width:${ct.pct}%"></i></div><div class="legend"><span class="verified">● ${tr('已核查', 'Verified')} ${ct.verified}</span><span class="target">● ${tr('待突破', 'Open targets')} ${ct.target}</span><span class="available">● ${tr('未通过', 'Not verified')} ${ct.progress + ct.available}</span></div></div></div><section class="track-content"><div class="toolbar">${toolbar}<input id="track-search" type="search" placeholder="${tr('路线内搜索编号或中文命题', 'Search ID or statement')}" value="${esc(localSearch)}"><div class="segments"><button data-view="list" class="${!indexMode ? 'active' : ''}">${tr('列表', 'List')}</button><button data-view="index" ${graph.hasEdges ? `disabled title="${tr('该路线包含依赖关系', 'This route has dependencies')}"` : ''} class="${indexMode ? 'active' : ''}">${tr('紧凑索引', 'Compact index')}</button></div></div><div class="countline">${tr('共', 'Total')} ${all.length} · ${tr('当前显示', 'shown')} ${shown.length} · ${trackPage}/${Math.max(1, Math.ceil(trackData.total / PAGE_SIZE))}</div><div class="segments"><button data-track-page="${trackPage - 1}" ${trackPage <= 1 ? 'disabled' : ''}>${tr('上一页', 'Previous')}</button><button data-track-page="${trackPage + 1}" ${trackPage * PAGE_SIZE >= trackData.total ? 'disabled' : ''}>${tr('下一页', 'Next')}</button></div>${shown.length ? (indexMode && !graph.hasEdges ? `<div class="index-area">${expanded && shown.some((g) => g.id === expanded) ? `<div class="index-detail" data-item="${esc(expanded)}">${details(G.get(expanded))}</div>` : ''}<div class="index-grid">${chips}</div></div>` : `<div class="proof ${graph.hasEdges ? 'has-rail' : ''}">${graph.hasEdges ? `<div class="rail"><svg aria-label="${tr('路线内真实依赖关系', 'Dependencies within this route')}"></svg></div>` : ''}<div class="listing"><div class="table-head"><span>${tr('引理编号', 'Lemma ID')}</span><span>${tr('状态', 'Status')}</span><span>${tr('角色', 'Role')}</span><span>${tr('引理陈述', 'Statement')}</span><span>${tr('操作', 'Action')}</span></div><div class="items">${rows}</div></div></div>`) : `<p class="empty">${tr('没有匹配的命题；请选择全部或清除搜索。', 'No matches; clear the search or filters.')}</p>`}</section>`
+    const pages = Math.max(1, Math.ceil(trackData.total / PAGE_SIZE))
+    const controls =
+      pages > 1
+        ? `<div class="segments">
+          <button data-track-page="${trackPage - 1}" ${trackPage <= 1 ? 'disabled' : ''}>${tr('上一页', 'Previous')}</button>
+          <button data-track-page="${trackPage + 1}" ${trackPage >= pages ? 'disabled' : ''}>${tr('下一页', 'Next')}</button>
+        </div>`
+        : ''
+    root.querySelector('#map-route-view').innerHTML = `<div class="backbar">
+        <button id="back-overview">← ${tr('返回研究地图', 'Back to research map')}</button>
+        <span class="breadcrumb">${esc(goalTitle())} / ${id === '__goal' ? tr('主命题', 'Main statement') : esc(title)}</span>
+      </div>
+      <div class="track-header">
+        <div class="header-info"><h1>${esc(title)}</h1>${note}${connections}</div>
+        <div class="header-progress">
+          <span>${tr('已核验引理', 'Verified lemmas')}</span>
+          <b>${ct.verified} / ${ct.total}</b>
+          <div class="bar"><i style="width:${ct.pct}%"></i></div>
+          <div class="legend">
+            <span class="available">${tr('未解决', 'Unresolved')} ${ct.open}</span>
+            ${ct.open_target ? `<span class="target">${tr('其中待突破', 'Including open targets')} ${ct.open_target}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <section class="track-content">
+        <div class="toolbar">${toolbar}
+          <input id="track-search" type="search" aria-label="${tr('路线内搜索', 'Search this route')}" placeholder="${tr('路线内搜索编号或命题', 'Search ID or statement')}" value="${esc(localSearch)}">
+          ${
+            hasDependencies
+              ? ''
+              : `<div class="segments">
+            <button data-view="list" class="${!indexMode ? 'active' : ''}">${tr('列表', 'List')}</button>
+            <button data-view="index" class="${indexMode ? 'active' : ''}">${tr('紧凑索引', 'Compact index')}</button>
+          </div>`
+          }
+        </div>
+        <div class="countline">
+          <span>${tr('共', 'Total')} ${trackData.total} ${tr('条', 'lemmas')} ${pages > 1 ? ` · ${trackPage} / ${pages}` : ''}</span>
+          ${controls}
+        </div>
+        ${shown.length ? (indexMode && !hasDependencies ? `<div class="index-area">${expanded && shown.some((g) => g.id === expanded) ? `<div class="index-detail" data-item="${esc(expanded)}">${details(G.get(expanded))}</div>` : ''}<div class="index-grid">${chips}</div></div>` : `<div class="proof ${graph.hasEdges ? 'has-rail' : ''}">${graph.hasEdges ? `<div class="rail"><svg aria-label="${tr('路线内真实依赖关系', 'Dependencies within this route')}"></svg></div>` : ''}<div class="listing"><div class="table-head"><span>${tr('引理编号', 'Lemma ID')}</span><span>${tr('状态', 'Status')}</span><span>${tr('角色', 'Role')}</span><span>${tr('引理陈述', 'Statement')}</span><span>${tr('操作', 'Action')}</span></div><div class="items">${rows}</div></div></div>`) : `<p class="empty">${tr('没有匹配的命题；请选择全部或清除搜索。', 'No matches; clear the search or filters.')}</p>`}</section>`
+    if (staleNotice) root.querySelector('.backbar').append(staleNotice)
     if (focused) {
       const input = root.querySelector('#track-search')
       input.focus({ preventScroll: true })
@@ -561,7 +407,7 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
         },
       )
     }
-    if (graph.hasEdges && shown.length && !indexMode) {
+    if (graph.hasEdges) {
       let container = root.querySelector('.items')
       observer = new ResizeObserver(() => drawRail(id))
       observer.observe(container)
@@ -570,12 +416,12 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
     }
   }
   function drawRail(id) {
-    if (id !== currentTrack) return
+    if (id !== currentTrack || !trackData) return
     let rail = root.querySelector('.rail'),
       svg = rail?.querySelector('svg'),
       container = root.querySelector('.items')
-    if (!svg || !container) return
-    let graph = gapGraph(id),
+    if (!svg || !container || !rail.clientWidth) return
+    let graph = gapGraph(),
       items = [...container.querySelectorAll('.item')],
       map = new Map(
         items.map((it, i) => {
@@ -586,7 +432,7 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       ),
       w = rail.clientWidth,
       h = container.offsetHeight + (container.getBoundingClientRect().top - rail.getBoundingClientRect().top),
-      orderedAll = ordered(id, graph),
+      orderedAll = ordered(graph),
       assigned = new Map(),
       xFor = (i) => 12 + ((w - 28) * i) / 4
     for (const [i, g] of orderedAll.entries()) {
@@ -613,14 +459,15 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
             b = n,
             mid = (a.y + b.y) / 2,
             on = rel.has(key) && rel.has(dep)
-          paths += `<path data-from="${esc(dep)}" data-to="${esc(key)}" d="M${a.x} ${a.y} L${a.x} ${mid} C${a.x} ${mid - 10},${b.x} ${mid + 10},${b.x} ${mid} L${b.x} ${b.y}" stroke="${on ? '#e3c580' : '#a4b9a5'}" stroke-opacity="${expanded && !on ? 0.2 : 0.75}" stroke-width="${on ? 2 : 1}" fill="none"/>`
+          paths += `<path data-from="${esc(dep)}" data-to="${esc(key)}" d="M${a.x} ${a.y} L${a.x} ${mid} C${a.x} ${mid - 10},${b.x} ${mid + 10},${b.x} ${mid} L${b.x} ${b.y}" stroke="${on ? 'var(--rail-accent)' : 'var(--rail-edge)'}" stroke-opacity="${expanded && !on ? 0.2 : 0.75}" stroke-width="${on ? 2 : 1}" fill="none"/>`
         }
     for (const [key, n] of map) {
       let target = G.get(key).role === 'target'
-      if (key === expanded) paths += `<path d="M${n.x} ${n.y}H${w}" stroke="#e3c580" stroke-width="1.5"/>`
+      if (key === expanded)
+        paths += `<path d="M${n.x} ${n.y}H${w}" stroke="var(--rail-accent)" stroke-width="1.5"/>`
       if (target)
-        paths += `<circle cx="${n.x}" cy="${n.y}" r="8" fill="#183126" stroke="#e3c580"/><path d="M${n.x} ${n.y - 9}v-8 m-3 3 3-3 3 3" fill="none" stroke="#e3c580"/>`
-      paths += `<circle data-node="${esc(key)}" cx="${n.x}" cy="${n.y}" r="${target ? 5 : 3.5}" fill="${rel.has(key) || target ? '#e3c580' : '#d8e5d8'}"/>`
+        paths += `<circle cx="${n.x}" cy="${n.y}" r="8" fill="var(--rail-bg)" stroke="var(--rail-accent)"/><path d="M${n.x} ${n.y - 9}v-8 m-3 3 3-3 3 3" fill="none" stroke="var(--rail-accent)"/>`
+      paths += `<circle data-node="${esc(key)}" cx="${n.x}" cy="${n.y}" r="${target ? 5 : 3.5}" fill="${rel.has(key) || target ? 'var(--rail-accent)' : 'var(--rail-node)'}"/>`
     }
     rail.style.height = h + 'px'
     svg.style.height = h + 'px'
@@ -639,8 +486,7 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
   async function jumpGap(id) {
     try {
       const gap = G.get(id) || (await queries.detail(id))
-      if (controller.signal.aborted) return
-      if (!groups.has(gap.map_route)) {
+      if (!hasRoute(gap.map_route)) {
         openGap(id)
         return
       }
@@ -653,47 +499,14 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       expanded = id
       refreshTrack({ focus: id })
     } catch {
-      if (!controller.signal.aborted) openGap(id)
+      openGap(id)
     }
   }
   listen(root, 'click', (e) => {
-    let el = e.target.closest('button,[data-track],[data-row],[data-goal]')
-    if (!el) {
-      if (e.target.closest('#rm-board') && focus) setFocus(null)
-      return
-    }
+    const el = e.target.closest('button,[data-row]')
+    if (!el) return
     if (el.dataset.goal && !topic) {
       enterTrack('__goal', endpointId)
-      return
-    }
-    if (el.dataset.direction) {
-      horizontal = el.dataset.direction === 'horizontal'
-      directionChosen = true
-      try {
-        localStorage.setItem(directionKey, el.dataset.direction)
-      } catch {}
-      syncDirection()
-      renderBoard()
-      return
-    }
-    if (el.dataset.cards) {
-      compact = el.dataset.cards === 'compact'
-      root.querySelectorAll('[data-cards]').forEach((x) => x.classList.toggle('active', x === el))
-      renderBoard()
-      return
-    }
-    if (el.dataset.focus) {
-      setFocus(el.dataset.focus)
-      return
-    }
-    if (el.id === 'clear-focus') {
-      setFocus(null)
-      return
-    }
-    if (el.id === 'chain-toggle') {
-      onlyChain = !onlyChain
-      renderBoard()
-      renderFocus()
       return
     }
     if (el.id === 'back-overview') {
@@ -701,7 +514,7 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       return
     }
     if (el.dataset.enter) {
-      enterTrack(el.dataset.enter)
+      enterTrack(el.dataset.enter, null, el.dataset.startFilter)
       return
     }
     if (el.dataset.nav) {
@@ -720,11 +533,6 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       jumpGap(el.dataset.resultGap)
       return
     }
-    if (el.dataset.resultTrack) {
-      enterTrack(el.dataset.resultTrack)
-      return
-    }
-    if (el.dataset.program) return
     if (el.dataset.trackPage) {
       trackPage = Number(el.dataset.trackPage)
       refreshTrack()
@@ -751,165 +559,48 @@ export function createResearchMap(root, { openGap, showMatches, queries }) {
       expandGap(el.dataset.row)
       return
     }
-    if (el.dataset.track) {
-      setFocus(el.dataset.track)
-      return
-    }
-  })
-  listen(root, 'dblclick', (e) => {
-    let el = e.target.closest('[data-track]')
-    if (el && !e.target.closest('button')) enterTrack(el.dataset.track)
   })
   listen(root, 'keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-track],[data-row],[data-goal]')) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-row]')) {
       e.preventDefault()
       e.target.click()
     }
   })
-  listen(root, 'pointerover', (e) => {
-    let card = e.target.closest('[data-track]')
-    if (card && !focus && hover !== card.dataset.track) {
-      hover = card.dataset.track
-      paintBoard()
-    }
-  })
-  listen(root, 'pointerout', (e) => {
-    let card = e.target.closest('[data-track]')
-    if (card && !focus && !card.contains(e.relatedTarget)) {
-      hover = null
-      paintBoard()
-    }
-  })
-  listen(root.querySelector('#rm-state'), 'change', (e) => {
-    globalFilter = e.target.value
-    renderBoard()
-  })
-  listen(root, 'input', (e) => {
-    if (e.target.id === 'track-search') {
-      localSearch = e.target.value
-      stopTrack?.()
-      trackPage = 1
-      clearTimeout(trackSearchTimer)
-      trackSearchTimer = setTimeout(() => refreshTrack(), 250)
-    }
-    if (e.target.id !== 'rm-search') return
-    const q = e.target.value.trim().toLowerCase().slice(0, 500)
-    const box = root.querySelector('#rm-search-results')
-    stopSearch?.()
-    clearTimeout(globalSearchTimer)
-    box.replaceChildren()
-    if (!q) return
-    globalSearchTimer = setTimeout(() => {
-      stopSearch = queries.watchPage(
-        { q, limit: PAGE_SIZE },
-        (data) => {
-          box.replaceChildren()
-          const routes = tracks.filter((t) => (t.id + ' ' + t.title[lang]).toLowerCase().includes(q))
-          box.append(element('span', data.total + ' ' + tr('条命题匹配', 'matching lemmas')))
-          for (const [label, key, id] of [
-            ...routes.map((t) => [t.title[lang], 'resultTrack', t.id]),
-            ...data.gaps.map((gap) => [gap.id, 'resultGap', gap.id]),
-          ]) {
-            const button = element('button', label)
-            button.dataset[key] = id
-            box.append(button)
-          }
-
-          if (data.total > data.gaps.length) {
-            const more = element('button', tr('查看全部匹配', 'See all matches'))
-            more.onclick = () => showMatches(q)
-            box.append(more)
-          }
-          renderMathIn(box, { inlineOnly: true })
-        },
-        () => {
-          box.textContent = strings.failure
-        },
-      )
-    }, 250)
-  })
+  // Avoid replacing the input while the user is choosing an IME candidate.
+  function searchTrack(e) {
+    if (e.target.id !== 'track-search') return
+    clearTimeout(trackSearchTimer)
+    stopTrack?.()
+    if (e.type === 'compositionstart' || e.isComposing) return
+    localSearch = e.target.value
+    trackPage = 1
+    trackSearchTimer = setTimeout(() => refreshTrack(), 250)
+  }
+  listen(root, 'compositionstart', searchTrack)
+  listen(root, 'compositionend', searchTrack)
+  listen(root, 'input', searchTrack)
   listen(window, 'hashchange', () => {
-    if (initialized) renderRoute()
+    if (model) renderRoute()
   })
   listen(window, 'resize', () => {
-    if (!directionChosen && horizontal !== wideDirection()) {
-      horizontal = wideDirection()
-      syncDirection()
-    }
     if (currentTrack) drawRail(currentTrack)
-    else if (
-      (horizontal !== root.querySelector('#rm-board')?.classList.contains('horizontal') &&
-        window.innerWidth > 640) ||
-      (horizontal &&
-        window.innerWidth <= 640 &&
-        root.querySelector('#rm-board')?.classList.contains('horizontal'))
-    )
-      renderBoard()
-    else drawBoard()
   })
 
-  function update(incoming, counts, total, programs) {
-    routeMetrics = counts
-    totalTasks = total
-    tracks = incoming.length
-      ? incoming
-      : [...programs.keys()].map((key) => ({
-          id: 'program-' + key,
-          title: { zh: programs.get(key), en: programs.get(key) },
-          description: { zh: '查看该研究方向的命题。', en: 'Explore statements in this research area.' },
-          feeds: [],
-        }))
-    T = new Map(tracks.map((t) => [t.id, t]))
-    groups = new Map([...T.keys(), '__core', '__goal'].map((id) => [id, groups.get(id) || []]))
-    if (hover && !T.has(hover)) hover = null
-    if (focus && !T.has(focus)) {
-      focus = null
-      onlyChain = false
-    }
-    upstream = new Map(tracks.map((t) => [t.id, []]))
-    for (const t of tracks) for (const f of t.feeds || []) upstream.get(f)?.push(t.id)
-    distance.clear()
-    tracks.forEach((t) => dist(t.id))
-    const goal = root.querySelector('#rm-goal')
-    goal.innerHTML = topic
-      ? `<strong>${esc(goalTitle())}</strong>`
-      : `<strong>${esc(tr('强哥德巴赫猜想 · 每个偶数 n ≥ 4 可表为 p + q', 'Strong Goldbach conjecture · every even n ≥ 4 is p + q'))}</strong><small>${tracks.length} ${tr('条研究路线', 'research routes')} · ${totalTasks} ${tr('条命题', 'statements')}</small><button class="goal-core" data-enter="__core">${tr('核心主干引理', 'Core lemmas')} (${metrics('__core').total}) ↗</button>`
-    renderMathIn(goal, { inlineOnly: true })
-    if (!topic) {
-      goal.dataset.goal = '1'
-      goal.tabIndex = 0
-    }
-    if (!initialized) {
-      initialized = true
-      renderRoute()
-      return
-    }
-    if (currentTrack) {
-      if (!groups.has(currentTrack)) goOverview()
-      else if (trackData && document.activeElement?.id !== 'track-search') renderTrack()
-    } else {
-      renderBoard()
-      renderFocus()
-    }
-  }
   return {
-    update,
+    enterTrack,
+    update(next) {
+      const first = !model
+      model = next
+      T = model.byId
+      if (first) renderRoute()
+      else if (currentTrack && !hasRoute(currentTrack)) goOverview()
+    },
     destroy() {
       controller.abort()
       observer?.disconnect()
       currentTrack = null
       stopTrack?.()
-      stopSearch?.()
-      for (const timer of [trackSearchTimer, globalSearchTimer, enterTimer, expandTimer]) clearTimeout(timer)
-    },
-    setProgram(value) {
-      field = value
-      if (initialized && !currentTrack) renderBoard()
-    },
-    clearFocus() {
-      if (!focus || currentTrack) return false
-      setFocus(null)
-      return true
+      for (const timer of [trackSearchTimer, enterTimer, expandTimer]) clearTimeout(timer)
     },
   }
 }

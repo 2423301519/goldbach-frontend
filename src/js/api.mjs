@@ -1,4 +1,20 @@
-import { request } from '../api/http.mjs'
+import { fetchPublicJson, request } from '../api/http.mjs'
+
+export async function loadRunDiagnostic(run, signal) {
+  // The cursor excludes its upper bound. Activity events omit the attempt, so start
+  // above all attempts of this run and take its most recent matching rejection.
+  const upper = run.run_attempt == null ? Number.MAX_SAFE_INTEGER : run.run_attempt + 1
+  const params = new URLSearchParams({ before: run.run_id + '-' + upper })
+  const { results } = await fetchPublicJson('api/records?' + params, signal)
+  const record = results.find(
+    (item) =>
+      item.run_id === run.run_id &&
+      item.lemma_id === run.lemma_id &&
+      item.verdict === 'REJECTED' &&
+      (run.run_attempt == null || item.run_attempt === run.run_attempt),
+  )
+  return typeof record?.diagnostic === 'string' ? record.diagnostic.trim() : ''
+}
 
 function controlPlaneUrl(path) {
   const base =

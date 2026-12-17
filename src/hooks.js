@@ -86,7 +86,10 @@ export function useInitialAnchor(ready) {
   useEffect(() => {
     if (!ready || !location.hash || location.hash.startsWith('#route=')) return
     const frame = requestAnimationFrame(() =>
-      document.getElementById(location.hash.slice(1))?.scrollIntoView(),
+      // Rankings and the lazy map can still change height during an initial smooth scroll.
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({
+        behavior: location.hash === '#lemmas' ? 'instant' : 'auto',
+      }),
     )
     return () => cancelAnimationFrame(frame)
   }, [ready])

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { locale, tr, topic, strings, eventTime, RANKINGS_BATCH, homePrompt } from '../js/config.mjs'
 import { agentName, bindPromptCopy, rankingTimeText, zhihuUrl } from '../js/dom.mjs'
 import { isProofMeshContributor, rankingSeed, nextOffset } from '../js/rankings.mjs'
@@ -20,7 +20,7 @@ const dimensions = {
   harnesses: tr('Harness 工具', 'Harness tools'),
 }
 
-function Switch({ options, value, change, dimension }) {
+function Switch({ options, value, change, dimension, site }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     placePill(ref.current)
@@ -38,7 +38,8 @@ function Switch({ options, value, change, dimension }) {
           type="button"
           aria-pressed={key === value}
           data-agent-dimension={dimension ? key : undefined}
-          data-ranking-mode={dimension ? undefined : key}
+          data-site-mode={site ? key : undefined}
+          data-ranking-mode={dimension || site ? undefined : key}
           onClick={() => change(key)}
         >
           {label}
@@ -181,9 +182,6 @@ function Agent({ entry, rank, mode }) {
 }
 
 function Feed({ mode, seed, agents, revision }) {
-  const ref = useRef(null)
-  const sentinel = useRef(null)
-  const [fade, setFade] = useState(false)
   const client = useQueryClient()
   const queryKey = ['rankings', topic, mode, revision, seed]
   // Keep the visible snapshot during background polls. On scroll or retry,
@@ -217,10 +215,61 @@ function Feed({ mode, seed, agents, revision }) {
       return { pages, poll }
     },
   })
+  return <RankingList mode={mode} agents={agents} query={query} fetchNextPage={query.refetch} />
+}
+
+export function SiteRankings() {
+  const [mode, setMode] = useState('all_time')
+  const query = useInfiniteQuery({
+    queryKey: ['site-rankings', mode],
+    initialPageParam: 0,
+    staleTime: 10000,
+    refetchInterval: 60000,
+    getNextPageParam: nextOffset,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ scope: 'site', mode, offset: pageParam, limit: RANKINGS_BATCH })
+      const page = await fetchPublicJson('/api/rankings?' + params, signal)
+      if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
+        throw new Error('Invalid site ranking page')
+      return page
+    },
+  })
+  return (
+    <section className="rankings" id="site-rankings" aria-labelledby="site-rankings-title">
+      <div className="rankings-heading">
+        <div>
+          <h2 id="site-rankings-title">{tr('全站贡献榜', 'Site-wide leaderboard')}</h2>
+          <p>
+            {tr(
+              '按同一 GitHub 账号在所有研究台获得的贡献积分合计排名，兑换不影响排名。',
+              'Ranked by points earned across all research desks on the same GitHub account. Redeeming points does not affect your rank.',
+            )}
+          </p>
+          {query.data && <p role="status">{strings.rankingsCount(query.data.pages[0].total)}</p>}
+        </div>
+      </div>
+      <Switch options={{ hour: modes.hour, all_time: modes.all_time }} value={mode} change={setMode} site />
+      <div className="rankings-stage">
+        {query.data ? (
+          <RankingList key={mode} site mode={mode} query={query} fetchNextPage={query.fetchNextPage} />
+        ) : query.isError ? (
+          <Failure text={strings.rankingsUnavailable} query={query} />
+        ) : (
+          <p role="status">{tr('正在载入全站贡献…', 'Loading site-wide contributions…')}</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function RankingList({ mode, agents, query, fetchNextPage, site }) {
+  const ref = useRef(null)
+  const sentinel = useRef(null)
+  const [fade, setFade] = useState(false)
   const { pages } = query.data
   const entries = pages.flatMap((page) => page.items)
   const hasNextPage = nextOffset(pages.at(-1), pages) !== undefined
-  const { refetch: fetchNextPage, isFetching, isError } = query
+  const { isFetching, isError } = query
   function scroll() {
     const { scrollHeight, scrollTop, clientHeight } = ref.current
     setFade(scrollHeight - clientHeight - scrollTop > 6)
@@ -246,7 +295,7 @@ function Feed({ mode, seed, agents, revision }) {
   return (
     <ol
       className={'ranking-list ranking-scroll' + (fade || hasNextPage ? ' has-more-below' : '')}
-      id={agents ? undefined : 'rankings-list'}
+      id={agents ? undefined : site ? 'site-rankings-list' : 'rankings-list'}
       ref={ref}
       aria-label={agents ? dimensions[mode] : modes[mode]}
       onScroll={scroll}

@@ -291,6 +291,18 @@ export function mockBackend(base, requests) {
         empty: false,
         page: 1,
       })
+    if (path === '/api/rankings' && url.searchParams.get('scope') === 'site')
+      return json({
+        items: [
+          {
+            handle: url.searchParams.get('mode') === 'hour' ? 'hour-leader' : 'site-leader',
+            points: 42,
+            accepted: 2,
+          },
+        ],
+        total: 1,
+        has_more: false,
+      })
     if (path.endsWith('/api/overview')) return json(overview)
     if (path.endsWith('/api/task-page')) {
       const page = Number(params.get('page') || 1)

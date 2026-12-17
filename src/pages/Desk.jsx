@@ -10,7 +10,7 @@ import { Overview, Status } from '../components/Overview'
 import { CommunityBand, CreditsLine } from '../components/WebContent'
 import { Loading, Failure } from '../components/Common'
 import { Community, Records } from '../components/Records'
-import { Rankings } from '../components/Rankings'
+import { Rankings, SiteRankings } from '../components/Rankings'
 import { Donations } from '../components/Donations'
 import { Research } from '../components/Research'
 import { Announcement } from '../content/News'
@@ -68,6 +68,11 @@ function Board({ site, profile, query, desk }) {
             label={strings.rankingsUnavailable}
           >
             <Rankings prompt={profile.prompt} data={data?.desk} failed={isError} query={query} />
+          </ModuleBoundary>
+        )}
+        {profile.features.rankings && (
+          <ModuleBoundary id="site-rankings" version={data} label={strings.rankingsUnavailable}>
+            <SiteRankings />
           </ModuleBoundary>
         )}
         {site?.donations && (

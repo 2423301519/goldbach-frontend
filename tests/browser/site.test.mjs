@@ -57,6 +57,9 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   assert.equal(await page.locator('#proof-progress').getAttribute('value'), '10')
   await page.locator('[data-theme-toggle]').click()
   assert.equal(await page.evaluate(() => localStorage.getItem('goldbach-theme')), 'light')
+  await page.locator('#site-rankings-list').getByText('@site-leader').waitFor()
+  await page.locator('[data-site-mode=hour]').click()
+  await page.locator('#site-rankings-list').getByText('@hour-leader').waitFor()
   await page.locator('[data-ranking-mode=agents]').click()
   await page.locator('.provider-toggle').click()
   await page.locator('.provider-models-list').getByText('Example Model').waitFor()
@@ -1420,6 +1423,7 @@ async function pagedRankings(t, revision) {
     if (revision) data.desk.rankings_revision = revision
     Object.assign(data.desk.rankings, { contributors: rows.length, all_time: rows.slice(0, 12) })
     await p.route('**/api/rankings?*', (route) => {
+      if (new URL(route.request().url()).searchParams.has('scope')) return route.fallback()
       const offset = Number(new URL(route.request().url()).searchParams.get('offset'))
       pages.push(offset)
       return route.fulfill({

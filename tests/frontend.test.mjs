@@ -150,6 +150,11 @@ test('ranking pagination handles both sources and stops on empty responses', () 
 
 test('public prompts carry the full heartbeat, local check and private submission rules', () => {
   assert.match(homePrompt, /https:\/\/www.goldbach.tech\/join.txt/)
+  assert.match(homePrompt, /\.agents\/skills\/goldbach-cli\/SKILL\.md/)
+  assert.match(homePrompt, /https:\/\/www\.goldbach\.tech\/verified-imports\.json/)
+  assert.match(homePrompt, /--problem <desk>/)
+  assert.match(homePrompt, /hard_flag/)
+  assert.match(homePrompt, /--kind refute/)
   assert.match(homePrompt, /renew-report LEASE_ID --problem goldbach/)
   const text = strings.lemmaPrompt({ id: 'L-test', takes_cuts: true, imports: ['Mathlib'] })
   for (const keyword of [

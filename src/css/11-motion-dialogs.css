@@ -23,7 +23,7 @@
 .navigation a:hover::after { transform: scaleX(1); }
 .navigation a[aria-current="location"] { color: var(--ink); }
 .navigation a[aria-current="location"]::after { opacity: 1; background: var(--desk-dark); transform: scaleX(1); }
-@media (max-width: 1000px) {
+@media (max-width: 1240px) {
   .masthead .navigation.expanded { animation: rise-in var(--t-3) var(--ease-out); }
 }
 @supports (animation-timeline: scroll()) {

@@ -33,7 +33,7 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 | --- | --- | --- |
 | `/`、`/problems/<slug>/` | 研究进度、榜单、地图、引理检索和详情、验证日志、参与指引 | [Desk.jsx](src/pages/Desk.jsx) |
 | `/problems/` | 猜想目录 | [Directory.jsx](src/pages/Directory.jsx) |
-| `/ratings/` | 题目评价看板与星级评分 | [Ratings.jsx](src/pages/Ratings.jsx) |
+| `/?view=ratings`、`/ratings/` | 题目评价看板与星级评分 | [Ratings.jsx](src/pages/Ratings.jsx) |
 | `/community/` | 创意工坊、社区日报和投稿 | [Community.jsx](src/pages/Community.jsx) |
 | `/research-changes` | 研究路线变更及历史分页 | [Changes.jsx](src/pages/Changes.jsx) |
 | `/versions` | 版本差异和历史源码 | [Versions.jsx](src/pages/Versions.jsx) |

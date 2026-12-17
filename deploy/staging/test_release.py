@@ -200,6 +200,21 @@ class StagingTests(unittest.TestCase):
         self.assertIn('src="/assets/admin-', (dest / 'admin/index.html').read_text())
         self.assertEqual(json.loads((dest/'frontend.json').read_text())['cdn_objects'], len(names))
 
+    def test_ratings_navigation_must_serve_the_staged_frontend(self):
+        receipt = dict(environment='staging', branch='dev', frontend_revision=self.sha)
+        html = (self.dist/'index.html').read_text().replace(
+            '<head>', f'<head><meta name="frontend-revision" content="{self.sha}">')
+
+        def get(path):
+            if path == '/?view=ratings&lang=zh':
+                return 'text/html', b'<a href="/">Open ratings</a>'
+            return 'text/html', html.encode()
+
+        with patch.object(verify, 'data', return_value=receipt), patch.object(verify, 'backend'), \
+             patch.object(verify, 'get', side_effect=get), patch.dict(os.environ, EXPECTED_ASSET_BASE=''), \
+             self.assertRaisesRegex(ValueError, 'Wrong frontend HTML.*view=ratings'):
+            verify.check(self.sha)
+
     def test_unexpected_same_origin_fallback_rejected_by_ci(self):
         receipt = dict(environment='staging', branch='dev', frontend_revision=self.sha)
         with patch.object(verify, 'data', return_value=receipt), patch.object(verify, 'backend'), \

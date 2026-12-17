@@ -1166,6 +1166,84 @@ test('an empty 404 respects the legacy fallback setting', async (t) => {
   assert.equal(requests.filter((url) => url.pathname === '/_web/problems/').length, 1)
 })
 
+test('route summaries show zero for sparse counters and omit unavailable counts', async (t) => {
+  const routes = ['empty', 'active', 'verified', 'missing'].map((id, index) => ({
+    id,
+    title: id,
+    total: index + 1,
+    feeds: [],
+  }))
+  const { page } = await visit(t, '/problems/legendre/?lang=zh#roadmap', 1280, async (p) => {
+    await p.route('**/api/frontend/desks/legendre?*', (route) =>
+      route.fulfill({ json: { slug: 'legendre', title: 'Legendre', routes } }),
+    )
+    await p.route('**/api/overview?*', (route) =>
+      route.fulfill({
+        json: { ...overview, panel_counts: { empty: {}, active: { working: 2 }, verified: { proved: 3 } } },
+      }),
+    )
+  })
+  const meta = page.locator('[data-route-panel] .route-meta')
+  await meta.filter({ hasText: '3 已核验' }).waitFor()
+  assert.deepEqual(await meta.allInnerTexts(), [
+    '1 题 · 0 已核验',
+    '2 题 · 2 已领取 · 0 已核验',
+    '3 题 · 3 已核验',
+    '4 题',
+  ])
+  await page.goto(base + '/problems/legendre/?lang=en#roadmap')
+  await meta.filter({ hasText: '3 verified' }).waitFor()
+  assert.equal(await meta.first().innerText(), '1 task · 0 verified')
+  assert.equal(await meta.last().innerText(), '4 tasks')
+})
+
+test('desktop masthead keeps the site title and navigation on one line', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#top', 1280, async (p) => {
+    await p.route('**/api/frontend/account?*', (route) =>
+      route.fulfill({ json: { label: '知乎登录', url: '/auth/zhihu' } }),
+    )
+  })
+  await page.locator('.masthead .account-link').getByText('知乎登录').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await settleLayout(page)
+    const layout = await page.locator('.masthead-inner').evaluate((header) => {
+      const title = document.createRange()
+      title.selectNodeContents(header.querySelector('.header-title'))
+      const links = [...header.querySelectorAll('#site-nav a')]
+      return {
+        titleLines: title.getClientRects().length,
+        navLines: new Set(links.filter((link) => link.offsetWidth).map((link) => link.offsetTop)).size,
+        fits: header.scrollWidth <= header.clientWidth + 1,
+      }
+    })
+    assert.deepEqual(layout, { titleLines: 1, navLines: 1, fits: true }, String(width))
+  }
+})
+
+test('ratings navigation goes directly to the board and preserves language', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#top', 1366)
+  const link = page.locator('#site-nav a').filter({ hasText: '题目评价' })
+  assert.equal(await link.getAttribute('href'), '/?view=ratings&lang=zh')
+  await link.click()
+  await page.locator('.ratings-table').getByText('L-prime-weight').waitFor()
+  await page.locator('.locale').click()
+  await page.getByRole('heading', { name: 'Task Ratings Board', exact: true }).waitFor()
+  await page.goto(base + '/?lang=en#top')
+  await page.locator('.menu-toggle').click()
+  await page.locator('#site-nav.expanded').getByRole('link', { name: 'Ratings', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('#site-nav').waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(base + '/problems/legendre/?lang=en#roadmap')
+  await page.locator('.menu-toggle').click()
+  await page.locator('#site-nav').getByRole('link', { name: 'Ratings', exact: true }).click()
+  await page.locator('.ratings-table').getByText('L-prime-weight').waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('view'), 'ratings')
+  assert.equal(new URL(page.url()).searchParams.get('lang'), 'en')
+})
+
 test('task ratings board shows 5-tier labels, ordered tasks, and lets signed-in users submit 5-star ratings', async (t) => {
   const { page } = await visit(t, '/ratings/?lang=zh', 1280)
   await page.getByRole('heading', { name: '题目评价看板' }).waitFor()

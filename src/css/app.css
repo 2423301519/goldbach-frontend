@@ -26,7 +26,8 @@ body[data-problem] .masthead .brand .header-title { overflow: hidden; white-spac
 @media (max-width: 1550px) {
   body[data-problem] .masthead .brand .wordmark { display: none; }
 }
-@media (min-width: 1001px) {
+@media (width > 1240px) {
+  body:not([data-problem]) .masthead-inner .brand { flex-shrink: 0; white-space: nowrap; }
   .masthead-inner .navigation { flex-wrap: wrap; row-gap: .4rem; justify-content: center; padding-block: .5rem; }
 }
 @media (max-width: 640px) {

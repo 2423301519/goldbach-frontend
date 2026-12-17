@@ -117,7 +117,8 @@ export function Navigation({ desk, title, formula, showcase = false, rankings = 
                 {tr('动态与日志', 'Activity & log')}
               </a>
               <a href={tr('#participation', '#contribute')}>{tr('如何加入', 'How to join')}</a>
-              <a href={'/ratings/?lang=' + lang}>{tr('题目评价', 'Ratings')}</a>
+              {/* Some gateways still serve a legacy landing page at /ratings/. */}
+              <a href={'/?view=ratings&lang=' + lang}>{tr('题目评价', 'Ratings')}</a>
               <a href={'/problems/?lang=' + lang}>{tr('更多猜想', 'More problems')}</a>
               <a href={'/community/?lang=' + lang}>{tr('创意工坊', 'Creative Workshop')}</a>
               <a href="https://ci.goldbach.tech/monitor/?tab=worker">

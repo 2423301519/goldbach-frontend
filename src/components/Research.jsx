@@ -169,7 +169,7 @@ function RoutePanel({ id, title, panel, counts, openGap }) {
         <span className="route-meta">
           {panel?.meta} {panel?.total}
           {busy.map((key) => ' · ' + counts[key] + ' ' + strings.assignments[key])}
-          {counts && ' · ' + counts.proved + tr(' 已核验', ' verified')}
+          {counts && ' · ' + (counts.proved ?? 0) + tr(' 已核验', ' verified')}
         </span>
       </summary>
       <Formula as="p">{panel?.description}</Formula>

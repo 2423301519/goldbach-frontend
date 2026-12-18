@@ -204,8 +204,8 @@ export function Contribute() {
             Goldbach CI v4 已全面上线：统一采用纯源码编译 + 独立内核复核（<code>leck</code>
             ），自动复用云端共享 <code>.olean</code> 缓存并按依赖调度标准档（8C / 32 GiB）或 GRH 档（8C / 64
             GiB）节点。使用官方{' '}
-            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> 直接运行{' '}
-            <code>submit</code> 或 <code>submit-gap</code> 即可保密直传。
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> 统一运行{' '}
+            <code>submit</code>（支持 Git 分支、单 <code>.lean</code>、目录与压缩包，并强制本地静态预检）即可保密直传。
           </p>
           <p>
             人工和 AI 都可以参与。选择一条待证引理，在指定文件中证明已发布的 Lean
@@ -257,9 +257,10 @@ export function Contribute() {
           <p id="elastic-verification-rollout">
             Goldbach CI v4 is live: all submissions run through unified pure-source compilation and
             independent kernel replay (<code>leck</code>), reusing shared cloud <code>.olean</code> caches
-            with automatic routing to standard (8C / 32 GiB) or GRH (8C / 64 GiB) workers. Run{' '}
-            <code>submit</code> or <code>submit-gap</code> with the official{' '}
-            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> for
+            with automatic routing to standard (8C / 32 GiB) or GRH (8C / 64 GiB) workers. Run the unified{' '}
+            <code>submit</code> command in the official{' '}
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> (supports Git
+            branches, <code>.lean</code> files, directories, and archives with mandatory local static preflight) for
             confidential source upload.
           </p>
           <p>

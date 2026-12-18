@@ -391,6 +391,168 @@ test('live atlas uses CDN data and updates a pinned verdict when totals are unch
   assert.deepEqual(transfers.sort(), [atlas.core, atlas.zh].sort())
 })
 
+async function advanceOverview(page, delay) {
+  const received = page.waitForResponse('**/api/overview?**')
+  await page.clock.fastForward(delay)
+  await received
+  await settleLayout(page)
+}
+
+test('returning to a tab keeps the atlas interactive across cached origin-only overviews', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.clock.install()
+    await mockAtlas(p)
+  })
+  const canvas = await page.locator('.atlas-canvas[data-lemmas="27"]').elementHandle()
+  const { response, atlas, transfers } = await mockAtlas(page, { descriptor: 'atlas_origin', goal: true })
+  response.catalogue_revision = 'catalogue-2'
+  const counts = response.route_counts
+  delete response.route_counts
+  await page.clock.fastForward(31000)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+  await page.locator('.atlas[data-updating=true]').waitFor()
+  await page.locator('#rm-search').fill(task.id)
+  await page.locator(`button[data-lemma-id="${task.id}"]`).click()
+  await page.getByRole('button', { name: '放大', exact: true }).click()
+  const scale = await page.locator('.atlas-scale').textContent()
+  // The edge can return both a cache hit and one stale response while updating.
+  for (const delay of [12000, 35000]) {
+    await advanceOverview(page, delay)
+    assert.ok(await canvas.isVisible())
+    assert.equal(await canvas.getAttribute('data-lemmas'), '27')
+    assert.equal(await page.locator('.atlas-loading').count(), 0)
+    assert.deepEqual(transfers, [])
+  }
+  delete response.atlas_origin
+  response.route_counts = counts
+  response.atlas = atlas
+  await advanceOverview(page, 12000)
+  await page.locator('.atlas[data-updating=false] .atlas-canvas[data-lemmas="28"]').waitFor()
+  assert.ok(await canvas.isVisible())
+  assert.equal(await page.locator('.atlas-detail code').textContent(), task.id)
+  assert.equal(await page.locator('.atlas-scale').textContent(), scale)
+  assert.deepEqual(transfers.sort(), [atlas.core, atlas.zh].sort())
+})
+
+test('polling keeps the last atlas through missing and delta-only publications and limits retries', async (t) => {
+  let fixture
+  const { page } = await visit(t, '/?lang=zh#lemmas', 390, async (p) => {
+    await p.clock.install()
+    fixture = await mockAtlas(p)
+  })
+  const canvas = await page.locator('.atlas-canvas[data-lemmas="27"]').elementHandle()
+  await page.getByRole('button', { name: '全屏查看' }).click()
+  let polls = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/overview') polls++
+  })
+  delete fixture.response.atlas
+  await page.clock.fastForward(121000)
+  await page.locator('[data-full=true] .atlas[data-updating=true]').waitFor()
+  await page.getByRole('button', { name: '退出全屏' }).click()
+  await page.locator('[data-full=false] .atlas-canvas').waitFor()
+  await mockAtlas(page, { descriptor: 'atlas_delta', goal: true })
+  for (const delay of [12000, 35000, 12000]) {
+    await advanceOverview(page, delay)
+    assert.ok(await canvas.isVisible())
+    assert.equal(await canvas.getAttribute('data-lemmas'), '27')
+    assert.equal(await page.locator('.atlas-loading').count(), 0)
+  }
+  await page.clock.fastForward(45000)
+  assert.equal(polls, 4)
+  assert.equal(fixture.transfers.length, 2)
+  await mockAtlas(page, { goal: true })
+  await advanceOverview(page, 121000)
+  await page.locator('.atlas[data-updating=false] .atlas-canvas[data-lemmas="28"]').waitFor()
+  assert.equal(polls, 5)
+  assert.ok(await canvas.isVisible())
+})
+
+test('a corrupt CDN layer retries on the next overview and swaps in place with the latest selection and zoom', async (t) => {
+  let original
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.clock.install()
+    original = await mockAtlas(p)
+  })
+  const canvas = await page.locator('.atlas-canvas[data-lemmas="27"]').elementHandle()
+  await page.locator('#rm-search').fill(task.id)
+  await page.locator(`button[data-lemma-id="${task.id}"]`).click()
+  const { atlas, transfers } = await mockAtlas(page, { goal: true })
+  const layer = '**/' + atlas.zh + '.gz'
+  await page.route(
+    layer,
+    (route) => route.fulfill({ body: 'invalid layer', headers: { 'access-control-allow-origin': '*' } }),
+    { times: 1 },
+  )
+  const failed = page.waitForResponse(layer)
+  await page.clock.fastForward(121000)
+  await (await failed).finished()
+  await settleLayout(page)
+  assert.ok(await canvas.isVisible())
+  assert.equal(await canvas.getAttribute('data-lemmas'), '27')
+  assert.equal(await page.locator('.atlas-detail code').textContent(), task.id)
+  assert.deepEqual(transfers.slice().sort(), [atlas.core, atlas.zh].sort())
+
+  // Hold the verified replacement while the reader navigates on the old graph.
+  const gate = Promise.withResolvers()
+  await page.route(
+    layer,
+    async (route) => {
+      await gate.promise
+      await route.fallback()
+    },
+    { times: 1 },
+  )
+  let scale, selected
+  try {
+    const retry = page.waitForRequest(layer)
+    await page.clock.fastForward(121000)
+    await retry
+    await page.locator('.atlas[data-updating=true] .atlas-canvas[data-lemmas="27"]').waitFor()
+    assert.equal(await page.locator('.atlas-loading').count(), 0)
+    selected = original.rows.find((n) => n.id === task.id).parents[0]
+    await page.locator(`.atlas-relations.input button[title="${selected}"]`).click()
+    const previous = await page.locator('.atlas-scale').textContent()
+    await page.getByRole('button', { name: '放大', exact: true }).click()
+    scale = await page.locator('.atlas-scale').textContent()
+    assert.ok(parseFloat(scale) > parseFloat(previous))
+  } finally {
+    gate.resolve()
+  }
+  await page.locator('.atlas[data-updating=false] .atlas-canvas[data-lemmas="28"]').waitFor()
+  assert.ok(await canvas.isVisible())
+  assert.equal(await page.locator('.atlas-detail code').textContent(), selected)
+  assert.equal(await page.locator('.atlas-scale').textContent(), scale)
+  assert.deepEqual(transfers.slice(2), [atlas.zh])
+
+  // A withdrawn pin should stay cleared even if that lemma returns later.
+  await page.locator('.atlas-goal').click()
+  assert.equal(await page.locator('.atlas-detail code').textContent(), 'main-goal')
+  await page.route('**/api/overview?**', (route) => route.fulfill({ json: original.response }), { times: 1 })
+  for (const size of [27, 28]) {
+    await advanceOverview(page, 121000)
+    await page.locator(`.atlas-canvas[data-lemmas="${size}"]`).waitFor()
+    assert.equal(await page.locator('.atlas-detail').count(), 0)
+    assert.ok(await canvas.isVisible())
+  }
+})
+
+test('the next successful overview can retry the same failed atlas patch exactly once', async (t) => {
+  let fixture
+  const { page } = await visit(t, '/?lang=zh#lemmas', 1440, async (p) => {
+    await p.clock.install()
+    fixture = await mockAtlas(p, { descriptor: 'atlas_delta' })
+    await p.route('**/api/atlas-delta?**', (route) => route.fulfill({ status: 503 }), { times: 1 })
+  })
+  await page.locator('.atlas-loading[role=alert]').waitFor()
+  const delta = '/api/atlas-delta?sha256=' + fixture.atlas.delta
+  await page.clock.fastForward(25000)
+  assert.deepEqual(fixture.transfers.slice(2), [delta])
+  await page.clock.fastForward(100000)
+  await page.locator('.atlas-canvas').waitFor()
+  assert.deepEqual(fixture.transfers.slice(2), [delta, delta])
+})
+
 test('a missing CDN descriptor or an origin-only receipt never starts a map download', async (t) => {
   for (const descriptor of [null, 'atlas_origin']) {
     let fixture

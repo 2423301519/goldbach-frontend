@@ -297,7 +297,7 @@ export function Research({ profile, query, map, children }) {
                 <MapBoard
                   mode={mapMode}
                   setMode={setMapMode}
-                  overview={overview}
+                  overviewQuery={query}
                   profile={profile}
                   programs={programs}
                   program={filters.program}

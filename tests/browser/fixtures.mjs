@@ -152,7 +152,7 @@ export async function mockAtlas(page, { descriptor = 'atlas', scale = 1, goal = 
       transfers.push(pathname + search)
     else if (/\/atlas\/v1\/|\/assets\/goldbach-(core|zh|en)-/.test(pathname)) transfers.push(url)
   })
-  return { atlas, rows, transfers }
+  return { atlas, rows, transfers, response }
 }
 
 const legendre = {

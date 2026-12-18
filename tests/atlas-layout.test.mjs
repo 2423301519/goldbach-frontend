@@ -324,13 +324,50 @@ test('full screen and rotation keep the same part of the sphere centred', () => 
   }
 })
 
+test('same-size atlas updates keep the pinned lemma at its current zoom and screen position', () => {
+  const graph = atlasGraph(sample, fields, routes)
+  const layout = atlasLayout(graph, 376, 624)
+  const fit = fitFocus(layout, traceAtlas(graph.goal, true))
+  // A new sibling moves the selected dot, and changing its dependencies changes its auto-fit.
+  const next = atlasGraph(
+    [{ ...sample[0], id: 'sibling', parents: [] }, { ...sample[0], parents: [] }, ...sample.slice(1)],
+    fields,
+    routes,
+  )
+  const updated = atlasLayout(next, layout.width, layout.height)
+  const nextFit = fitFocus(updated, traceAtlas(next.byId.get('goal'), true))
+  assert.notEqual(nextFit.x, fit.x)
+  assert.ok(fit.target.k < nextFit.min)
+  for (const camera of [fit.target, zoomCamera(layout, fit, fit.target, 4).translate(5, -3)]) {
+    const restored = restoreCamera(updated, nextFit, saveCamera(layout, fit, camera))
+    assert.equal(restored.k, camera.k)
+    assert.ok(Math.abs(restored.applyX(nextFit.x) - camera.applyX(fit.x)) < 1e-6)
+    assert.ok(Math.abs(restored.applyY(nextFit.y) - camera.applyY(fit.y)) < 1e-6)
+  }
+  const elsewhere = cameraAt(45, 75, 8, 150, 140)
+  assert.deepEqual(restoreCamera(updated, nextFit, saveCamera(layout, fit, elsewhere)), elsewhere)
+})
+
+test('a refreshed atlas keeps the viewport when unpinned or the selected lemma disappears', () => {
+  const graph = atlasGraph(sample, fields, routes)
+  const layout = atlasLayout(graph, 1371, 567)
+  const fit = fitFocus(layout, traceAtlas(graph.goal, true))
+  const camera = cameraAt(fit.x, fit.y, 4, 550, 300)
+  const reduced = atlasGraph(sample.slice(1), fields, routes)
+  const next = atlasLayout(reduced, layout.width, layout.height)
+  for (const selection of [null, fit]) {
+    const saved = saveCamera(layout, selection, camera)
+    assert.deepEqual(restoreCamera(next, null, saved), camera)
+  }
+})
+
 test('focused zoom keeps the selected lemma visible and returns to the actual fit below 100%', () => {
   const graph = atlasGraph(sample, fields, routes)
   const focus = traceAtlas(graph.goal, true)
   const layout = atlasLayout(graph, 376, 624)
   const fit = fitFocus(layout, focus)
   assert.ok(fit.min < 1)
-  assert.equal(saveCamera(layout, fit, fit.target), null)
+  const fitted = saveCamera(layout, fit, fit.target)
   for (const n of focus.nodes) {
     assert.ok(fit.target.applyX(n.x) > 0 && fit.target.applyX(n.x) < layout.room.width)
     assert.ok(fit.target.applyY(n.y) > 0 && fit.target.applyY(n.y) < layout.room.height)
@@ -346,6 +383,7 @@ test('focused zoom keeps the selected lemma visible and returns to the actual fi
   // Reflow mutates the same graph, as it does before React runs cleanup.
   const rotated = atlasLayout(graph, 830, 233)
   const nextFit = fitFocus(rotated, focus)
+  assert.deepEqual(restoreCamera(rotated, nextFit, fitted), nextFit.target)
   const restored = restoreCamera(rotated, nextFit, saveCamera(layout, fit, camera))
   assert.equal(restored.k, camera.k)
   assert.ok(

@@ -49,6 +49,49 @@ async function visit(t, path, width = 1440, configure, expected404 = () => false
   return { page, requests, response }
 }
 
+test('site and desk prompts copy distinct scopes and the leaderboard links to the localized directory', async (t) => {
+  for (const [path, lang, slug, width] of [
+    ['/', 'zh', 'goldbach', 1440],
+    ['/problems/legendre/', 'en', 'legendre', 360],
+  ]) {
+    const { page } = await visit(t, path + '?lang=' + lang, width, (p) =>
+      p.addInitScript(() => {
+        window.copies = []
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { writeText: (value) => window.copies.push(value) },
+        })
+      }),
+    )
+    if (path === '/') {
+      await page.locator('#stage-news-dialog[open]').waitFor()
+      await page.keyboard.press('Escape')
+    }
+    const site = page.locator('#copy-site-prompt')
+    const desk = page.locator('#copy-prompt')
+    await site.waitFor()
+    const left = await site.boundingBox()
+    const right = await desk.boundingBox()
+    assert.ok(left.x < right.x && right.x + right.width <= width)
+    assert.ok(Math.abs(left.y - right.y) < 1)
+    await site.click()
+    await desk.click()
+    const copies = await page.evaluate(() => window.copies)
+    assert.equal(copies.length, 2)
+    assert.ok(copies[0].includes('/problems/?lang=' + lang))
+    assert.match(copies[0], /tasks --problem <desk>/)
+    assert.match(copies[0], /submit --gap ID --problem <desk>/)
+    assert.ok(copies[1].includes('--problem ' + slug))
+    const more = page.locator('#site-rankings .more-problems')
+    assert.equal(await more.getAttribute('href'), '/problems/?lang=' + lang)
+    await more.click()
+    await page.waitForURL(base + '/problems/?lang=' + lang)
+    await page
+      .getByRole('heading', { name: lang === 'zh' ? '更多猜想' : 'Research problems', exact: true })
+      .first()
+      .waitFor()
+  }
+})
+
 test('production build loads the bilingual desk, rankings, donation search, and log pages', async (t) => {
   const { page, requests } = await visit(t, '/?lang=zh')
   await page.locator('#stage-news-dialog[open]').waitFor()

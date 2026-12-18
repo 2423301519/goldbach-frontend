@@ -34,6 +34,12 @@ export function initPromptControls() {
   if (!agentPrompt) return
 
   bindPromptCopy(
+    document.getElementById('copy-site-prompt'),
+    document.getElementById('site-agent-prompt'),
+    document.getElementById('site-copy-announcement'),
+  )
+
+  bindPromptCopy(
     document.getElementById('copy-prompt'),
     agentPrompt,
     document.getElementById('copy-announcement'),

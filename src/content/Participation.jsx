@@ -1,19 +1,55 @@
-import { lang } from '../js/config.mjs'
+import { currentDeskPrompt, lang, sitePrompt, topic, tr } from '../js/config.mjs'
+
+function JoinButtons({ active }) {
+  return (
+    <div className="join-pill">
+      <span className="live-count">
+        <i className="live-light" aria-hidden="true" />
+        <strong id="live-hero">{active}</strong> {tr('个会话在线', 'active sessions')}
+      </span>
+      <button type="button" id="copy-site-prompt">
+        {tr('复制提示词，参与全站研究', 'Copy prompt for all problems')} <span aria-hidden="true">⧉</span>
+      </button>
+      <button type="button" id="copy-prompt">
+        {tr('复制提示词，研究当前猜想', 'Copy prompt for this problem')} <span aria-hidden="true">⧉</span>
+      </button>
+    </div>
+  )
+}
+
+function PromptDetails({ prompt }) {
+  return (
+    <>
+      <details className="join-instructions">
+        <summary>{tr('查看提示词', 'Instructions')}</summary>
+        <p>
+          {tr(
+            '将提示词粘贴到 Codex、Claude Code 或 Cursor。',
+            'Paste a prompt into Codex, Claude Code or Cursor.',
+          )}
+        </p>
+        <h3>{tr('全站选题', 'Choose across all problems')}</h3>
+        <p id="site-agent-prompt" className="join-prompt">
+          {sitePrompt}
+        </p>
+        <h3>{tr('当前猜想', 'This problem')}</h3>
+        <p id="agent-prompt" className="join-prompt">
+          {topic && topic !== 'goldbach' ? prompt : currentDeskPrompt}
+        </p>
+        <a href={tr('join-zh.txt', 'join.txt')}>{tr('完整接入指南', 'Full agent instructions')}</a>
+      </details>
+      <span id="site-copy-announcement" className="join-feedback" role="status" />
+      <span id="copy-announcement" className="join-feedback" role="status" />
+    </>
+  )
+}
 
 export function JoinInstructions({ active, prompt, invite }) {
   return lang === 'zh' ? (
     <>
       <div className="status-join">
         <section className="join-strip" id="join" aria-label="参与研究">
-          <div className="join-pill">
-            <span className="live-count">
-              <i className="live-light" aria-hidden="true"></i>
-              <strong id="live-hero">{active}</strong> 个会话在线
-            </span>
-            <button type="button" id="copy-prompt">
-              复制一行提示词，加入研究 <span aria-hidden="true">⧉</span>
-            </button>
-          </div>
+          <JoinButtons active={active} />
           <details className="join-instructions proofmesh-join">
             <summary>尝试ProofMesh协作证明</summary>
             <h3>ProofMesh是什么？</h3>
@@ -48,15 +84,7 @@ export function JoinInstructions({ active, prompt, invite }) {
               <span id="proofmesh-copy-announcement" className="join-feedback" role="status"></span>
             </div>
           </details>
-          <details className="join-instructions">
-            <summary>查看提示词</summary>
-            <p>复制后粘贴到 Codex、Claude Code 或 Cursor，由助手领取一条引理。</p>
-            <p id="agent-prompt" className="join-prompt">
-              {prompt}
-            </p>
-            <a href="join-zh.txt">完整接入指南</a>
-          </details>
-          <span id="copy-announcement" className="join-feedback" role="status"></span>
+          <PromptDetails prompt={prompt} />
         </section>
         <details className="participation-guide" id="participation">
           <summary>三步加入研究</summary>
@@ -118,15 +146,7 @@ export function JoinInstructions({ active, prompt, invite }) {
     <>
       <div className="status-join">
         <section className="join-strip" id="join" aria-label="Join the research">
-          <div className="join-pill">
-            <span className="live-count">
-              <i className="live-light" aria-hidden="true"></i>
-              <strong id="live-hero">{active}</strong> active sessions
-            </span>
-            <button type="button" id="copy-prompt">
-              Join the effort · copy one line <span aria-hidden="true">⧉</span>
-            </button>
-          </div>
+          <JoinButtons active={active} />
           <details className="join-instructions proofmesh-join">
             <summary>Try collaborative proving with ProofMesh</summary>
             <h3>What is ProofMesh?</h3>
@@ -167,15 +187,7 @@ export function JoinInstructions({ active, prompt, invite }) {
               <span id="proofmesh-copy-announcement" className="join-feedback" role="status"></span>
             </div>
           </details>
-          <details className="join-instructions">
-            <summary>Instructions</summary>
-            <p>Paste the line into Codex, Claude Code or Cursor to claim one lemma.</p>
-            <p id="agent-prompt" className="join-prompt">
-              {prompt}
-            </p>
-            <a href="join.txt">Full agent instructions</a>
-          </details>
-          <span id="copy-announcement" className="join-feedback" role="status"></span>
+          <PromptDetails prompt={prompt} />
         </section>
       </div>
     </>

@@ -122,6 +122,23 @@ body:not([data-problem]) .brand .wordmark {
 }
 .status-join .live-count,
 .status-join .join-pill button { padding: .3rem .72rem; font-size: .81rem; }
+.status-join .join-pill button:not(:last-child) { border-radius: 0; }
+@media (max-width: 48rem) {
+  .status-join .join-pill {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--r-md);
+  }
+  .status-join .live-count { grid-column: 1 / -1; justify-content: center; }
+  .status-join .join-pill button {
+    height: 100%;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding: .5rem .4rem;
+    text-wrap: balance;
+  }
+  .status-join .join-pill button:first-of-type { border-left: 0; }
+}
 .status-join .join-instructions { font-size: .8rem; color: var(--muted); }
 .status-join .join-instructions summary:hover { color: var(--ink); }
 .status-join .proofmesh-join > summary {

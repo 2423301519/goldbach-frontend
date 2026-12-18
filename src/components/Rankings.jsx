@@ -1,6 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { hashKey, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { locale, tr, topic, strings, eventTime, RANKINGS_BATCH, homePrompt } from '../js/config.mjs'
+import {
+  locale,
+  tr,
+  topic,
+  strings,
+  problemsUrl,
+  eventTime,
+  RANKINGS_BATCH,
+  homePrompt,
+} from '../js/config.mjs'
 import { agentName, bindPromptCopy, rankingTimeText, zhihuUrl } from '../js/dom.mjs'
 import { isProofMeshContributor, rankingSeed, nextOffset } from '../js/rankings.mjs'
 import { overviewQuery, validRankings } from '../api/overview'
@@ -245,6 +254,9 @@ export function SiteRankings() {
               'Ranked by points earned across all research desks on the same GitHub account. Redeeming points does not affect your rank.',
             )}
           </p>
+          <a className="button button-primary more-problems" href={problemsUrl}>
+            {tr('查看更多数学猜想', 'Explore more conjectures')} <span aria-hidden="true">→</span>
+          </a>
         </div>
       </div>
       <Switch options={{ hour: modes.hour, all_time: modes.all_time }} value={mode} change={setMode} site />

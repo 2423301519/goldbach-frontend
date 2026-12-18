@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigation } from '../components/Navigation'
 import { Formula, Loading } from '../components/Common'
@@ -23,7 +23,7 @@ const tiers = {
   C: ['Common', tr('研究进展', 'Research progress')],
   '': ['', tr('暂未评级', 'Unrated')],
 }
-function StarChart({ level }) {
+function StarChart({ level, variant }) {
   const points = Array.from({ length: 12 }, (_, i) =>
     [Math.cos((i * Math.PI) / 6) * 65, Math.sin((i * Math.PI) / 6) * 65].map(Math.round),
   )
@@ -51,15 +51,17 @@ function StarChart({ level }) {
         <ellipse rx="248" ry="54" transform="rotate(16)" />
         <path d="M-430 0H205 M-360 4H-90M90 -4H205" />
       </g>
-      <g className="paper-emblem">
-        {[0, 90, 180, 270].map((deg) => (
-          <g key={deg} transform={'rotate(' + deg + ')'}>
-            <path d="M0 -54L10 -15L31 -31L15 -10L54 0L0 0Z" fill="currentColor" strokeWidth="1" />
-            <path d="M0 -54L0 -12L10 -15Z M31 -31L9 -9L15 -10Z" fill="var(--sky)" stroke="none" />
-          </g>
-        ))}
-        <path d="M0 -22L17 0L0 22L-17 0Z" fill="var(--sky)" strokeWidth="2" />
-        <path d="M0 -14L10 0L0 14L-10 0Z" fill="white" />
+      <g transform={'rotate(' + (variant % 4) * 11.25 + ')'}>
+        <g className="paper-emblem">
+          {[0, 90, 180, 270].map((deg) => (
+            <g key={deg} transform={'rotate(' + deg + ')'}>
+              <path d="M0 -54L10 -15L31 -31L15 -10L54 0L0 0Z" fill="currentColor" strokeWidth="1" />
+              <path d="M0 -54L0 -12L10 -15Z M31 -31L9 -9L15 -10Z" fill="var(--sky)" stroke="none" />
+            </g>
+          ))}
+          <path d="M0 -22L17 0L0 22L-17 0Z" fill="var(--sky)" strokeWidth="2" />
+          <path d="M0 -14L10 0L0 14L-10 0Z" fill="white" />
+        </g>
       </g>
       {Array.from({ length: 24 + level * 6 }, (_, i) => (
         <path
@@ -82,13 +84,13 @@ function StarChart({ level }) {
   )
 }
 
-function Badge({ grade }) {
+function Badge({ grade, variant = 0 }) {
   const [full, label] = tiers[grade] || tiers['']
   if (!grade) return <span className="paper-unrated">{label}</span>
   const level = 7 - Object.keys(tiers).indexOf(grade)
   return (
     <div className="paper-badge" title={full}>
-      <StarChart level={level} />
+      <StarChart level={level} variant={variant} />
       <strong>{grade}</strong>
       <span className="tier-caption">
         <span aria-hidden="true" className="tier-stars">
@@ -149,7 +151,7 @@ async function request(fields) {
 }
 
 function Paper({ paper: p, edit, mutate, busy, admin, controls, drop }) {
-  const [open, setOpen] = useState(false)
+  const detail = useRef(null)
   const [copy, setCopy] = useState('')
   async function cite() {
     const key = p.source + p.external_id.replace(/[^a-zA-Z0-9]/g, '')
@@ -180,13 +182,13 @@ function Paper({ paper: p, edit, mutate, busy, admin, controls, drop }) {
       onDrop={drop}
     >
       <div className="paper-tools paper-head">
-        <Badge grade={p.grade} />
+        <Badge grade={p.grade} variant={p.position || 0} />
         {controls}
       </div>
       <div className="paper-tools">
         {p.pinned && <b>{tr('置顶', 'Pinned')}</b>}
         <span className="paper-label">{providers[p.source]}</span>
-        <span>
+        <span className="paper-id">
           {p.source === 'github' ? p.external_id.split('/').slice(0, 2).join('/') : p.external_id} {p.version}
         </span>
         <time>{p.published_at}</time>
@@ -201,17 +203,32 @@ function Paper({ paper: p, edit, mutate, busy, admin, controls, drop }) {
       <p className="paper-authors">{p.authors.join(' · ')}</p>
       {p.abstract && (
         <>
-          <Formula as="p" className={'paper-summary' + (open ? '' : ' collapsed')} inline={false}>
-            {lang === 'zh' && p.abstract_zh && !p.overrides?.abstract ? p.abstract_zh : p.abstract}
+          <Formula as="p" className="paper-excerpt" inline={false}>
+            {lang === 'zh' && p.abstract_zh ? p.abstract_zh : p.abstract}
           </Formula>
-          {open && lang === 'zh' && p.abstract_zh && (
+          <button className="paper-expand" aria-haspopup="dialog" onClick={() => detail.current.showModal()}>
+            {tr('展开摘要', 'Full abstract')}
+          </button>
+          <dialog ref={detail} className="paper-detail" aria-label={p.title}>
+            <form method="dialog">
+              <button>{tr('关闭', 'Close')} ×</button>
+            </form>
+            <h2>
+              <Formula>{p.title}</Formula>
+            </h2>
+            <p className="paper-authors">{p.authors.join(' · ')}</p>
+            {lang === 'zh' && p.abstract_zh && (
+              <Formula as="p" className="paper-summary" inline={false}>
+                {p.abstract_zh}
+              </Formula>
+            )}
             <Formula as="p" className="paper-summary" inline={false}>
               {p.abstract}
             </Formula>
-          )}
-          <button aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? tr('收起摘要', 'Collapse') : tr('展开摘要', 'Full abstract')}
-          </button>
+            <a href={safeLink(p.url)} target="_blank" rel="noreferrer">
+              {tr('查看原文', 'Read original')} ↗
+            </a>
+          </dialog>
         </>
       )}
       <div className="paper-tools paper-links">
@@ -530,7 +547,7 @@ function Catalogue({ papers, admin, edit, mutate, busy }) {
       </div>
     )
   }
-  const current = Math.min(page, Math.max(0, Math.ceil(matches.length / 10) - 1))
+  const current = Math.min(page, Math.max(0, Math.ceil(matches.length / 12) - 1))
   function move(to) {
     setPage(to)
     window.scrollTo(0, 0)
@@ -598,32 +615,34 @@ function Catalogue({ papers, admin, edit, mutate, busy }) {
           ))}
       </div>
       {!matches.length && <p>{tr('没有符合条件的论文。', 'No matching papers.')}</p>}
-      {matches.slice(current * 10, current * 10 + 10).map((p) => (
-        <Paper
-          key={p.id}
-          paper={p}
-          controls={edit && tools(p)}
-          drop={
-            edit && !latest
-              ? (e) => {
-                  e.preventDefault()
-                  shift(
-                    papers.find((x) => x.id === e.dataTransfer.getData('application/x-paper-id')),
-                    p,
-                  )
-                }
-              : undefined
-          }
-          {...{ admin, edit, mutate, busy }}
-        />
-      ))}
-      {matches.length > 10 && (
+      <div className="paper-grid">
+        {matches.slice(current * 12, current * 12 + 12).map((p) => (
+          <Paper
+            key={p.id}
+            paper={p}
+            controls={edit && tools(p)}
+            drop={
+              edit && !latest
+                ? (e) => {
+                    e.preventDefault()
+                    shift(
+                      papers.find((x) => x.id === e.dataTransfer.getData('application/x-paper-id')),
+                      p,
+                    )
+                  }
+                : undefined
+            }
+            {...{ admin, edit, mutate, busy }}
+          />
+        ))}
+      </div>
+      {matches.length > 12 && (
         <div className="paper-tools paper-pages">
           <button disabled={!current} onClick={() => move(current - 1)}>
             {tr('上一页', 'Previous')}
           </button>
-          {current + 1} / {Math.ceil(matches.length / 10)}
-          <button disabled={(current + 1) * 10 >= matches.length} onClick={() => move(current + 1)}>
+          {current + 1} / {Math.ceil(matches.length / 12)}
+          <button disabled={(current + 1) * 12 >= matches.length} onClick={() => move(current + 1)}>
             {tr('下一页', 'Next')}
           </button>
         </div>

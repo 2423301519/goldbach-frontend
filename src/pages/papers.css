@@ -520,3 +520,189 @@
     display: none;
   }
 }
+
+/* The gallery and the single-record editor share the same tier artwork. */
+.paper-library:has(.paper-grid) {
+  max-width: 1280px;
+  margin-top: 32px;
+}
+.paper-library:has(.paper-grid) h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  margin: 12px 0 4px;
+}
+.paper-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  align-items: stretch;
+}
+.paper-grid .paper-entry {
+  --pad: 20px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad);
+  margin: 0;
+  border-radius: 14px;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.paper-grid .paper-head {
+  margin-bottom: 16px;
+}
+.paper-grid .paper-badge {
+  height: 138px;
+  gap: 0;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  padding: 15px 20px;
+  background:
+    radial-gradient(ellipse 34% 67% at 79% 48%, var(--foil), transparent 99%),
+    linear-gradient(
+      120deg,
+      transparent 33%,
+      #fff1 33.5%,
+      transparent 38%,
+      transparent 48%,
+      #fff2 48.3%,
+      transparent 50%
+    ),
+    linear-gradient(117deg, #151131, var(--sky) 36%, #131227 59%, var(--sky));
+}
+.paper-grid .paper-entry[data-grade='EX'] .paper-badge {
+  background: linear-gradient(118deg, #1a183f, #802acc, #d14594, #3952b5, #1b1342);
+}
+.paper-grid .paper-badge strong {
+  font-size: 54px;
+  line-height: 1.05;
+}
+.paper-grid .tier-caption {
+  font-size: 16px;
+  gap: 3px;
+  max-width: 61%;
+}
+.paper-grid .tier-stars {
+  font-size: 14px;
+}
+.paper-grid .tier-english {
+  display: none;
+}
+.paper-grid .paper-chart {
+  top: 50%;
+  right: 21%;
+  height: 145px;
+  transform: translate(32.26%, -50%);
+  display: block;
+  mask-image: linear-gradient(to left, black 0 38%, transparent 60%);
+}
+.paper-grid .paper-tools:not(.paper-head) {
+  gap: 6px 10px;
+  font-size: 12px;
+}
+.paper-grid .paper-id {
+  max-width: 42%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.paper-grid .paper-controls {
+  flex: 1;
+}
+.paper-grid .paper-controls select {
+  max-width: 100%;
+}
+.paper-grid .paper-label {
+  padding: 2px 6px;
+}
+.paper-grid h2 {
+  font-size: 22px;
+  line-height: 1.22;
+  margin: 14px 0 7px;
+}
+.paper-grid .paper-authors {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+.paper-grid .paper-excerpt {
+  font: 15px/1.65 var(--serif);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0 0 8px;
+}
+.paper-expand {
+  align-self: flex-start;
+  margin-bottom: 16px;
+}
+.paper-grid .paper-links {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.paper-grid .paper-links :is(a, button),
+.paper-library .paper-expand {
+  font-size: 13px;
+}
+.paper-detail {
+  max-width: min(740px, 94vw);
+  max-height: 84dvh;
+  overflow: auto;
+  border: 1px solid var(--foil);
+  border-top: 5px solid var(--foil);
+  border-radius: 12px;
+  padding: clamp(18px, 4vw, 42px);
+  background: var(--sheet);
+  color: var(--ink);
+}
+.paper-detail::backdrop {
+  background: #0c1321aa;
+  backdrop-filter: blur(3px);
+}
+.paper-detail form {
+  text-align: right;
+  position: sticky;
+  top: 0;
+}
+.paper-detail form button {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  padding: 5px 12px;
+  border-radius: 5px;
+}
+.paper-detail .paper-summary {
+  margin-bottom: 20px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .paper-grid .paper-entry:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 26px color-mix(in srgb, var(--foil) 30%, transparent);
+  }
+}
+@media (max-width: 1050px) {
+  .paper-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .paper-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .paper-grid .paper-badge {
+    height: 124px;
+  }
+  .paper-grid .paper-chart {
+    height: 127px;
+  }
+}
+@media (max-width: 380px) {
+  .paper-grid .paper-chart {
+    height: 100px;
+  }
+  .paper-grid .paper-id {
+    max-width: 35%;
+  }
+}

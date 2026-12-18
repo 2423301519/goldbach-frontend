@@ -1973,7 +1973,7 @@ test('desk profile keeps the current board and recovers after a temporary refres
   await page.locator('#lemma-search').fill('prime')
   board.catalogue_revision = 'catalogue-2'
   await poll()
-  await page.waitForLoadState('networkidle')
+  await page.locator('.load-error button').waitFor()
   assert.equal(calls, 2)
   assert.match(await page.locator('#page-title').innerText(), /Title 1/)
   assert.equal(await page.locator('.load-error button').count(), 1)

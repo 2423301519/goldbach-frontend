@@ -60,6 +60,7 @@ function Board({ site, profile, query, desk }) {
         <ModuleBoundary version={data} retry={query.refetch}>
           <Overview query={query} site={site} profile={profile} />
         </ModuleBoundary>
+        {!topic && <Story />}
         {profile.features.rankings && (
           <ModuleBoundary
             id="rankings"
@@ -81,7 +82,6 @@ function Board({ site, profile, query, desk }) {
           </ModuleBoundary>
         )}
         <Research profile={profile} query={query} map={graph}>
-          {!topic && <Story />}
           <ModuleBoundary id="community" version={data?.desk} retry={query.refetch}>
             <Community desk={data?.desk} failed={isError} />
           </ModuleBoundary>

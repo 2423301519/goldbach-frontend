@@ -208,9 +208,9 @@ test('a new report is shown once and links to the latest update in both language
   assert.equal(await gallery.getAttribute('href'), '/?view=papers&lang=zh')
   assert.deepEqual(
     await page
-      .locator('#story-title, #story-news-title, #community-title')
+      .locator('#story-title, #story-news-title, #rankings, #community-title')
       .evaluateAll((nodes) => nodes.map((n) => n.id)),
-    ['story-title', 'story-news-title', 'community-title'],
+    ['story-title', 'story-news-title', 'rankings', 'community-title'],
   )
   const report = 'https://zhuanlan.zhihu.com/p/2115910517739082842'
   await dialog.waitFor()

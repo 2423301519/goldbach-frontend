@@ -1308,7 +1308,13 @@ test('desktop masthead keeps the site title and navigation on one line', async (
   })
   await page.locator('.masthead .account-link').getByText('知乎登录').waitFor()
   const nav = page.locator('#site-nav')
-  assert.deepEqual(await nav.locator('a').allTextContents(), ['题目评价', '更多猜想', '创意工坊', '实时判题'])
+  assert.deepEqual(await nav.locator('a').allTextContents(), [
+    '题目评价',
+    '更多猜想',
+    '论文列表',
+    '创意工坊',
+    '实时判题',
+  ])
   assert.equal(
     await nav.getByRole('link', { name: '实时判题' }).getAttribute('href'),
     'https://ci.goldbach.tech/monitor/?tab=worker',
@@ -1893,4 +1899,56 @@ test('search results keep keyboard focus across polls, reordering and temporary 
   await poll()
   await error.waitFor({ state: 'hidden' })
   assert.equal(await focused(), true)
+})
+
+test('paper library filters alternate sources on mobile and hides controls for visitors', async (t) => {
+  const { page } = await visit(t, '/?view=papers&lang=zh', 390, async (p) => {
+    await p.route('**/api/frontend/papers*', (r) =>
+      r.fulfill({
+        json: {
+          papers: [
+            {
+              id: 'one',
+              title: 'A proof',
+              authors: ['Ada'],
+              abstract: 'Formula $x^2$',
+              source: 'arxiv',
+              external_id: '2612.02559',
+              url: 'https://arxiv.org/abs/2612.02559',
+              related: ['https://zenodo.org/records/24603388'],
+            },
+          ],
+        },
+      }),
+    )
+  })
+  await page.getByText('A proof').waitFor()
+  await page.locator('select').selectOption('zenodo')
+  await page.getByText('展开摘要').click()
+  assert.equal(await page.locator('.paper-summary.collapsed').count(), 0)
+  assert.equal(await page.getByText('论文设置').count(), 0)
+  assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+  await page.locator('input[type=search]').fill('missing')
+  await page.getByText('没有符合条件的论文。').waitFor()
+})
+
+test('paper admin previews a link and submits with the session CSRF', async (t) => {
+  let saved = false
+  const { page } = await visit(t, '/?view=settings&tab=papers&lang=zh', 1200, async (p) => {
+    await p.route('**/auth/zhihu/sponsors/library*', (r) => {
+      const params = new URLSearchParams(r.request().postData() || '')
+      if (params.get('action') === 'preview')
+        return r.fulfill({ json: { paper: { title: 'Preview', authors: ['Ada'], abstract: 'Summary' } } })
+      if (params.get('action') === 'save')
+        saved = params.get('csrf') === 'fixture' && params.get('url') === 'https://zenodo.org/records/123'
+      return r.fulfill({ json: { papers: [], csrf: 'fixture', role: 'admin' } })
+    })
+  })
+  await page.getByText('添加论文').click()
+  await page.locator('input[type=url]').fill('https://zenodo.org/records/123')
+  await page.getByText('自动解析').click()
+  await page.getByText('Preview', { exact: true }).waitFor()
+  await page.getByText('确认保存').click()
+  await page.getByText('已保存').waitFor()
+  assert.equal(saved, true)
 })

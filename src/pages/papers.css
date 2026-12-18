@@ -1,0 +1,147 @@
+.paper-library {
+  max-width: 1040px;
+  margin: clamp(28px, 5vw, 70px) auto 100px;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.paper-library h1,
+.paper-library h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.paper-library h1 {
+  font-size: clamp(36px, 5vw, 58px);
+  margin: 24px 0 8px;
+}
+.paper-library h2 {
+  font-size: clamp(22px, 2.5vw, 30px);
+  margin: 14px 0 8px;
+  line-height: 1.25;
+}
+.paper-library p {
+  line-height: 1.75;
+  margin: 8px 0;
+}
+.paper-library button,
+.paper-library a,
+.paper-library summary {
+  font: 600 14px/1.5 var(--sans);
+  color: var(--blue);
+  cursor: pointer;
+  text-decoration: none;
+}
+.paper-library h2 a {
+  font: inherit;
+  color: inherit;
+}
+.paper-library button {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.paper-library :is(button, a):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.paper-library button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.paper-library :is(input:not([type='checkbox']), textarea, select) {
+  font: inherit;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 6px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.paper-tools {
+  display: flex;
+  gap: 12px 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 14px;
+}
+.paper-tools input {
+  flex: 1 1 230px;
+}
+.paper-filter {
+  margin: 28px 0;
+}
+.paper-filter a {
+  padding: 11px 15px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.paper-entry {
+  padding: clamp(18px, 3vw, 32px);
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+}
+.paper-entry time {
+  margin-left: auto;
+}
+.paper-label {
+  color: var(--green);
+  font-weight: 700;
+  background: var(--green-pale);
+  padding: 3px 9px;
+  border-radius: 4px;
+}
+.paper-entry .paper-authors {
+  color: var(--blue);
+  font-size: 15px;
+  margin-bottom: 16px;
+}
+.paper-summary {
+  font: 16px/1.75 var(--serif);
+}
+.paper-summary.collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.paper-links {
+  padding-top: 15px;
+  border-top: 1px solid var(--line-soft);
+  margin-top: 18px;
+}
+.paper-pages {
+  justify-content: center;
+  margin-top: 32px;
+}
+.paper-library .paper-primary {
+  background: var(--btn-inverse-bg);
+  color: var(--btn-inverse-ink);
+  padding: 11px 18px;
+  border-radius: 6px;
+}
+.paper-library details,
+.paper-editor label {
+  display: block;
+  margin: 16px 0;
+}
+.paper-editor :is(input[type='url'], textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+@media (max-width: 550px) {
+  .paper-tools {
+    gap: 10px 14px;
+  }
+  .paper-entry time {
+    margin-left: 0;
+  }
+  .paper-filter select {
+    flex: 1;
+  }
+}

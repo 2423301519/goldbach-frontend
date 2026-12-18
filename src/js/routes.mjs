@@ -1,6 +1,8 @@
 export function routeFor(path, search = '') {
   const params = search ? new URLSearchParams(search) : null
   if (path === '/' || path === '/index.html') {
+    if (params?.get('view') === 'papers') return { page: 'papers' }
+    if (params?.get('view') === 'settings') return { page: 'settings' }
     if (params?.get('view') === 'ratings') return { page: 'ratings' }
     return { page: 'desk' }
   }

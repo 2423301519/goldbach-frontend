@@ -11,7 +11,11 @@ export function Account() {
   return (
     <a
       className="account-link"
-      href={safeLink(data?.url) || '/auth/zhihu/sponsors?lang=' + lang + '&entry=home'}
+      href={
+        data?.admin
+          ? '/?view=settings&lang=' + lang
+          : safeLink(data?.url) || '/auth/zhihu/sponsors?lang=' + lang + '&entry=home'
+      }
       title={data?.name}
     >
       {data?.name &&

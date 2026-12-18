@@ -626,13 +626,21 @@
   line-height: 1.5;
   margin: 0 0 10px;
 }
-.paper-grid .paper-excerpt {
+.paper-excerpt-slot {
   font: 15px/1.65 var(--serif);
+  flex: 1 0 4lh;
+  contain: size;
+  min-height: 0;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.paper-grid .paper-excerpt {
+  font: inherit;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
   overflow: hidden;
-  margin: 0 0 8px;
+  margin: 0;
 }
 .paper-expand {
   align-self: flex-start;

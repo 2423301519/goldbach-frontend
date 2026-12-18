@@ -155,6 +155,39 @@ async function request(fields) {
   return data
 }
 
+function CardExcerpt({ children }) {
+  const slot = useRef(null)
+  useLayoutEffect(() => {
+    const box = slot.current
+    const text = box.firstElementChild
+    // The flex slot is independent of the clamped text, so fitting never grows a grid row.
+    function fit() {
+      const height = box.clientHeight
+      if (!height) return
+      let lines = Math.max(1, Math.floor((height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)))
+      text.style.webkitLineClamp = String(lines)
+      // Display math and tall inline fractions can occupy more than one line.
+      while (lines > 1 && text.offsetHeight > height) {
+        text.style.webkitLineClamp = String(--lines)
+      }
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(box)
+    document.fonts.addEventListener('loadingdone', fit)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', fit)
+    }
+  }, [children])
+  return (
+    <div className="paper-excerpt-slot" ref={slot}>
+      <Formula as="p" className="paper-excerpt" inline={false}>
+        {children}
+      </Formula>
+    </div>
+  )
+}
+
 function Paper({ paper: p, edit, mutate, busy, admin, controls, drop }) {
   const detail = useRef(null)
   const [copy, setCopy] = useState('')
@@ -208,9 +241,7 @@ function Paper({ paper: p, edit, mutate, busy, admin, controls, drop }) {
       <p className="paper-authors">{p.authors.join(' · ')}</p>
       {p.abstract && (
         <>
-          <Formula as="p" className="paper-excerpt" inline={false}>
-            {lang === 'zh' && p.abstract_zh ? p.abstract_zh : p.abstract}
-          </Formula>
+          <CardExcerpt>{lang === 'zh' && p.abstract_zh ? p.abstract_zh : p.abstract}</CardExcerpt>
           <button className="paper-expand" aria-haspopup="dialog" onClick={() => detail.current.showModal()}>
             {tr('展开摘要', 'Full abstract')}
           </button>

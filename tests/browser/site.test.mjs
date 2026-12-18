@@ -1307,6 +1307,12 @@ test('desktop masthead keeps the site title and navigation on one line', async (
     )
   })
   await page.locator('.masthead .account-link').getByText('知乎登录').waitFor()
+  const nav = page.locator('#site-nav')
+  assert.deepEqual(await nav.locator('a').allTextContents(), ['题目评价', '更多猜想', '创意工坊', '实时判题'])
+  assert.equal(
+    await nav.getByRole('link', { name: '实时判题' }).getAttribute('href'),
+    'https://ci.goldbach.tech/monitor/?tab=worker',
+  )
   await page.evaluate(() => document.fonts.ready)
   for (const width of [1280, 1366, 1440]) {
     await page.setViewportSize({ width, height: 900 })

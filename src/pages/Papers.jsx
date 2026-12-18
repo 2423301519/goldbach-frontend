@@ -770,14 +770,14 @@ function PublicLibrary() {
 
 export default function Papers() {
   const manage = route.page === 'settings'
-  const title = manage ? tr('设置', 'Settings') : tr('论文图鉴', 'Paper Gallery')
+  const title = manage ? tr('设置', 'Settings') : tr('科研成果', 'Research Results')
   useTitle(title + ' · Goldbach', title)
   return (
     <>
       <Navigation />
       <main id="main" className="shell paper-library">
         <a href={manage ? publicPage : '/?lang=' + lang}>
-          ← {manage ? tr('论文图鉴', 'Paper Gallery') : tr('返回首页', 'Home')}
+          ← {manage ? tr('科研成果', 'Research Results') : tr('返回首页', 'Home')}
         </a>
         <h1>{title}</h1>
         {manage ? (

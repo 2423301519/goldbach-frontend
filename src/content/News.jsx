@@ -130,7 +130,7 @@ export function RecentUpdates() {
           {tr('近期进展与原文', 'Recent results and original sources')}
         </h3>
         <a className="button button-primary" href={'/?view=papers&lang=' + lang}>
-          {tr('论文图鉴', 'Paper Gallery')} <span aria-hidden="true">→</span>
+          {tr('科研成果', 'Research Results')} <span aria-hidden="true">→</span>
         </a>
       </div>
       <ol className="story-news">

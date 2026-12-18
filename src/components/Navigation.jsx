@@ -108,7 +108,7 @@ export function Navigation({ desk, title, formula, showcase = false }) {
               aria-label={tr('页面导航', 'Sections')}
               onClick={() => setOpen(false)}
             >
-              <a href={'/?view=papers&lang=' + lang}>{tr('论文图鉴', 'Paper Gallery')}</a>
+              <a href={'/?view=papers&lang=' + lang}>{tr('科研成果', 'Research Results')}</a>
               {topic && <a href="#roadmap">{tr('研究路线', 'Programs')}</a>}
               {/* Some gateways still serve a legacy landing page at /ratings/. */}
               <a href={'/?view=ratings&lang=' + lang}>{tr('题目评价', 'Ratings')}</a>

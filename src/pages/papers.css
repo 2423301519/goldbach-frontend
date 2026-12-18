@@ -145,3 +145,216 @@
     flex: 1;
   }
 }
+
+/* A quiet paper surface with the grade concentrated in the foil edge and emblem. */
+.paper-library [data-grade] {
+  --foil: #657379;
+  --foil-dark: #47545a;
+  --accent: color-mix(in srgb, var(--foil-dark) 76%, var(--ink));
+}
+.paper-library [data-grade='EX'] {
+  --foil: #b884ea;
+  --foil-dark: #653a97;
+  --metal: linear-gradient(118deg, #8160cf, #48a8ae, #ffe3a0, #f395bc, #8160cf);
+}
+.paper-library [data-grade='UR'] {
+  --foil: #db5840;
+  --foil-dark: #a33122;
+  --metal: linear-gradient(115deg, #ae2918, #f88548, #f9d269, #ab281a);
+}
+.paper-library [data-grade='SSR'] {
+  --foil: #d89d22;
+  --foil-dark: #87530c;
+  --metal: linear-gradient(115deg, #aa6a12, #f8d171 29%, #fff1b2 43%, #c98310 68%, #faeabe 86%, #ca8414);
+}
+.paper-library [data-grade='SR'] {
+  --foil: #a17be0;
+  --foil-dark: #6841a3;
+}
+.paper-library [data-grade='R'] {
+  --foil: #5c9cda;
+  --foil-dark: #235d93;
+}
+.paper-library [data-grade='N'] {
+  --foil: #4fa17e;
+  --foil-dark: #22674e;
+}
+:root[data-theme='dark'] .paper-library [data-grade] {
+  --accent: color-mix(in srgb, var(--foil) 60%, white);
+}
+.paper-library .paper-entry[data-grade]:not([data-grade='']) {
+  position: relative;
+  background:
+    linear-gradient(
+        122deg,
+        color-mix(in srgb, var(--foil) 14%, var(--sheet)),
+        var(--sheet) 62%,
+        color-mix(in srgb, var(--foil) 6%, var(--sheet))
+      )
+      padding-box,
+    var(--metal, linear-gradient(125deg, var(--foil), var(--line) 72%)) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--foil) 8%, transparent);
+}
+.paper-entry:is([data-grade='SSR'], [data-grade='UR'], [data-grade='EX'])::before {
+  content: '✦  ✧  ✦';
+  position: absolute;
+  right: 25px;
+  top: 22px;
+  letter-spacing: 0.28em;
+  background: var(--metal);
+  background-size: 200% auto;
+  color: transparent;
+  background-clip: text;
+  font-size: 20px;
+  pointer-events: none;
+}
+.paper-entry:has(.paper-controls)::before,
+.paper-editor::before {
+  display: none;
+}
+.paper-head {
+  margin-bottom: 14px;
+  justify-content: space-between;
+}
+.paper-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.paper-badge strong {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-width: 64px;
+  padding: 3px 12px;
+  text-align: center;
+  border-radius: 6px 2px;
+  transform: skewX(-9deg);
+  font:
+    900 italic 24px/1.15 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  background: linear-gradient(
+    135deg,
+    var(--foil-dark),
+    color-mix(in srgb, var(--foil) 65%, var(--foil-dark))
+  );
+  color: white;
+  text-shadow: 0 1px 2px #0004;
+  box-shadow: 0 2px 4px #0001;
+}
+:is([data-grade='SSR'], [data-grade='UR'], [data-grade='EX']) .paper-badge strong {
+  background: var(--metal);
+  color: #412708;
+  text-shadow: 0 1px 1px #fff9;
+  box-shadow:
+    inset 0 0 0 1px #79461440,
+    inset 0 0 0 3px #ffffff50,
+    0 2px 6px #64370018;
+}
+[data-grade='UR'] .paper-badge strong,
+[data-grade='EX'] .paper-badge strong {
+  color: #fff;
+  text-shadow: 0 1px 3px #280900;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper-entry:is([data-grade='EX'], [data-grade='UR'], [data-grade='SSR']) .paper-badge strong::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 24%, #fff8, transparent 72%);
+    transform: translateX(-120%);
+    animation: paper-glint 7s ease-in-out infinite;
+  }
+  @keyframes paper-glint {
+    0%,
+    78% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(120%);
+    }
+  }
+  .paper-entry[data-grade='EX']::before {
+    animation: paper-spectrum 5s linear infinite;
+  }
+  @keyframes paper-spectrum {
+    to {
+      background-position: 200% 0;
+    }
+  }
+}
+.tier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 24px;
+}
+.paper-library .tier-bar button {
+  padding: 7px 14px;
+  border-radius: 6px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+}
+.paper-library .tier-bar button[data-grade] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--foil) 50%, var(--line));
+  background: color-mix(in srgb, var(--foil) 10%, var(--sheet));
+}
+.paper-library .tier-bar button[data-grade][aria-pressed='true'] {
+  color: white;
+  background: var(--foil-dark);
+  border-color: var(--foil-dark);
+}
+.paper-library .tier-bar [data-grade='all'] {
+  --foil-dark: #204136;
+}
+.paper-order {
+  margin-inline-start: auto;
+}
+.tier-bar + .paper-filter {
+  margin: 12px 0 24px;
+}
+.paper-grip {
+  cursor: grab;
+  font-size: 23px;
+}
+.paper-grade-editor {
+  margin: 18px 0;
+}
+.paper-controls {
+  gap: 12px;
+}
+.paper-library .paper-controls select {
+  padding: 6px;
+}
+@media (max-width: 570px) {
+  .paper-library .tier-bar button {
+    padding: 6px 10px;
+  }
+  .paper-order {
+    margin-inline-start: 0;
+  }
+  .paper-controls {
+    width: 100%;
+  }
+  .paper-badge strong {
+    font-size: 20px;
+    min-width: 52px;
+  }
+  .paper-entry .paper-tools {
+    font-size: 13px;
+  }
+  .paper-entry:is([data-grade='SSR'], [data-grade='UR'], [data-grade='EX'])::before {
+    right: 10px;
+    top: 18px;
+    font-size: 15px;
+  }
+  .paper-head {
+    padding-right: 0;
+  }
+}

@@ -13,12 +13,53 @@ const settings = '/?view=settings&lang=' + lang
 const publicPage = '/?view=papers&lang=' + lang
 const units = '/auth/zhihu/sponsors?lang=' + lang
 const providers = { arxiv: 'arXiv', hexagon: 'Hexagon', zenodo: 'Zenodo', github: 'GitHub' }
+const tiers = {
+  EX: ['Exceptional', tr('千禧年级突破', 'Millennium breakthrough')],
+  UR: ['Ultra Rare', tr('世纪级突破', 'Breakthrough of the century')],
+  SSR: ['Super Special Rare', tr('里程碑式突破', 'Milestone breakthrough')],
+  SR: ['Super Rare', tr('顶尖研究成果', 'Outstanding research')],
+  R: ['Rare', tr('领域重大突破', 'Major advance in the field')],
+  N: ['Normal', tr('重要研究进展', 'Significant progress')],
+  C: ['Common', tr('研究进展', 'Research progress')],
+  '': ['', tr('暂未评级', 'Unrated')],
+}
+function Badge({ grade }) {
+  const [full, label] = tiers[grade] || tiers['']
+  return (
+    <span className="paper-badge" title={full || label}>
+      {grade && <strong>{grade}</strong>}
+      {label}
+    </span>
+  )
+}
+function GradeSelect({ grade, change, busy }) {
+  return (
+    <select
+      aria-label={tr('论文评级', 'Paper grade')}
+      disabled={busy}
+      value={grade || ''}
+      onChange={(e) => change(e.target.value)}
+    >
+      {Object.entries(tiers).map(([key, [, label]]) => (
+        <option key={key} value={key}>
+          {key} {label}
+        </option>
+      ))}
+    </select>
+  )
+}
+const resourceLabels = {
+  Lean: tr('证明源码', 'Proof'),
+  Reproduction: tr('独立复现', 'Reproduction'),
+  Discussion: tr('研究讨论', 'Discussion'),
+}
 const labels = {
   published: tr('已发布', 'Published'),
   hidden: tr('已隐藏', 'Hidden'),
   deleted: tr('已删除', 'Deleted'),
 }
 const errors = {
+  grade: tr('请在相同评级和置顶状态下排序。', 'Reorder papers with matching grades and pin status.'),
   duplicate: tr('已收录或已邀请，请查看已有记录。', 'Already listed or invited.'),
   profile: tr('请输入知乎个人主页链接或主页 ID。', 'Enter a Zhihu profile link or slug.'),
   link: tr('无法解析。请检查来源、编号或稍后重试。', 'Check the source and identifier or try again later.'),
@@ -37,7 +78,7 @@ async function request(fields) {
   return data
 }
 
-function Paper({ paper: p, edit, mutate, busy, admin }) {
+function Paper({ paper: p, edit, mutate, busy, admin, controls, drop }) {
   const [open, setOpen] = useState(false)
   const [copy, setCopy] = useState('')
   async function cite() {
@@ -62,12 +103,21 @@ function Paper({ paper: p, edit, mutate, busy, admin }) {
   }
   const links = [p.url, ...(p.related || [])]
   return (
-    <article className="paper-entry">
+    <article
+      className="paper-entry"
+      data-grade={p.grade || ''}
+      onDragOver={drop ? (e) => e.preventDefault() : undefined}
+      onDrop={drop}
+    >
+      <div className="paper-tools paper-head">
+        <Badge grade={p.grade} />
+        {controls}
+      </div>
       <div className="paper-tools">
         {p.pinned && <b>{tr('置顶', 'Pinned')}</b>}
         <span className="paper-label">{providers[p.source]}</span>
         <span>
-          {p.external_id} {p.version}
+          {p.source === 'github' ? p.external_id.split('/').slice(0, 2).join('/') : p.external_id} {p.version}
         </span>
         <time>{p.published_at}</time>
         {p.source_status && p.source_status !== 'published' && <span>{p.source_status}</span>}
@@ -82,8 +132,13 @@ function Paper({ paper: p, edit, mutate, busy, admin }) {
       {p.abstract && (
         <>
           <Formula as="p" className={'paper-summary' + (open ? '' : ' collapsed')} inline={false}>
-            {p.abstract}
+            {lang === 'zh' && p.abstract_zh && !p.overrides?.abstract ? p.abstract_zh : p.abstract}
           </Formula>
+          {open && lang === 'zh' && p.abstract_zh && (
+            <Formula as="p" className="paper-summary" inline={false}>
+              {p.abstract}
+            </Formula>
+          )}
           <button aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? tr('收起摘要', 'Collapse') : tr('展开摘要', 'Full abstract')}
           </button>
@@ -93,6 +148,11 @@ function Paper({ paper: p, edit, mutate, busy, admin }) {
         {links.map((url) => (
           <a key={url} href={safeLink(url)} target="_blank" rel="noreferrer">
             {url === p.url ? providers[p.source] : url.includes('zenodo.org') ? 'Zenodo' : 'GitHub'} ↗
+          </a>
+        ))}
+        {p.resources?.map(([name, url]) => (
+          <a key={url} href={safeLink(url)} target="_blank" rel="noreferrer">
+            {resourceLabels[name] || name} ↗
           </a>
         ))}
         {p.pdf && (
@@ -137,6 +197,8 @@ function Editor({ item, mutate, busy, close }) {
   const [preview, setPreview] = useState(item)
   const [refresh, setRefresh] = useState(false)
   const [overrides, setOverrides] = useState(item?.overrides || {})
+  const [grade, setGrade] = useState(item?.grade || '')
+  const [reason, setReason] = useState(item?.grade_reason || '')
   const [pin, setPin] = useState(!!item?.pinned)
   const [hidden, setHidden] = useState(item?.status !== 'published' && !!item)
   async function parse() {
@@ -155,13 +217,15 @@ function Editor({ item, mutate, busy, close }) {
       ...(item ? { id: item.id, revision: item.revision } : {}),
       status: hidden ? 'hidden' : 'published',
       pinned: Number(pin),
+      grade,
+      grade_reason: reason,
       ...Object.fromEntries(
         Object.entries(overrides).map(([k, v]) => [k, Array.isArray(v) ? v.join('\n') : v]),
       ),
     })
   }
   return (
-    <form className="paper-entry paper-editor" onSubmit={submit}>
+    <form data-grade={grade} className="paper-entry paper-editor" onSubmit={submit}>
       <h2>{item ? tr('编辑论文', 'Edit paper') : tr('添加论文', 'Add paper')}</h2>
       <label>
         {tr('论文链接（必填）', 'Paper URL (required)')}
@@ -178,6 +242,14 @@ function Editor({ item, mutate, busy, close }) {
         />
       </label>
       <small>arXiv · Hexagon · Zenodo · GitHub</small>
+      <div className="paper-tools paper-grade-editor">
+        <GradeSelect grade={grade} change={setGrade} busy={busy} />
+        <Badge grade={grade} />
+      </div>
+      <label>
+        {tr('评级理由（选填，仅管理员可见）', 'Rating note (optional, admins only)')}
+        <textarea maxLength={500} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
       {preview && (
         <>
           <h3>{preview.title}</h3>
@@ -213,7 +285,7 @@ function Editor({ item, mutate, busy, close }) {
         <button disabled={busy} className="paper-primary">
           {busy ? tr('处理中…', 'Working…') : preview ? tr('确认保存', 'Save') : tr('自动解析', 'Preview')}
         </button>
-        {preview && (
+        {preview && item?.kind !== 'research' && (
           <button type="button" disabled={busy} onClick={parse}>
             {tr('重新解析', 'Refresh metadata')}
           </button>
@@ -315,14 +387,79 @@ function Catalogue({ papers, admin, edit, mutate, busy }) {
   const [q, setQ] = useState('')
   const [src, setSrc] = useState('')
   const [page, setPage] = useState(0)
+  const [tier, setTier] = useState('all')
+  const [latest, setLatest] = useState(false)
   const matches = papers.filter(
     (p) =>
-      (!src || p.source === src || p.related?.some((url) => url.includes(src + '.'))) &&
-      [p.title, ...p.authors, p.external_id, ...(p.related || [])]
+      (tier === 'all' || (p.grade || '') === tier) &&
+      (!src ||
+        p.source === src ||
+        [...(p.related || []), ...(p.resources || []).map((r) => r[1])].some((url) =>
+          url.includes(src + '.'),
+        )) &&
+      [
+        p.title,
+        ...p.authors,
+        p.external_id,
+        p.abstract_zh || '',
+        ...(p.related || []),
+        ...(p.resources || []).map((r) => r[1]),
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   )
+  if (latest) matches.sort((a, b) => (b.published_at || '').localeCompare(a.published_at || ''))
+  function shift(from, to) {
+    if (!from || !to || busy || from === to) return
+    mutate({
+      action: 'reorder',
+      id: from.id,
+      revision: from.revision,
+      target: to.id,
+      target_revision: to.revision,
+    })
+  }
+  function tools(p) {
+    const group = matches.filter((x) => x.grade === p.grade && x.pinned === p.pinned)
+    const i = group.indexOf(p)
+    return (
+      <div className="paper-tools paper-controls">
+        <GradeSelect
+          grade={p.grade}
+          busy={busy}
+          change={(grade) =>
+            mutate({
+              action: 'save',
+              grade,
+              id: p.id,
+              revision: p.revision,
+              pinned: Number(p.pinned),
+              status: p.status,
+            })
+          }
+        />
+        {!latest && (
+          <>
+            <span
+              draggable={!busy}
+              className="paper-grip"
+              title={tr('拖动调整同级顺序', 'Drag to reorder peers')}
+              onDragStart={(e) => e.dataTransfer.setData('application/x-paper-id', p.id)}
+            >
+              ⠿
+            </span>
+            <button disabled={busy || !i} onClick={() => shift(p, group[i - 1])}>
+              ↑ {tr('上移', 'Up')}
+            </button>
+            <button disabled={busy || i === group.length - 1} onClick={() => shift(p, group[i + 1])}>
+              ↓ {tr('下移', 'Down')}
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
   const current = Math.min(page, Math.max(0, Math.ceil(matches.length / 10) - 1))
   function move(to) {
     setPage(to)
@@ -330,6 +467,32 @@ function Catalogue({ papers, admin, edit, mutate, busy }) {
   }
   return (
     <>
+      <div className="tier-bar" aria-label={tr('评级筛选', 'Grade filters')}>
+        {['all', ...Object.keys(tiers)].map((g) => (
+          <button
+            key={g}
+            data-grade={g}
+            title={tiers[g]?.join(' · ')}
+            aria-pressed={tier === g}
+            onClick={() => {
+              setTier(g)
+              setPage(0)
+            }}
+          >
+            {g === 'all' ? tr('全部', 'All') : g || tiers[''][1]}
+          </button>
+        ))}
+        <button
+          className="paper-order"
+          aria-pressed={latest}
+          onClick={() => {
+            setLatest(!latest)
+            setPage(0)
+          }}
+        >
+          {latest ? tr('最新发表 ↓', 'Newest ↓') : tr('评级优先 ↓', 'Grade ↓')}
+        </button>
+      </div>
       <div className="paper-tools paper-filter">
         <input
           type="search"
@@ -366,7 +529,23 @@ function Catalogue({ papers, admin, edit, mutate, busy }) {
       </div>
       {!matches.length && <p>{tr('没有符合条件的论文。', 'No matching papers.')}</p>}
       {matches.slice(current * 10, current * 10 + 10).map((p) => (
-        <Paper key={p.id} paper={p} {...{ admin, edit, mutate, busy }} />
+        <Paper
+          key={p.id}
+          paper={p}
+          controls={edit && tools(p)}
+          drop={
+            edit && !latest
+              ? (e) => {
+                  e.preventDefault()
+                  shift(
+                    papers.find((x) => x.id === e.dataTransfer.getData('application/x-paper-id')),
+                    p,
+                  )
+                }
+              : undefined
+          }
+          {...{ admin, edit, mutate, busy }}
+        />
       ))}
       {matches.length > 10 && (
         <div className="paper-tools paper-pages">
@@ -483,8 +662,8 @@ export default function Papers() {
           <>
             <p>
               {tr(
-                '浏览研究成果、预印本与形式化证明。收录不代表已通过同行评审。',
-                'Explore research, preprints and formal proofs. Inclusion does not imply peer review.',
+                '浏览论文、预印本与形式化证明。评级由社区管理员评定，仅供参考，不代表同行评审或获奖。',
+                'Explore papers, preprints and formal proofs. Community ratings do not imply peer review or awards.',
               )}
             </p>
             <PublicLibrary />

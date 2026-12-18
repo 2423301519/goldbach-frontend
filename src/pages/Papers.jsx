@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigation } from '../components/Navigation'
 import { Formula, Loading } from '../components/Common'
@@ -471,6 +471,41 @@ function Members({ data, mutate, busy }) {
 }
 
 function Catalogue({ papers, admin, edit, mutate, busy }) {
+  const grid = useRef(null)
+  const managing = Boolean(edit)
+  useLayoutEffect(() => {
+    if (managing || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+    const deck = grid.current
+    const bounds = deck.getBoundingClientRect()
+    const cards = Array.from(deck.children)
+      .map((card) => ({ card, rect: card.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.top < window.innerHeight && rect.bottom > 0)
+    if (!cards.length) return
+
+    // Deal from a shared stack near the top of the first visible row.
+    const origin = bounds.left + bounds.width / 2
+    cards.forEach(({ card, rect }, index) => {
+      card.style.setProperty('--deal-x', origin - rect.left - rect.width / 2 + 'px')
+      card.style.setProperty('--deal-y', cards[0].rect.top - rect.top - 54 + 'px')
+      card.style.setProperty('--deal-delay', Math.min(index, 6) * 95 + 'ms')
+      card.classList.add('paper-deal')
+    })
+    const events = new AbortController()
+    function finish() {
+      events.abort()
+      window.clearTimeout(timer)
+      cards.forEach(({ card }) => {
+        card.classList.remove('paper-deal')
+        for (const key of ['--deal-x', '--deal-y', '--deal-delay']) card.style.removeProperty(key)
+      })
+    }
+    const timer = window.setTimeout(finish, 1320)
+    for (const event of ['focusin', 'pointerdown', 'resize']) {
+      window.addEventListener(event, finish, { signal: events.signal })
+    }
+    return finish
+  }, [managing])
+
   const [q, setQ] = useState('')
   const [src, setSrc] = useState('')
   const [page, setPage] = useState(0)
@@ -615,7 +650,7 @@ function Catalogue({ papers, admin, edit, mutate, busy }) {
           ))}
       </div>
       {!matches.length && <p>{tr('没有符合条件的论文。', 'No matching papers.')}</p>}
-      <div className="paper-grid">
+      <div className="paper-grid" ref={grid}>
         {matches.slice(current * 12, current * 12 + 12).map((p) => (
           <Paper
             key={p.id}
@@ -735,14 +770,14 @@ function PublicLibrary() {
 
 export default function Papers() {
   const manage = route.page === 'settings'
-  const title = manage ? tr('设置', 'Settings') : tr('论文列表', 'Papers')
+  const title = manage ? tr('设置', 'Settings') : tr('论文图鉴', 'Paper Gallery')
   useTitle(title + ' · Goldbach', title)
   return (
     <>
       <Navigation />
       <main id="main" className="shell paper-library">
         <a href={manage ? publicPage : '/?lang=' + lang}>
-          ← {manage ? tr('论文列表', 'Papers') : tr('返回首页', 'Home')}
+          ← {manage ? tr('论文图鉴', 'Paper Gallery') : tr('返回首页', 'Home')}
         </a>
         <h1>{title}</h1>
         {manage ? (

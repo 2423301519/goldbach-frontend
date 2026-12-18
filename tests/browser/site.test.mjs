@@ -1471,9 +1471,9 @@ test('desktop masthead keeps the site title and navigation on one line', async (
   await page.locator('.masthead .account-link').getByText('知乎登录').waitFor()
   const nav = page.locator('#site-nav')
   assert.deepEqual(await nav.locator('a').allTextContents(), [
+    '论文图鉴',
     '题目评价',
     '更多猜想',
-    '论文列表',
     '创意工坊',
     '实时判题',
   ])
@@ -2175,6 +2175,8 @@ test('graded cards form a responsive gallery and the full abstract opens separat
   )
   const cards = page.locator('.paper-grid article')
   await cards.first().waitFor()
+  assert.equal(await page.locator('.paper-deal').count(), 0)
+  await page.getByRole('heading', { name: '论文图鉴' }).waitFor()
   for (const [width, count] of [
     [1280, 3],
     [820, 2],
@@ -2190,4 +2192,32 @@ test('graded cards form a responsive gallery and the full abstract opens separat
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
+})
+
+test('Paper Gallery deals visible cards once in order and allows immediate interaction', async (t) => {
+  const { page } = await visit(t, '/?view=papers&lang=en', 1280, async (p) => {
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
+    await p.addInitScript(() => {
+      window.dealt = []
+      document.addEventListener('animationstart', (e) => {
+        if (e.animationName === 'paper-deal') window.dealt.push(e.target.querySelector('h2').textContent)
+      })
+    })
+    const papers = ['SSR', 'SR', 'R'].map((grade, i) => ({
+      id: String(i),
+      title: 'Paper ' + i,
+      authors: ['Community'],
+      grade,
+      external_id: 'org/paper' + i,
+      source: 'github',
+      url: 'https://github.com/org/paper' + i,
+    }))
+    await p.route('**/api/frontend/papers*', (r) => r.fulfill({ json: { papers } }))
+  })
+  await page.getByRole('heading', { name: 'Paper Gallery' }).waitFor()
+  await page.waitForFunction(() => window.dealt.length === 3)
+  assert.deepEqual(await page.evaluate(() => window.dealt), ['Paper 0', 'Paper 1', 'Paper 2'])
+  await page.getByRole('button', { name: 'SSR', exact: true }).click()
+  assert.equal(await page.locator('.paper-grid article').count(), 1)
+  assert.equal(await page.locator('.paper-deal').count(), 0)
 })

@@ -2102,15 +2102,57 @@ test('paper admin previews a link and submits with the session CSRF', async (t) 
       if (params.get('action') === 'preview')
         return r.fulfill({ json: { paper: { title: 'Preview', authors: ['Ada'], abstract: 'Summary' } } })
       if (params.get('action') === 'save')
-        saved = params.get('csrf') === 'fixture' && params.get('url') === 'https://zenodo.org/records/123'
+        saved =
+          params.get('grade') === 'SSR' &&
+          params.get('csrf') === 'fixture' &&
+          params.get('url') === 'https://zenodo.org/records/123'
       return r.fulfill({ json: { papers: [], csrf: 'fixture', role: 'admin' } })
     })
   })
   await page.getByText('添加论文').click()
   await page.locator('input[type=url]').fill('https://zenodo.org/records/123')
+  await page.getByLabel('论文评级').selectOption('SSR')
+  await page.locator('.paper-grade-editor .paper-badge').getByText('里程碑式突破').waitFor()
   await page.getByText('自动解析').click()
   await page.getByText('Preview', { exact: true }).waitFor()
   await page.getByText('确认保存').click()
   await page.getByText('已保存').waitFor()
   assert.equal(saved, true)
+})
+
+test('a non-root paper admin can reorder peers and change a published grade', async (t) => {
+  const papers = ['First', 'Second'].map((title, i) => ({
+    id: String(i + 1),
+    revision: 1,
+    source: 'github',
+    external_id: 'org/repo' + i,
+    title,
+    authors: ['Team'],
+    url: 'https://github.com/org/repo' + i,
+    status: 'published',
+    grade: 'SR',
+    pinned: false,
+  }))
+  const calls = []
+  const { page } = await visit(t, '/?view=settings&tab=papers&lang=zh', 390, async (p) => {
+    await p.route('**/auth/zhihu/sponsors/library*', (r) => {
+      const body = Object.fromEntries(new URLSearchParams(r.request().postData() || ''))
+      if (body.action) {
+        calls.push(body)
+        if (body.action === 'reorder') papers.reverse()
+        else papers[0].grade = body.grade
+      }
+      return r.fulfill({ json: { papers, csrf: 'fixture', role: 'admin' } })
+    })
+  })
+  await page.getByRole('button', { name: '↓ 下移' }).first().click()
+  await page.locator('article').first().getByText('Second').waitFor()
+  assert.equal(calls[0].target, '2')
+  await page.getByLabel('论文评级').first().selectOption('EX')
+  await page.locator('article[data-grade=EX]').waitFor()
+  assert.equal(calls[1].grade, 'EX')
+  assert.equal(calls[1].status, 'published')
+  await page.getByRole('button', { name: 'SR', exact: true }).click()
+  assert.equal(await page.locator('article').count(), 1)
+  assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
 })

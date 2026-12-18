@@ -1,5 +1,5 @@
 import { Children, useEffect, useId, useRef } from 'react'
-import { tr } from '../js/config.mjs'
+import { lang, tr } from '../js/config.mjs'
 
 const report = {
   id: '2115910517739082842',
@@ -125,9 +125,14 @@ function ExternalSource({ children, ...props }) {
 export function RecentUpdates() {
   return (
     <aside className="story-papers" aria-labelledby="story-news-title">
-      <h3 className="story-news-title" id="story-news-title">
-        {tr('近期进展与原文', 'Recent results and original sources')}
-      </h3>
+      <div className="story-news-heading">
+        <h3 className="story-news-title" id="story-news-title">
+          {tr('近期进展与原文', 'Recent results and original sources')}
+        </h3>
+        <a className="button button-primary" href={'/?view=papers&lang=' + lang}>
+          {tr('论文图鉴', 'Paper Gallery')} <span aria-hidden="true">→</span>
+        </a>
+      </div>
       <ol className="story-news">
         <Update
           latest

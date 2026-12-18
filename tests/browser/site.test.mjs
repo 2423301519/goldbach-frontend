@@ -203,6 +203,15 @@ test('a new report is shown once and links to the latest update in both language
   )
   const dialog = page.locator('#stage-news-dialog')
   const latest = page.locator('#stage-results-news')
+  const gallery = page.locator('.story-news-heading a')
+  await gallery.waitFor({ state: 'attached' })
+  assert.equal(await gallery.getAttribute('href'), '/?view=papers&lang=zh')
+  assert.deepEqual(
+    await page
+      .locator('#story-title, #story-news-title, #community-title')
+      .evaluateAll((nodes) => nodes.map((n) => n.id)),
+    ['story-title', 'story-news-title', 'community-title'],
+  )
   const report = 'https://zhuanlan.zhihu.com/p/2115910517739082842'
   await dialog.waitFor()
   assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-14')
@@ -231,6 +240,8 @@ test('a new report is shown once and links to the latest update in both language
 
 test('recent results keep supplemental sources accessible on a narrow screen', async (t) => {
   const { page } = await visit(t, '/?lang=en#stage-results-news', 390)
+  const gallery = page.locator('.story-news-heading').getByRole('link', { name: 'Paper Gallery' })
+  assert.equal(await gallery.getAttribute('href'), '/?view=papers&lang=en')
   const items = page.locator('.story-news > li')
   await items.first().waitFor()
   assert.equal(await page.locator('#stage-news-dialog').isVisible(), false)

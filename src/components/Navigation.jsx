@@ -63,7 +63,7 @@ function ThemeToggle() {
   )
 }
 
-export function Navigation({ desk, title, formula, showcase = false, rankings = true }) {
+export function Navigation({ desk, title, formula, showcase = false }) {
   const [open, setOpen] = useState(false)
   const other = tr('en', 'zh')
   const [href, setHref] = useState(location.href)
@@ -108,24 +108,12 @@ export function Navigation({ desk, title, formula, showcase = false, rankings = 
               aria-label={tr('页面导航', 'Sections')}
               onClick={() => setOpen(false)}
             >
-              <a href="#lemmas">{tr('地图', 'Map')}</a>
-              {topic ? (
-                <a href="#roadmap">{tr('研究路线', 'Programs')}</a>
-              ) : (
-                <a href="#research-story">{tr('背景故事', 'Story')}</a>
-              )}
-              {rankings && <a href="#rankings">{tr('贡献榜', 'Leaderboard')}</a>}
-              <a href="#community" data-spy-extra="records">
-                {tr('动态与日志', 'Activity & log')}
-              </a>
-              <a href={tr('#participation', '#contribute')}>{tr('如何加入', 'How to join')}</a>
+              {topic && <a href="#roadmap">{tr('研究路线', 'Programs')}</a>}
               {/* Some gateways still serve a legacy landing page at /ratings/. */}
               <a href={'/?view=ratings&lang=' + lang}>{tr('题目评价', 'Ratings')}</a>
               <a href={'/problems/?lang=' + lang}>{tr('更多猜想', 'More problems')}</a>
               <a href={'/community/?lang=' + lang}>{tr('创意工坊', 'Creative Workshop')}</a>
-              <a href="https://ci.goldbach.tech/monitor/?tab=worker">
-                {tr('实时服务器过题显示', 'Live verification monitor')}
-              </a>
+              <a href="https://ci.goldbach.tech/monitor/?tab=worker">{tr('实时判题', 'Live judging')}</a>
             </nav>
           )}
           <div className="masthead-actions">

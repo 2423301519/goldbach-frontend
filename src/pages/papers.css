@@ -142,7 +142,10 @@
     margin-left: 0;
   }
   .paper-filter select {
-    flex: 1;
+    flex: 1 1 130px;
+  }
+  .paper-filter input[type="search"] {
+    flex-basis: 100%;
   }
 }
 

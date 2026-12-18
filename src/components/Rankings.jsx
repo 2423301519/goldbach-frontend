@@ -245,7 +245,6 @@ export function SiteRankings() {
               'Ranked by points earned across all research desks on the same GitHub account. Redeeming points does not affect your rank.',
             )}
           </p>
-          {query.data && <p role="status">{strings.rankingsCount(query.data.pages[0].total)}</p>}
         </div>
       </div>
       <Switch options={{ hour: modes.hour, all_time: modes.all_time }} value={mode} change={setMode} site />

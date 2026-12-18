@@ -1907,7 +1907,9 @@ test('claim swaps refresh the open route and detail even when route totals are u
   board.desk.sessions++
   setTask({ ...task, id: 'B', assignment: 'working', statement: 'theorem changed : True := by trivial' })
   await poll()
-  await page.waitForLoadState('networkidle')
+  // The overview response can arrive before the refreshed task rows render.
+  await a.filter({ hasText: /可领取/ }).waitFor()
+  await b.filter({ hasText: /处理中/ }).waitFor()
   assert.match(await a.innerText(), /可领取/)
   assert.match(await b.innerText(), /处理中/)
   await page

@@ -2084,11 +2084,12 @@ test('paper library filters alternate sources on mobile and hides controls for v
       }),
     )
   })
-  await page.getByText('A proof').waitFor()
+  await page.getByRole('link', { name: 'A proof' }).waitFor()
   assert.ok((await page.locator('select').boundingBox()).width >= 130)
   await page.locator('select').selectOption('zenodo')
   await page.getByText('展开摘要').click()
-  assert.equal(await page.locator('.paper-summary.collapsed').count(), 0)
+  await page.getByRole('dialog').getByText('关闭').click()
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
   assert.equal(await page.getByText('论文设置').count(), 0)
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
   await page.locator('input[type=search]').fill('missing')
@@ -2156,4 +2157,37 @@ test('a non-root paper admin can reorder peers and change a published grade', as
   await page.getByRole('button', { name: 'SR', exact: true }).click()
   assert.equal(await page.locator('article').count(), 1)
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+})
+
+test('graded cards form a responsive gallery and the full abstract opens separately', async (t) => {
+  const papers = ['SSR', 'SR', 'R', 'C'].map((grade, i) => ({
+    grade,
+    id: String(i),
+    title: 'Paper ' + i,
+    authors: ['Community'],
+    abstract: 'Long abstract. '.repeat(100),
+    source: 'github',
+    external_id: 'org/paper' + i,
+    url: 'https://github.com/org/paper' + i,
+  }))
+  const { page } = await visit(t, '/?view=papers&lang=zh', 1280, (p) =>
+    p.route('**/api/frontend/papers*', (r) => r.fulfill({ json: { papers } })),
+  )
+  const cards = page.locator('.paper-grid article')
+  await cards.first().waitFor()
+  for (const [width, count] of [
+    [1280, 3],
+    [820, 2],
+    [390, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.equal(
+      await cards.evaluateAll((nodes) => nodes.filter((n) => n.offsetTop === nodes[0].offsetTop).length),
+      count,
+    )
+  }
+  await page.getByText('展开摘要').first().click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
 })

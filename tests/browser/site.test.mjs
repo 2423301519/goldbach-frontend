@@ -2085,6 +2085,7 @@ test('paper library filters alternate sources on mobile and hides controls for v
     )
   })
   await page.getByText('A proof').waitFor()
+  assert.ok((await page.locator('select').boundingBox()).width >= 130)
   await page.locator('select').selectOption('zenodo')
   await page.getByText('展开摘要').click()
   assert.equal(await page.locator('.paper-summary.collapsed').count(), 0)

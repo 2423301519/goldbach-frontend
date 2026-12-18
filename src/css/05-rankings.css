@@ -55,6 +55,7 @@
   color: var(--muted);
   font-size: .88rem;
 }
+.rankings-heading .more-problems { margin-top: .8rem; }
 .rankings-dialog-heading button {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);

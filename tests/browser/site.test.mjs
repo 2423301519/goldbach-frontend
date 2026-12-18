@@ -2176,7 +2176,7 @@ test('graded cards form a responsive gallery and the full abstract opens separat
   const papers = ['SSR', 'SR', 'R', 'C'].map((grade, i) => ({
     grade,
     id: String(i),
-    title: 'Paper ' + i,
+    title: i === 1 ? 'A long mathematical research title '.repeat(4) : 'Paper ' + i,
     authors: ['Community'],
     abstract: 'Long abstract. '.repeat(100),
     source: 'github',
@@ -2201,6 +2201,16 @@ test('graded cards form a responsive gallery and the full abstract opens separat
       count,
     )
   }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => Number(document.querySelector('.paper-excerpt').style.webkitLineClamp) > 4)
+  const lines = await page
+    .locator('.paper-excerpt')
+    .evaluateAll((nodes) => nodes.map((n) => Number(n.style.webkitLineClamp)))
+  assert.ok(lines[0] > lines[1])
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.waitForFunction(
+    () => Number(document.querySelector('.paper-excerpt').style.webkitLineClamp) === 4,
+  )
   await page.getByText('展开摘要').first().click()
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')

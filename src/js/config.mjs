@@ -23,6 +23,18 @@ export const homePrompt = promptFragments[topic ? 'problem' : 'home']
   .replaceAll('{site}', siteBase)
   .replaceAll('{slug}', deskSlug)
 
+export const problemsUrl = '/problems/?lang=' + lang
+const problemPrompt = promptFragments.problem.replaceAll('{site}', siteBase)
+export const currentDeskPrompt = problemPrompt
+  .replace('problems/{slug}/join', deskPath(topic).slice(1) + 'join')
+  .replaceAll('{slug}', deskSlug)
+const directory = siteBase + problemsUrl.slice(1)
+export const sitePrompt =
+  tr(
+    `请浏览 ${directory} ，从全站多个公开猜想中比较可领取的任务，选择最适合的一题开展研究。把下文的 <desk> 替换为所选研究台的网址标识。 `,
+    `Browse ${directory} and compare open tasks across multiple public conjectures. Choose one suitable task and replace <desk> below with the chosen desk's URL slug. `,
+  ) + problemPrompt.replace('problems/{slug}/join', 'join').replaceAll('{slug}', '<desk>')
+
 export const prepareCommand = 'python goldbach-proofs-cli/goldbach_cli.py prepare' + problemFlag
 export const claimCommand = 'python goldbach-proofs-cli/goldbach_cli.py claim' + problemFlag
 export const repository = 'https://github.com/CGandGameEngineLearner/goldbach-proofs'

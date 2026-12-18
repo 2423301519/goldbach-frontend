@@ -312,7 +312,7 @@ function useMotion(element) {
 export default function MapBoard({
   mode,
   setMode,
-  overview,
+  overviewQuery,
   profile,
   programs,
   program,
@@ -321,6 +321,7 @@ export default function MapBoard({
   openGap,
   map,
 }) {
+  const overview = overviewQuery.data
   const element = useRef(null)
   const [state, setState] = useState('all')
   const [query, setQuery] = useState('')
@@ -392,7 +393,9 @@ export default function MapBoard({
     [model, programs],
   )
   const hasIntro = areas.length === 4 && areas.every((area) => area.count)
-  const view = mode || (hasIntro ? 'atlas' : 'guide')
+  // A sparse background overview must not switch an open atlas to the guide.
+  const [initialView] = useState(hasIntro ? 'atlas' : 'guide')
+  const view = mode || initialView
   const atlas = view === 'atlas'
   const classic = view === 'classic'
   const searchText = atlas ? atlasQuery : query
@@ -617,7 +620,7 @@ export default function MapBoard({
           <MapVisual motion={motion}>
             <LemmaAtlas
               openGuide={openGuide}
-              overview={overview}
+              overviewQuery={overviewQuery}
               programs={programs}
               openGap={openGap}
               motion={motion}

@@ -67,45 +67,67 @@ export function zoomCamera(layout, fit, camera, factor) {
 // and radii are immutable even after the shared graph nodes move.
 export function saveCamera(layout, fit, camera) {
   const { k } = camera
+  const viewport = { width: layout.width, height: layout.height, camera }
   if (fit) {
-    if (k === fit.target.k && camera.x === fit.target.x && camera.y === fit.target.y) return null
+    const { id, x, y, target } = fit
     return {
-      k,
-      id: fit.id,
-      x: camera.applyX(fit.x) / layout.room.width,
-      y: camera.applyY(fit.y) / layout.room.height,
+      ...viewport,
+      id,
+      x,
+      y,
+      room: layout.room,
+      fitted: k === target.k && camera.x === target.x && camera.y === target.y,
     }
   }
   if (k <= 1) return null
   const x = camera.invertX(layout.width / 2),
     y = camera.invertY(layout.height / 2)
   let closest = 1.25
-  let anchor = { k, x: x / layout.width, y: y / layout.height }
+  let anchor = { x: x / layout.width, y: y / layout.height }
   for (const sector of layout.sectors) {
     const u = (x - sector.x) / sector.radius,
       v = (y - sector.y) / sector.radius
     const distance = Math.hypot(u, v)
     if (distance < closest) {
       closest = distance
-      anchor = { k, field: sector.field, x: u, y: v }
+      anchor = { field: sector.field, x: u, y: v }
     }
   }
-  return anchor
+  return { ...viewport, ...anchor }
 }
 
 export function restoreCamera(layout, fit, saved) {
+  if (!saved) return fit?.target ?? zoomIdentity
+  const { camera } = saved
+  // A publication can move a dot and change the extent of its neighbourhood.
+  // Preserve its pixel anchor even at the old auto-fit scale. Only refit on resize.
+  if (saved.width === layout.width && saved.height === layout.height) {
+    if (!fit) return constrainCamera(layout, null, camera)
+    if (saved.id === fit.id) {
+      // A reader who panned away from the pin is inspecting another region.
+      const [x, y] = camera.apply([saved.x, saved.y])
+      if (x < 0 || x > layout.room.width || y < 0 || y > layout.room.height) return camera
+      return camera.translate(saved.x - fit.x, saved.y - fit.y)
+    }
+  }
   if (fit) {
-    if (saved?.id !== fit.id || saved.k < fit.min) return fit.target
+    if (saved.id !== fit.id || saved.fitted || camera.k < fit.min) return fit.target
     return constrainCamera(
       layout,
       fit,
-      cameraAt(fit.x, fit.y, saved.k, saved.x * layout.room.width, saved.y * layout.room.height),
+      cameraAt(
+        fit.x,
+        fit.y,
+        camera.k,
+        (camera.applyX(saved.x) / saved.room.width) * layout.room.width,
+        (camera.applyY(saved.y) / saved.room.height) * layout.room.height,
+      ),
     )
   }
-  if (!saved || saved.id) return zoomIdentity
+  if (saved.id) return zoomIdentity
   const sector = layout.sectors.find((s) => s.field === saved.field)
   if (saved.field && !sector) return zoomIdentity
   const x = sector ? sector.x + sector.radius * saved.x : layout.width * saved.x
   const y = sector ? sector.y + sector.radius * saved.y : layout.height * saved.y
-  return constrainCamera(layout, null, cameraAt(x, y, saved.k, layout.width / 2, layout.height / 2))
+  return constrainCamera(layout, null, cameraAt(x, y, camera.k, layout.width / 2, layout.height / 2))
 }

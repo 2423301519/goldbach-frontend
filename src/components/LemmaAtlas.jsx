@@ -327,7 +327,7 @@ function Hover({ hover, field, width, height }) {
   )
 }
 
-function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, openGap }) {
+function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, openGap, updating }) {
   const [plot, width, height] = usePlotSize([0, 0])
   const canvas = useRef(null)
   const trails = useRef(null)
@@ -353,6 +353,11 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
     () => searchAtlas(graph, query, query.trim() ? 'all' : filter, restricted),
     [graph, query, filter, restricted],
   )
+  // A withdrawn selection should not reappear if the ID is later republished.
+  if (selected && !graph.byId.has(selected)) {
+    setSelected(null)
+    setDeep(false)
+  }
   const current = searching ? null : graph.byId.get(selected)
   const focus = useMemo(() => traceAtlas(current, deep), [current, deep])
   const fit = useMemo(() => fitFocus(layout, focus), [layout, focus])
@@ -422,7 +427,7 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
       // Keep the panel reachable after picking a dot near the top of a short phone.
       plot.current.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     }
-  }, [focus, layout, full])
+  }, [focus?.node.id, layout?.compact, full])
   useEffect(() => {
     const escape = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
@@ -447,7 +452,7 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   }
   const fullLabel = full ? tr('退出全屏', 'Exit full screen') : tr('全屏查看', 'Full screen')
   return (
-    <section className="atlas" aria-label={tr('全站引理与依赖', 'Lemma atlas')}>
+    <section className="atlas" data-updating={updating} aria-label={tr('全站引理与依赖', 'Lemma atlas')}>
       <div className="atlas-header">
         <span className="atlas-count">
           <b>{fmt(counts.total)}</b> {tr('条引理', 'lemmas')}
@@ -635,22 +640,24 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
               ),
           )}
         </div>
-        <div className="atlas-tip" data-active={focus || matches ? true : undefined}>
-          {focus
-            ? tr('已聚焦', 'In focus') + ' · ' + fmt(focus.nodes.size)
-            : matches
-              ? tr('已高亮', 'Highlighted') + ' · ' + fmt(matches.size)
-              : route
-                ? groupCaption(names, route)
-                : !topic && scale === 1
-                  ? tr(
-                      '大圈是研究方向，小圈是路线 · 双击放大',
-                      'Outer circles group areas, inner circles group routes · Double-click to zoom',
-                    )
-                  : tr(
-                      '点击路线名查看整组 · 悬停引理追踪依赖',
-                      'Click a route name to frame the group · Hover a point to trace links',
-                    )}
+        <div className="atlas-tip" data-active={focus || matches || updating ? true : undefined}>
+          {updating
+            ? tr('地图更新中，当前显示上一版', 'Updating the map. Showing the previous version.')
+            : focus
+              ? tr('已聚焦', 'In focus') + ' · ' + fmt(focus.nodes.size)
+              : matches
+                ? tr('已高亮', 'Highlighted') + ' · ' + fmt(matches.size)
+                : route
+                  ? groupCaption(names, route)
+                  : !topic && scale === 1
+                    ? tr(
+                        '大圈是研究方向，小圈是路线 · 双击放大',
+                        'Outer circles group areas, inner circles group routes · Double-click to zoom',
+                      )
+                    : tr(
+                        '点击路线名查看整组 · 悬停引理追踪依赖',
+                        'Click a route name to frame the group · Hover a point to trace links',
+                      )}
         </div>
         <div className="atlas-zoom">
           <button
@@ -685,9 +692,49 @@ function AtlasPlot({ graph, programs, query, setQuery, full, setFull, motion, op
   )
 }
 
-export function LemmaAtlas({ overview, programs, visible, openGuide, ...props }) {
+// Let the publisher finish a 5s cycle. If the edge cached an incomplete
+// overview, allow its 30s TTL to expire and one stale-while-updating response.
+// Spread the checks across clients and stop until another map loads.
+const publicationDelays = [6000, 30000, 6000]
+
+function usePublicationCheck(ready, waiting, active, refresh) {
+  const [attempt, setAttempt] = useState(publicationDelays.length)
+  const delay = publicationDelays[attempt]
+  useEffect(() => {
+    if (ready) {
+      setAttempt(0)
+      return
+    }
+    if (!waiting || !active || !delay) return
+    let timer
+    function schedule() {
+      clearTimeout(timer)
+      if (document.hidden) return
+      timer = setTimeout(
+        () => {
+          setAttempt((n) => n + 1)
+          refresh({ cancelRefetch: false })
+        },
+        delay + Math.random() * 3000,
+      )
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [ready, waiting, active, delay, refresh])
+}
+
+export function LemmaAtlas({ overviewQuery, programs, visible, openGuide, ...props }) {
+  const { data: overview, dataUpdatedAt, refetch: refresh } = overviewQuery
   const [progress, setProgress] = useState(null)
-  const atlas = topic ? null : atlasDescriptor(overview)
+  const [published, setPublished] = useState(null)
+  // On first load the verified CDN baseline plus an insertion patch is usable.
+  // Once the reader has a map, wait for a complete CDN release before switching.
+  const offered = topic ? null : atlasDescriptor(overview)
+  const atlas = published && offered?.delta && published.delta !== offered.delta ? null : offered
   const { data, error, isError, refetch, isFetching } = useQuery({
     queryKey: [
       'atlas',
@@ -698,7 +745,17 @@ export function LemmaAtlas({ overview, programs, visible, openGuide, ...props })
       overview.counts.accepted,
       atlas,
     ],
-    enabled: (query) => visible && (!!topic || (!!atlas && query.state.status !== 'error')),
+    // A transient failure can recover on the next successful overview, even
+    // when it advertises the same files. Never retry repeatedly on one poll.
+    enabled: ({ state }) => {
+      if (!visible) return false
+      if (topic) return true
+      if (!atlas) return false
+      if (state.status !== 'error') return true
+      return (
+        (published !== null || state.error instanceof AtlasDeltaError) && state.errorUpdatedAt < dataUpdatedAt
+      )
+    },
     queryFn: ({ signal }) =>
       loadAtlas({
         topic,
@@ -708,33 +765,38 @@ export function LemmaAtlas({ overview, programs, visible, openGuide, ...props })
         signal,
         onProgress: (a, b) => setProgress([a, b]),
       }),
-    // Keep the camera and selection for verdict-only updates. Never show the
-    // previous graph while new files load: a lemma may have been withdrawn.
-    placeholderData: (previous, query) => {
-      const prior = query?.queryKey.at(-1)
-      if (
-        atlas?.core &&
-        prior?.core === atlas.core &&
-        prior[lang] === atlas[lang] &&
-        prior.delta === atlas.delta &&
-        prior.count === atlas.count
-      )
-        return previous
-    },
     staleTime: topic ? 120000 : Infinity,
     retry: (attempt, error) => !!topic && attempt === 0 && error instanceof AtlasVersionError,
   })
-  const graph = useMemo(() => {
+  const candidate = useMemo(() => {
     if (!data) return null
     const routes = new Map((overview.tracks || []).map((t) => [t.id, localize(t.title, lang)]))
     routes.set('__goal', tr('强哥德巴赫猜想', 'Strong Goldbach'))
     routes.set('__core', tr('核心主干引理', 'Core lemmas'))
     routes.set('default', tr('未分类路线', 'Unclassified'))
     for (const [k, title] of programs) routes.set('program-' + k, title)
-    return atlasGraph(data, programs, routes, !topic)
-  }, [data, programs, overview.tracks])
+    return { graph: atlasGraph(data, programs, routes, !topic), programs, delta: atlas?.delta }
+  }, [data, programs, overview.tracks, atlas?.delta])
+  // Commit the graph with its own counts, labels and proof states. A failed
+  // or cancelled request must never replace it with a partially updated map.
+  useLayoutEffect(() => {
+    if (!topic && candidate) setPublished(candidate)
+  }, [candidate])
   const unavailable = !topic && (!atlas || !globalThis.crypto?.subtle)
-  if (!graph && (unavailable || (isError && !isFetching))) {
+  const waitingForRelease = !topic && !candidate && (!atlas || isError)
+  usePublicationCheck(
+    !!candidate,
+    waitingForRelease,
+    visible && !overviewQuery.isFetching && !isFetching,
+    refresh,
+  )
+  const displayed = candidate ?? published
+  if (displayed)
+    return (
+      <AtlasPlot graph={displayed.graph} programs={displayed.programs} updating={!candidate} {...props} />
+    )
+
+  if (unavailable || (isError && !isFetching)) {
     const waiting = unavailable || error instanceof AtlasDeltaError
     const message = topic
       ? tr('引理清单暂时无法同步。', 'The catalogue could not be synced.')
@@ -753,15 +815,13 @@ export function LemmaAtlas({ overview, programs, visible, openGuide, ...props })
       </div>
     )
   }
-  if (!graph)
-    return (
-      <div className="atlas atlas-loading" role="status">
-        <Scan size={32} />
-        <span>
-          {tr('正在载入引理全图', 'Loading the lemma atlas')}{' '}
-          {progress ? progress.map(fmt).join(' / ') : fmt(overview.counts.published)}
-        </span>
-      </div>
-    )
-  return <AtlasPlot graph={graph} programs={programs} {...props} />
+  return (
+    <div className="atlas atlas-loading" role="status">
+      <Scan size={32} />
+      <span>
+        {tr('正在载入引理全图', 'Loading the lemma atlas')}{' '}
+        {progress ? progress.map(fmt).join(' / ') : fmt(overview.counts.published)}
+      </span>
+    </div>
+  )
 }

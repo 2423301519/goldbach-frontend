@@ -2234,3 +2234,48 @@ test('Research Results deals visible cards once in order and allows immediate in
   assert.equal(await page.locator('.paper-grid article').count(), 1)
   assert.equal(await page.locator('.paper-deal').count(), 0)
 })
+
+test('admins grant exact Zhihu UIDs and resolve unmatched profile invitations', async (t) => {
+  const uid = '817512398918406145'
+  const url = 'https://www.zhihu.com/people/example'
+  let pending = false
+  const sent = []
+  const { page } = await visit(t, '/?view=settings&tab=members&lang=zh', 390, async (p) => {
+    p.on('dialog', (d) => d.accept())
+    await p.route('**/auth/zhihu/sponsors/library*', (r) => {
+      if (r.request().method() === 'POST') {
+        const fields = Object.fromEntries(new URLSearchParams(r.request().postData()))
+        sent.push(fields)
+        pending = fields.target === url
+        return r.fulfill({ json: { ok: true, granted: !pending } })
+      }
+      return r.fulfill({
+        json: {
+          role: 'admin',
+          csrf: 'test',
+          members: [],
+          invites: pending ? [url] : [],
+          bindable: pending ? [url] : [],
+        },
+      })
+    })
+  })
+  const target = page.getByLabel('Zhihu', { exact: true })
+  const add = page.getByRole('button', { name: '添加管理员' })
+  await target.fill(uid)
+  await add.click()
+  await page.getByText(/管理员权限已生效/).waitFor()
+  await target.fill(url)
+  await add.click()
+  await page.getByPlaceholder('补填知乎 UID').fill('42')
+  await page.getByRole('button', { name: '确认授权' }).click()
+  await page.getByText(/管理员权限已生效/).waitFor()
+  assert.deepEqual(
+    sent.map((f) => [f.action, f.target, f.pending, f.csrf]),
+    [
+      ['invite', uid, undefined, 'test'],
+      ['invite', url, undefined, 'test'],
+      ['invite', '42', url, 'test'],
+    ],
+  )
+})

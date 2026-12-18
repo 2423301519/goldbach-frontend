@@ -203,6 +203,15 @@ test('a new report is shown once and links to the latest update in both language
   )
   const dialog = page.locator('#stage-news-dialog')
   const latest = page.locator('#stage-results-news')
+  const gallery = page.locator('.story-news-heading a')
+  await gallery.waitFor({ state: 'attached' })
+  assert.equal(await gallery.getAttribute('href'), '/?view=papers&lang=zh')
+  assert.deepEqual(
+    await page
+      .locator('#story-title, #story-news-title, #community-title')
+      .evaluateAll((nodes) => nodes.map((n) => n.id)),
+    ['story-title', 'story-news-title', 'community-title'],
+  )
   const report = 'https://zhuanlan.zhihu.com/p/2115910517739082842'
   await dialog.waitFor()
   assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-14')
@@ -231,6 +240,8 @@ test('a new report is shown once and links to the latest update in both language
 
 test('recent results keep supplemental sources accessible on a narrow screen', async (t) => {
   const { page } = await visit(t, '/?lang=en#stage-results-news', 390)
+  const gallery = page.locator('.story-news-heading').getByRole('link', { name: 'Research Results' })
+  assert.equal(await gallery.getAttribute('href'), '/?view=papers&lang=en')
   const items = page.locator('.story-news > li')
   await items.first().waitFor()
   assert.equal(await page.locator('#stage-news-dialog').isVisible(), false)
@@ -1471,7 +1482,7 @@ test('desktop masthead keeps the site title and navigation on one line', async (
   await page.locator('.masthead .account-link').getByText('知乎登录').waitFor()
   const nav = page.locator('#site-nav')
   assert.deepEqual(await nav.locator('a').allTextContents(), [
-    '论文图鉴',
+    '科研成果',
     '题目评价',
     '更多猜想',
     '创意工坊',
@@ -2176,7 +2187,7 @@ test('graded cards form a responsive gallery and the full abstract opens separat
   const cards = page.locator('.paper-grid article')
   await cards.first().waitFor()
   assert.equal(await page.locator('.paper-deal').count(), 0)
-  await page.getByRole('heading', { name: '论文图鉴' }).waitFor()
+  await page.getByRole('heading', { name: '科研成果' }).waitFor()
   for (const [width, count] of [
     [1280, 3],
     [820, 2],
@@ -2194,7 +2205,7 @@ test('graded cards form a responsive gallery and the full abstract opens separat
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
 })
 
-test('Paper Gallery deals visible cards once in order and allows immediate interaction', async (t) => {
+test('Research Results deals visible cards once in order and allows immediate interaction', async (t) => {
   const { page } = await visit(t, '/?view=papers&lang=en', 1280, async (p) => {
     await p.emulateMedia({ reducedMotion: 'no-preference' })
     await p.addInitScript(() => {
@@ -2214,7 +2225,7 @@ test('Paper Gallery deals visible cards once in order and allows immediate inter
     }))
     await p.route('**/api/frontend/papers*', (r) => r.fulfill({ json: { papers } }))
   })
-  await page.getByRole('heading', { name: 'Paper Gallery' }).waitFor()
+  await page.getByRole('heading', { name: 'Research Results' }).waitFor()
   await page.waitForFunction(() => window.dealt.length === 3)
   assert.deepEqual(await page.evaluate(() => window.dealt), ['Paper 0', 'Paper 1', 'Paper 2'])
   await page.getByRole('button', { name: 'SSR', exact: true }).click()

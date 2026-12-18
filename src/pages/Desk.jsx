@@ -81,6 +81,7 @@ function Board({ site, profile, query, desk }) {
           </ModuleBoundary>
         )}
         <Research profile={profile} query={query} map={graph}>
+          {!topic && <Story />}
           <ModuleBoundary id="community" version={data?.desk} retry={query.refetch}>
             <Community desk={data?.desk} failed={isError} />
           </ModuleBoundary>
@@ -88,7 +89,6 @@ function Board({ site, profile, query, desk }) {
             <Records latest={data?.results[0]} />
           </ModuleBoundary>
         </Research>
-        {!topic && <Story />}
         <Contribute />
         <CommunityBand site={site} inline />
       </main>

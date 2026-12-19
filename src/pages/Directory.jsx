@@ -5,13 +5,15 @@ import { useFrontend, useTitle } from '../hooks'
 import { CommunityBand } from '../components/WebContent'
 import { Navigation } from '../components/Navigation'
 import { Failure, Formula, Loading } from '../components/Common'
+import { getDeskTitle } from '../features/desks/profile'
+import { DeskTitle } from '../features/desks/DeskTitle'
 
 export default function Directory() {
   const site = useFrontend('site')
   const problems = useFrontend('problems')
   const heading = tr('更多猜想', 'Research problems')
   const platform = tr('数学猜想协作平台', 'Open Conjecture Platform')
-  useTitle(heading + ' · ' + platform, platform)
+  useTitle(tr('研究问题 · 开放猜想平台', 'Research problems · Open Conjecture Platform'), platform)
   return (
     <>
       <Navigation />
@@ -38,7 +40,9 @@ export default function Directory() {
                 <Formula className="problem-formula" whole inline={false}>
                   {formulaText(card.formula)}
                 </Formula>
-                <h2>{card.title}</h2>
+                <h2>
+                  <DeskTitle title={getDeskTitle(card)} />
+                </h2>
                 <Formula as="p">{card.question}</Formula>
               </a>
             )

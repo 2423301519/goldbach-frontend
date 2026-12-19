@@ -2,6 +2,7 @@ type Link = { id: string; title: string }
 type Route = Link & { description: string; total: number; refutations?: string[]; feeds?: Link[] }
 export type Desk = {
   slug: string
+  title?: string
   routes?: Route[]
   formula?: string
   prompt?: string

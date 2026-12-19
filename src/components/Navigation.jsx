@@ -8,6 +8,8 @@ import { Formula } from './Common'
 const key = 'goldbach-theme'
 const modes = ['system', 'light', 'dark']
 const labels = tr(['跟随系统', '浅色', '深色'], ['System', 'Light', 'Dark'])
+// The optional 14rem wordmark has space for about two short lines.
+const wordmarkLimit = 40
 
 function readMode() {
   try {
@@ -65,6 +67,7 @@ function ThemeToggle() {
 
 export function Navigation({ desk, title, formula, showcase = false }) {
   const [open, setOpen] = useState(false)
+  const deskName = topic ? title : undefined
   const other = tr('en', 'zh')
   const [href, setHref] = useState(location.href)
   useEffect(() => {
@@ -88,17 +91,18 @@ export function Navigation({ desk, title, formula, showcase = false }) {
       <header className="masthead">
         <div className={'shell ' + (showcase ? 'showcase-nav' : 'masthead-inner')}>
           <a href={desk ? '#top' : '/?lang=' + lang} className="brand">
-            {topic ? (
+            {deskName && formula && formula.length <= wordmarkLimit && (
               <Formula whole className="wordmark" aria-hidden="true">
                 {formula}
               </Formula>
-            ) : (
+            )}
+            {!deskName && (
               <span className="wordmark" aria-hidden="true">
                 p + q ?
               </span>
             )}
-            <span className="header-title" title={topic ? title : undefined}>
-              {topic ? title : tr('哥德巴赫研究台', 'Goldbach Research')}
+            <span className="header-title" title={deskName}>
+              {deskName || tr('哥德巴赫研究台', 'Goldbach Research')}
             </span>
           </a>
           {desk && (

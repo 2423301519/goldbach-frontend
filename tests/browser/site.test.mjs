@@ -1386,8 +1386,10 @@ test('community, change history, version diff and source viewer', async (t) => {
   await page.getByText('Change 1').waitFor()
   await page.locator('.changes nav').getByText('Next').click()
   await page.getByText('Earlier change').waitFor()
+  await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(base + '/versions?lang=en')
   await page.locator('[name=base]').fill('base')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
   await page.locator('#compare button').click()
   await page.locator('#files button').click()
   await page.locator('#patch').getByText('+ theorem demo').waitFor()
@@ -1416,6 +1418,36 @@ test('the desk and search remain usable when site metadata is unavailable', asyn
   assert.ok(!requests.some((url) => url.pathname.startsWith('/_web/')))
 })
 
+async function assertPageTitle(page, title) {
+  assert.equal(await page.title(), title)
+  assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'), title)
+}
+
+test('public page titles keep the localized production entry names after rendering', async (t) => {
+  const { page } = await visit(t, '/problems/?lang=zh', 390)
+  for (const [path, zh, en] of [
+    ['/problems/', '研究问题 · 开放猜想平台', 'Research problems · Open Conjecture Platform'],
+    ['/community/', '创意工坊 · 哥德巴赫研究台', 'Creative Workshop · Goldbach'],
+    ['/ratings/', '题目评价看板 · 哥德巴赫研究台', 'Task Ratings Board · Goldbach'],
+  ]) {
+    for (const [lang, title] of Object.entries({ zh, en })) {
+      const url = base + path + '?lang=' + lang
+      if (page.url() !== url) await page.goto(url)
+      await page.locator('main h1').waitFor()
+      await assertPageTitle(page, title)
+    }
+  }
+})
+
+test('a failed directory bundle replaces the default title and offers a localized way home', async (t) => {
+  const { page } = await visit(t, '/problems/?lang=en', 320, (p) =>
+    p.route('**/assets/Directory-*.js', (route) => route.abort('failed')),
+  )
+  await page.getByRole('heading', { name: 'Page unavailable' }).waitFor()
+  await assertPageTitle(page, 'Page unavailable')
+  assert.equal(await page.getByRole('link', { name: 'Home' }).getAttribute('href'), '/?lang=en')
+})
+
 test('an explicit 404 never loads a hidden desk or its overview', async (t) => {
   const { page, requests } = await visit(
     t,
@@ -1428,10 +1460,32 @@ test('an explicit 404 never loads a hidden desk or its overview', async (t) => {
     },
     (path) => path === '/api/frontend/desks/retired',
   )
-  await page.getByText('Research desk not found.').waitFor()
+  await page.getByRole('heading', { name: 'Research desk not found.' }).waitFor()
+  await assertPageTitle(page, 'Research desk not found.')
+  assert.equal(await page.locator('.header-title').innerText(), 'Goldbach Research')
+  assert.equal(await page.locator('main a').getAttribute('href'), '/problems/?lang=en')
   assert.ok(
     !requests.some((url) => url.pathname.startsWith('/_web/') || url.pathname.endsWith('/api/overview')),
   )
+})
+
+test('retrying an unavailable desk restores the preview title and description', async (t) => {
+  const desk = { slug: 'twin', title: '孪生素数猜想', preview: true, question: '孪生素数有无穷多对吗？' }
+  let failed = true
+  const { page } = await visit(t, '/problems/twin/?lang=zh', 320, (p) =>
+    p.route('**/api/frontend/desks/twin?*', (route) =>
+      failed ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: desk }),
+    ),
+  )
+  await page.getByRole('heading', { name: '研究台暂时无法加载。' }).waitFor()
+  await assertPageTitle(page, '研究台暂时无法加载。')
+  assert.equal(await page.locator('.header-title').innerText(), '哥德巴赫研究台')
+  failed = false
+  await page.getByRole('button', { name: '重试' }).click()
+  await page.getByRole('heading', { name: desk.title }).waitFor()
+  await assertPageTitle(page, desk.title)
+  assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), desk.question)
+  assert.equal(await page.locator('.header-title').innerText(), desk.title)
 })
 
 test('an empty 404 respects the legacy fallback setting', async (t) => {
@@ -1521,6 +1575,94 @@ test('desktop masthead keeps the site title and navigation on one line', async (
   }
 })
 
+test('directory and desk content fits with unbroken names and missing titles', async (t) => {
+  const items = [
+    { slug: 'long', title: 'Hypergraph'.repeat(7) },
+    { slug: 'unnamed', title: '   ', question: '   ' },
+    { slug: 'steiner', title: 'Steiner S(4,5,21)' },
+  ]
+  const { page } = await visit(t, '/problems/?lang=en', 320, async (p) => {
+    await p.route('**/api/frontend/problems?*', (r) => r.fulfill({ json: { items } }))
+    await p.route('**/api/frontend/desks/*', (r) => {
+      const slug = new URL(r.request().url()).pathname.split('/').at(-1)
+      return r.fulfill({ json: items.find((item) => item.slug === slug) })
+    })
+  })
+  const cards = page.locator('.problem-card h2')
+  await cards.first().waitFor()
+  assert.deepEqual(await cards.allTextContents(), [items[0].title, 'unnamed', items[2].title])
+  assert.equal(await cards.locator('.desk-title-note').count(), 0)
+  for (const [path, selector] of [
+    ['/problems/', '.problem-card h2'],
+    ['/problems/long/', '#page-title, #lemma-title, .contribute-actions'],
+  ]) {
+    if (path !== '/problems/') await page.goto(base + path + '?lang=en')
+    await page.locator(selector).last().waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [320, 641, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await settleLayout(page)
+      const overflow = await page
+        .locator(selector)
+        .evaluateAll((els) =>
+          [document.documentElement, ...els]
+            .filter((el) => el.scrollWidth > el.clientWidth + 1)
+            .map((el) => [el.id || el.className || el.tagName, el.clientWidth, el.scrollWidth]),
+        )
+      assert.deepEqual(overflow, [], path + ' at ' + width)
+    }
+  }
+  assert.equal(await page.locator('#page-title').textContent(), items[0].title)
+  await assertPageTitle(page, items[0].title)
+  await page.goto(base + '/problems/unnamed/?lang=en')
+  await page.locator('#lemma-title').waitFor()
+  await assertPageTitle(page, 'unnamed')
+  assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), 'unnamed')
+  assert.equal(await page.locator('#page-title').textContent(), 'unnamed')
+  assert.equal(await page.locator('#lemma-title').textContent(), 'unnamed · Research map')
+})
+
+test('a long desk name leaves the menu and mobile controls on two rows', async (t) => {
+  const { page } = await visit(t, '/problems/legendre/?lang=en', 320, async (p) => {
+    await p.route('**/api/frontend/desks/legendre?*', (route) =>
+      route.fulfill({ json: { slug: 'legendre', title: 'A long desk name '.repeat(5).trim() } }),
+    )
+    await p.route('**/api/frontend/account?*', (route) =>
+      route.fulfill({ json: { label: 'Zhihu login', url: '/auth/zhihu' } }),
+    )
+  })
+  await page.getByText('Zhihu login').first().waitFor()
+  for (const width of [320, 366, 375, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await settleLayout(page)
+    const positions = await page.locator('.masthead-inner').evaluate((header) => {
+      const middle = (selector) => {
+        const el = header.querySelector(selector)
+        return el.offsetTop + el.offsetHeight / 2
+      }
+      return ['.header-title', '.menu-toggle', '.mcp-link', '.account-link'].map(middle)
+    })
+    const [name, menu, mcp, login] = positions
+    assert.ok(Math.abs(name - menu) < 2 && menu < mcp && Math.abs(mcp - login) < 2, String(width))
+  }
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.locator('#site-nav.expanded').waitFor()
+  assert.equal(await page.locator('#site-nav a:visible').count(), 6)
+})
+
+test('large formulas stay in the desk without stretching the desktop masthead', async (t) => {
+  const title = '三一致超图的图兰问题【复合母题已被外部证伪】'
+  const formula = 'On 3n vertices: K₄³-free ⇒ 2|F| ≤ n²(5n−3). On 2n vertices: K₅³-free ⇒ |F| ≤ n²(n−1).'
+  const { page } = await visit(t, '/problems/turan/?lang=zh', 1920, (p) =>
+    p.route('**/api/frontend/desks/turan?*', (r) => r.fulfill({ json: { slug: 'turan', title, formula } })),
+  )
+  await page.locator('.topic-formula').waitFor()
+  assert.equal(await page.locator('#page-title').textContent(), title)
+  assert.equal(await page.locator('#page-title .desk-title-note').textContent(), '【复合母题已被外部证伪】')
+  assert.equal(await page.locator('.masthead .wordmark').isVisible(), false)
+  assert.equal(await page.locator('.header-title').textContent(), title)
+})
+
 test('long desk titles leave room for every desktop navigation link', async (t) => {
   const titles = {
     zh: '自引力物质的最稳形状（Thomas–Fermi–Choquard）',
@@ -1541,6 +1683,9 @@ test('long desk titles leave room for every desktop navigation link', async (t) 
     if (lang === 'en') await page.goto(base + '/problems/tfc/?lang=en')
     const title = page.locator('.masthead .header-title').filter({ hasText: titles[lang] })
     assert.equal(await title.getAttribute('title'), titles[lang])
+    await assertPageTitle(page, titles[lang])
+    assert.equal(await page.locator('#page-title').textContent(), titles[lang])
+    assert.match(await page.locator('#page-title .desk-title-note').textContent(), /Thomas–Fermi–Choquard/)
     await page.evaluate(() => document.fonts.ready)
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 })
@@ -1987,6 +2132,7 @@ test('desk profile keeps the current board and recovers after a temporary refres
   await page.locator('.load-error button').waitFor()
   assert.equal(calls, 2)
   assert.match(await page.locator('#page-title').innerText(), /Title 1/)
+  await assertPageTitle(page, 'Title 1')
   assert.equal(await page.locator('.load-error button').count(), 1)
   await poll()
   await page.locator('#page-title').getByText('Title 3').waitFor()
@@ -1995,6 +2141,7 @@ test('desk profile keeps the current board and recovers after a temporary refres
   await poll()
   await page.locator('.load-error button').click()
   await page.locator('#page-title').getByText('Title 5').waitFor()
+  await assertPageTitle(page, 'Title 5')
   assert.equal(await page.locator('#lemma-search').inputValue(), 'prime')
 })
 

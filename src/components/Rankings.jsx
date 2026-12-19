@@ -58,7 +58,27 @@ function Switch({ options, value, change, dimension, site }) {
   )
 }
 
-function Score({ entry, mode = 'all_time' }) {
+function ImpactMethod() {
+  return (
+    <details className="ranking-impact-method">
+      <summary>{tr('影响分怎么算？', 'How are impact points calculated?')}</summary>
+      <p>
+        {tr(
+          '只统计本题采用的 Lean 证明直接 import 的前人代码。同一账号只计一次，间接导入不计。例：1,000 分的题直接导入 4 人的代码，每人另得 250 影响分，解题者的得分不变。',
+          'Only direct Lean imports in the selected proof count. Each contributor counts once. For a 1,000-point task with code from four contributors, each earns 250 impact points. Solver credit stays unchanged.',
+        )}
+      </p>
+      <p>
+        {tr(
+          '导入模块不一定用到了其中的定理。“—”表示暂无统计，0 表示已统计且得分为零。',
+          'Importing a module does not establish use of a particular theorem. A dash means data is unavailable. Zero means no points were earned.',
+        )}
+      </p>
+    </details>
+  )
+}
+
+function Score({ entry, mode = 'all_time', contributor = false }) {
   const hasPoints = Number.isFinite(entry.points)
   const amount = (hasPoints ? entry.points : entry.accepted) ?? 0
   const details = []
@@ -78,6 +98,14 @@ function Score({ entry, mode = 'all_time' }) {
         +{amount.toLocaleString(locale, { maximumFractionDigits: 2 })}
         {hasPoints && <span className="ranking-unit">{strings.pointsUnit}</span>}
       </span>
+      {contributor && (
+        <span className="ranking-impact">
+          {tr('影响分', 'Impact points')}{' '}
+          {(Number.isFinite(entry.impact_points) ? entry.impact_points : 0).toLocaleString(locale, {
+            maximumFractionDigits: 2,
+          })}
+        </span>
+      )}
       <span className="ranking-period">{details.join(' · ')}</span>
     </div>
   )
@@ -137,7 +165,7 @@ function Contributor({ entry, rank, mode }) {
           </time>
         )}
       </div>
-      <Score entry={entry} mode={mode} />
+      <Score entry={entry} mode={mode} contributor />
     </li>
   )
 }
@@ -259,6 +287,7 @@ export function SiteRankings() {
           </a>
         </div>
       </div>
+      <ImpactMethod />
       <Switch options={{ hour: modes.hour, all_time: modes.all_time }} value={mode} change={setMode} site />
       <div className="rankings-stage">
         {query.data ? (
@@ -388,6 +417,7 @@ export function Rankings({ data, failed, query, prompt = homePrompt }) {
         </div>
         <RankingLinks topic={topic} />
       </div>
+      {!agents && <ImpactMethod />}
       <Switch options={modes} value={mode} change={setSelection} />
       {agents && (
         <div className="agent-ranking-controls" id="agent-ranking-controls">

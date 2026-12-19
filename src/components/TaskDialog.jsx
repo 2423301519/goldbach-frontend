@@ -285,6 +285,7 @@ function Detail({ gap, programs, unavailable, stale }) {
       )}
       {gap.latest && <RunLink run={gap.latest} label={strings.latestRun} />}
       <Evidence gap={gap} build={additionalProofEvidence} />
+      <ImpactScore impact={gap.impact} />
       {stale ? null : canClaim(gap) ? (
         <>
           {gap.readiness === 'awaiting_premises' && (
@@ -320,6 +321,57 @@ function Detail({ gap, programs, unavailable, stale }) {
       )}
       <TaskRatingPanel unavailable={unavailable} taskId={gap.id} initialSummary={gap.rating_summary} />
     </>
+  )
+}
+
+function ImpactScore({ impact }) {
+  if (!impact) return null
+  const settled = impact.status === 'settled'
+  const count = Number(impact.contributor_count) || 0
+  const base = Number(impact.base_points) || 0
+  const imports = Array.isArray(impact.imports) ? impact.imports : []
+  return (
+    <section className="detail-impact" aria-label={tr('影响分', 'Impact points')}>
+      <h3>{tr('本题影响分', 'Impact points from this proof')}</h3>
+      {settled && count > 0 ? (
+        <p>
+          {tr(
+            `本题值 ${base.toLocaleString(locale)} 分，按直接导入的 ${count} 位贡献者平均分配，每人 ${base.toLocaleString(locale)} / ${count} 分。`,
+            `This proof is worth ${base.toLocaleString(locale)} points. Its direct imports credit ${count} contributors, ${base.toLocaleString(locale)} / ${count} points each.`,
+          )}
+        </p>
+      ) : settled ? (
+        <p>{tr('本次证明没有直接导入平台已验证的前人代码，不产生影响分。', 'This proof has no direct imports from earlier verified platform code, so it adds no impact points.')}</p>
+      ) : (
+        <p>
+          {tr(
+            `影响分待确认：${impact.reason || '贡献者账号尚未确认'}。`,
+            `Impact points pending: ${impact.reason || 'contributor identity not confirmed'}.`,
+          )}
+        </p>
+      )}
+      {imports.length > 0 && (
+        <details>
+          <summary>{tr('查看直接导入', 'View direct imports')}</summary>
+          <ul>
+            {imports.map((item) => (
+              <li key={item.module}>
+                <code>{item.module}</code>
+                {item.handle ? ` · @${item.handle}` : ''}
+                {item.status === 'unresolved'
+                  ? tr(' · 待确认', ' · pending')
+                  : item.status === 'eligible'
+                    ? tr(' · 已计入', ' · credited')
+                    : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="detail-impact-note">
+        {tr('只追溯一层直接 import；账号去重，间接 import 不计。', 'Only one hop of direct imports counts. Accounts are deduplicated and indirect imports do not count.')}
+      </p>
+    </section>
   )
 }
 

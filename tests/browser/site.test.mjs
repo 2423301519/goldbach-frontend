@@ -1575,7 +1575,7 @@ test('desktop masthead keeps the site title and navigation on one line', async (
   }
 })
 
-test('directory, desk and map headings handle unbroken names and missing titles', async (t) => {
+test('directory and desk content fits with unbroken names and missing titles', async (t) => {
   const items = [
     { slug: 'long', title: 'Hypergraph'.repeat(7) },
     { slug: 'unnamed', title: '   ', question: '   ' },
@@ -1594,7 +1594,7 @@ test('directory, desk and map headings handle unbroken names and missing titles'
   assert.equal(await cards.locator('.desk-title-note').count(), 0)
   for (const [path, selector] of [
     ['/problems/', '.problem-card h2'],
-    ['/problems/long/', '#page-title, #lemma-title'],
+    ['/problems/long/', '#page-title, #lemma-title, .contribute-actions'],
   ]) {
     if (path !== '/problems/') await page.goto(base + path + '?lang=en')
     await page.locator(selector).last().waitFor()
@@ -1602,14 +1602,14 @@ test('directory, desk and map headings handle unbroken names and missing titles'
     for (const width of [320, 641, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await settleLayout(page)
-      const fits = await page
+      const overflow = await page
         .locator(selector)
-        .evaluateAll(
-          (els) =>
-            document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 &&
-            els.every((el) => el.scrollWidth <= el.clientWidth + 1),
+        .evaluateAll((els) =>
+          [document.documentElement, ...els]
+            .filter((el) => el.scrollWidth > el.clientWidth + 1)
+            .map((el) => [el.id || el.className || el.tagName, el.clientWidth, el.scrollWidth]),
         )
-      assert.ok(fits, path + ' at ' + width)
+      assert.deepEqual(overflow, [], path + ' at ' + width)
     }
   }
   assert.equal(await page.locator('#page-title').textContent(), items[0].title)

@@ -371,6 +371,7 @@ button.evidence-link {
 .contribute p { margin-top: .65rem; color: var(--body); font-size: .91rem; }
 .contribute .text-link { color: var(--blue); }
 .contribute-actions { margin-top: .95rem; }
+.contribute .button-inverse { max-width: 100%; white-space: normal; text-wrap: balance; }
 .button-inverse { background: var(--btn-inverse-bg); color: var(--btn-inverse-ink); }
 .button-inverse:hover { background: var(--btn-inverse-hover); }
 .prompt-box { padding: 1rem; border: 1px solid var(--prompt-border); border-radius: var(--r-sm); background: var(--prompt-bg); }

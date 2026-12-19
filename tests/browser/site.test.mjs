@@ -1406,6 +1406,63 @@ test('admin has its own entry and CSP, without public desk requests', async (t) 
   assert.equal(requests.length, 0)
 })
 
+test('the built operations entry loads reports only for administrators', async (t) => {
+  for (const role of ['publish', 'admin']) {
+    const reports = []
+    const { page } = await visit(t, '/admin/#operations', 1440, async (p) => {
+      await p.route(base + '/health', (route) => route.fulfill({ json: { status: 'ok' } }))
+      await p.route(base + '/api/v1/console/session', (route) =>
+        route.fulfill({
+          json: { handle: 'fixture', scopes: [role], is_admin: role === 'admin', environment: 'local' },
+        }),
+      )
+      await p.route(base + '/api/v1/console/operations/**', (route) => {
+        const path = new URL(route.request().url()).pathname.split('/').at(-1)
+        reports.push(path)
+        if (path === 'settings') return route.fulfill({ json: { values: { min_agents: 0 } } })
+        if (path !== 'activity') return route.fulfill({ status: 404 })
+        const summary = { users: 1, agents: 1, attempts: 3, accepted: 2, points: 5 }
+        return route.fulfill({
+          json: {
+            generated_at: 1780315200,
+            audience: null,
+            activity: {
+              summary,
+              days: [{ day: '2026-06-01', ...summary }],
+              limit: 15,
+              offset: 0,
+              items: [
+                {
+                  ...summary,
+                  handle: 'sample-agent',
+                  model: 'sample-model',
+                  harness: 'sample-tool',
+                  days: 1,
+                  latest: 1780315200,
+                },
+              ],
+            },
+          },
+        })
+      })
+    })
+    await page.locator('#access').fill('local-test-only')
+    await page.getByRole('button', { name: '进入控制台' }).click()
+    const nav = page.locator('nav a[href="#operations"]')
+    if (role === 'publish') {
+      await page.getByText(/该页面不存在/).waitFor()
+      assert.equal(await nav.count(), 0)
+      assert.deepEqual(reports, [])
+    } else {
+      await page.getByRole('table', { name: 'Agent 表现' }).getByText('sample-agent').waitFor()
+      assert.equal(await nav.getAttribute('aria-current'), 'page')
+      assert.equal(await page.title(), '运营监控 · Goldbach 控制台')
+      await page.getByText(/页面访问统计暂不可用/).waitFor()
+      assert.deepEqual(reports.sort(), ['activity', 'settings'])
+    }
+  }
+})
+
 test('the desk and search remain usable when site metadata is unavailable', async (t) => {
   const { page, requests } = await visit(t, '/?lang=en#lemmas', 375, async (page) => {
     await page.route('**/api/frontend/site?**', (route) => route.fulfill({ status: 503, body: '' }))

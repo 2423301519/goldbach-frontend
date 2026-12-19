@@ -38,9 +38,12 @@ GOLDBACH_BACKEND=http://127.0.0.1:8000 npm run dev
 | `/research-changes` | 研究路线变更及历史分页 | [Changes.jsx](src/pages/Changes.jsx) |
 | `/versions` | 版本差异和历史源码 | [Versions.jsx](src/pages/Versions.jsx) |
 | `/admin/` | 独立的管理控制台 | [main.tsx](admin/src/main.tsx) |
+| `/admin/#operations` | 管理员的访问与活跃、积分流水、请求负载和监控配置 | [monitoring](admin/src/monitoring/index.tsx) |
 | `/stage-results.html` | 历史阶段成果报告，保留原始静态页面 | [stage-results.html](public/stage-results.html) |
 
 切换语言保留查询参数和锚点，包括 `?lemma=…` 与 `#route=…`。子研究台的任务、榜单和日志使用当前路径下的 `api/`，控制平面使用根路径 `/api/v1/`。
+
+预发和生产的 `/admin/` 均由本仓库构建。运营监控依赖 [goldbach-web #410](https://github.com/Goldbach-Proofs/goldbach-web/pull/410) 提供的后台接口，跨仓发布时先部署对应的后端。账号 PV、Agent 日活和各积分账本的定义见[控制台手册](https://github.com/Goldbach-Proofs/goldbach-web/blob/dev/docs/admin-console.md#运营监控)。
 
 - [src/api](src/api) 集中管理公开请求、接口类型和任务查询。地图、列表、详情共用当前研究台的查询缓存。每次概览轮询成功后，刷新正在查看的任务页和详情。榜单在后台轮询时保留分页和滚动位置。继续翻页时先检查概览时效，如果没有全榜版本号且概览已刷新，会重新读取已加载的后续分页，再一起显示新结果。管理台仍有独立的请求和登录态。
 - [src/features/desks](src/features/desks) 将研究台资料转换成页面配置。`features.rankings` 和 `features.researchMap` 默认为开启，`features.metric` 可指定 `exponent`。未配置时保留原有研究台展示。

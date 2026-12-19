@@ -188,7 +188,17 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   assert.equal(await metrics.count(), 0)
   assert.equal(await modal.getByText('作业结果').count(), 0)
   await page.keyboard.press('Escape')
-  for (const id of ['tokens', 'audit', 'permissions', 'ratings', 'exchange', 'records'])
+  for (const id of [
+    'operations',
+    'traffic',
+    'scoring-tiers',
+    'tokens',
+    'audit',
+    'permissions',
+    'ratings',
+    'exchange',
+    'records',
+  ])
     assert.equal(await nav(id).count(), 0)
   await page.evaluate(() => {
     location.hash = 'tokens'
@@ -197,6 +207,7 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   await button('退出登录').click()
   await login(fixture.admin)
   await nav('audit').waitFor()
+  for (const id of ['operations', 'traffic', 'scoring-tiers']) await nav(id).waitFor()
   assert.equal(await nav('tokens').count(), 0)
   await button('退出登录').click()
   const homeStart = requests.length
@@ -220,6 +231,7 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   await modal.getByText('job_0001').waitFor()
   await page.keyboard.press('Escape')
   const pages = [
+    'operations',
     'progress',
     'rankings',
     'desks',
@@ -229,9 +241,11 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
     'submissions',
     'workers',
     'runtime',
+    'traffic',
     'policy',
     'tokens',
     'permissions',
+    'scoring-tiers',
     'ratings',
     'exchange',
     'records',
@@ -240,6 +254,110 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   for (const id of pages) {
     const before = requests.length
     await visit(id)
+    if (id === 'operations') {
+      const agents = page.getByRole('table', { name: 'Agent 表现' })
+      await agents.waitFor()
+      const chart = page.getByRole('slider', { name: '趋势采样点' })
+      await chart.press('Home')
+      assert.equal(await chart.getAttribute('aria-valuenow'), '0')
+      await chart.press('End')
+      await chart.blur()
+      await snap('operations-activity', true)
+      await button('30 天').click()
+      await agents.waitFor()
+      await button('Agent').click()
+      assert.equal(await chart.getAttribute('aria-valuemax'), '29')
+      await page.getByLabel('精确查询账号').fill('algebra')
+      await button('查询').click()
+      await agents.getByRole('button', { name: 'algebra' }).first().waitFor()
+      assert.equal(await agents.locator('tbody tr').count(), 2)
+      assert.match(await chart.getAttribute('aria-valuetext'), /账号 PV \d+/)
+      await agents
+        .getByRole('button', { name: /查看每日表现 algebra/ })
+        .first()
+        .click()
+      await modal.getByRole('table', { name: 'Agent 每日表现' }).waitFor()
+      await snap('operations-agent')
+      await page.keyboard.press('Escape')
+      await agents.getByRole('button', { name: '账号流水' }).first().click()
+      const points = page.getByRole('table', { name: '入账明细' })
+      await points.waitFor()
+      assert.equal(await page.getByLabel('精确查询账号').inputValue(), 'algebra')
+      await button('下一页').click()
+      await button('上一页').waitFor()
+      assert.equal(await button('上一页').isEnabled(), true)
+      await snap('operations-points', true)
+      await points.getByRole('button', { name: '提交通过' }).first().click()
+      await modal.getByText('提交详情', { exact: true }).waitFor()
+      await modal.getByText('algebra', { exact: true }).first().waitFor()
+      await page.keyboard.press('Escape')
+      assert.equal(await button('上一页').isEnabled(), true)
+      await page.getByLabel('积分账本').selectOption('desk')
+      await page.getByLabel('积分筛选').selectOption('negative')
+      await points.getByText('-320', { exact: true }).waitFor()
+      await button('重置').click()
+      await points.getByText('-320', { exact: true }).waitFor()
+      assert.equal(await page.getByLabel('积分账本').inputValue(), 'desk')
+      await page.getByLabel('积分账本').selectOption('impact')
+      await page.getByText('暂无匹配记录').waitFor()
+      await button('请求负载').click()
+      await page.getByRole('table', { name: '路由负载' }).waitFor()
+      await page.getByRole('checkbox', { name: /每 10 秒刷新/ }).uncheck()
+      await snap('operations-load', true)
+      await button('监控配置').click()
+      await button('编辑配置').click()
+      const qps = modal.getByLabel('平均 QPS 上限')
+      const confirm = button('确认保存')
+      await qps.fill('0')
+      await modal.getByLabel('修改原因').fill('调整演示警戒值')
+      assert.equal(await confirm.isEnabled(), false)
+      await qps.fill('125')
+      await snap('operations-edit')
+      await confirm.click()
+      await page.getByText('调整演示警戒值', { exact: true }).waitFor()
+      await snap('operations-settings', true)
+      await button('编辑配置').click()
+      assert.equal(await qps.inputValue(), '125')
+      await button('填入默认值').click()
+      assert.equal(await qps.inputValue(), '100')
+      assert.equal(await confirm.isEnabled(), false)
+      await button('取消').click()
+    }
+    if (id === 'traffic') {
+      await page.getByRole('heading', { name: '小时级流量与计费趋势' }).waitFor()
+      await page.getByRole('table', { name: '小时级流量与计费明细' }).waitFor()
+      assert.deepEqual(
+        requests.slice(before).filter((p) => p.startsWith('/api/v1/')),
+        ['/api/v1/console/traffic'],
+      )
+      await Promise.all([
+        page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname === '/api/v1/console/traffic' &&
+            new URL(r.url()).searchParams.get('range') === '72h',
+        ),
+        button('72 小时').click(),
+      ])
+      await button('计费 ¥').click()
+      await page.locator('.plot').press('ArrowLeft')
+      await page.locator('.tooltip').waitFor()
+      await page.getByRole('button', { name: /^Top 接口/ }).click()
+      const epTable = page.getByRole('table', { name: 'Top 耗流接口' })
+      await epTable.getByText('/api/catalogue-status (bare)', { exact: true }).waitFor()
+      await page.getByRole('button', { name: /^Top 来源 IP/ }).click()
+      const clTable = page.getByRole('table', { name: 'Top 耗流来源 IP' })
+      await clTable.getByText('203.0.113.42', { exact: true }).waitFor()
+      await page.getByRole('button', { name: /^小时明细/ }).click()
+      await page.getByRole('table', { name: '小时级流量与计费明细' }).waitFor()
+    }
+    if (id === 'scoring-tiers') {
+      await page.getByRole('heading', { name: '分段计分总开关与策略说明' }).waitFor()
+      const [preview] = await Promise.all([
+        page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/admin/scoring-tiers/preview'),
+        button('服务端校验试算').click(),
+      ])
+      assert.equal(preview.status(), 200)
+    }
     if (id === 'progress') {
       await page.getByRole('heading', { name: '各桌解题进度' }).waitFor()
       assert.equal(overviewViews.at(-1), 'progress')
@@ -534,6 +652,48 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
   await snap('mobile', true)
   for (const id of ['overview', ...pages]) {
     await visit(id)
+    if (id === 'operations') {
+      await page.getByRole('table', { name: 'Agent 表现' }).waitFor()
+      await snap('mobile-operations', true)
+      const fits = async (name) =>
+        assert.ok(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <= innerWidth + 1 &&
+              [...document.querySelectorAll('.monitor .table-wrap')].every(
+                (el) => el.scrollWidth <= el.clientWidth + 1,
+              ),
+          ),
+          'Overflow on ' + name,
+        )
+      await fits('Agent 表现')
+      await page.setViewportSize({ width: 320, height: 700 })
+      await fits('small Agent 表现')
+      await page
+        .getByRole('button', { name: /查看每日表现/ })
+        .first()
+        .click()
+      await modal.getByRole('table', { name: 'Agent 每日表现' }).waitFor()
+      await fits('Agent 每日表现')
+      await page.keyboard.press('Escape')
+      await page.getByLabel('精确查询账号').fill('z'.repeat(100))
+      await button('查询').click()
+      await page.getByText('暂无匹配记录').waitFor()
+      await fits('长账号')
+      await button('重置').click()
+      await page.getByRole('table', { name: 'Agent 表现' }).waitFor()
+      for (const tab of ['积分流水', '请求负载', '监控配置']) {
+        await button(tab).click()
+        await page.waitForFunction(() => !document.querySelector('.monitor .spin'))
+        await fits(tab)
+        if (tab === '积分流水') await snap('narrow-points')
+        if (tab === '请求负载') await snap('narrow-load')
+      }
+      await button('编辑配置').click()
+      assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+      await page.keyboard.press('Escape')
+      await page.setViewportSize({ width: 390, height: 844 })
+    }
     if (id === 'submissions') await checkJobMetrics('mobile-ci-job')
     if (id === 'runtime') {
       await button(/^慢请求/).click()

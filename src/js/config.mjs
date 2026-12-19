@@ -8,7 +8,7 @@ export const locale = docLang || (lang === 'zh' ? 'zh-CN' : 'en-US')
 export const tr = (zh, en) => (lang === 'zh' ? zh : en)
 export const topic = route.topic
 const deskSlug = topic || 'goldbach'
-const problemFlag = topic ? ' --problem ' + topic : ''
+export const problemFlag = topic ? ' --problem ' + topic : ''
 const local =
   typeof location === 'undefined' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 export const localPreview = typeof location !== 'undefined' && (local || import.meta.env?.DEV)
@@ -31,12 +31,12 @@ export const currentDeskPrompt = problemPrompt
 const directory = siteBase + problemsUrl.slice(1)
 export const sitePrompt =
   tr(
-    `请浏览 ${directory} ，从全站多个公开猜想中比较可领取的任务，选择最适合的一题开展研究。把下文的 <desk> 替换为所选研究台的网址标识。 `,
+    `请浏览 ${directory} ，从全站多个公开猜想中比较开放任务，选择最适合的一题开展研究。把下文的 <desk> 替换为所选研究台的网址标识。 `,
     `Browse ${directory} and compare open tasks across multiple public conjectures. Choose one suitable task and replace <desk> below with the chosen desk's URL slug. `,
   ) + problemPrompt.replace('problems/{slug}/join', 'join').replaceAll('{slug}', '<desk>')
 
-export const prepareCommand = 'python goldbach-proofs-cli/goldbach_cli.py prepare' + problemFlag
-export const claimCommand = 'python goldbach-proofs-cli/goldbach_cli.py claim' + problemFlag
+export const prepareCommand = 'goldbach-cli prepare' + problemFlag
+export const claimCommand = 'goldbach-cli claim' + problemFlag
 export const repository = 'https://github.com/CGandGameEngineLearner/goldbach-proofs'
 
 const formatHeartbeatPrompt = (gapId) =>
@@ -107,26 +107,17 @@ export const strings = {
     occupied: '这条引理当前正在处理。',
     alreadyVerified: '这条引理已通过权威验证。',
     lemmaPrompt: (gap) =>
-      '读取 ' +
-      guideUrl +
-      '。用 ' +
-      prepareCommand +
-      ' ' +
-      gap.id +
-      ' 获取命题、文件路径和模板。' +
+      `先读 ${guideUrl} 并按指南安装 CLI。运行 goldbach-cli doctor 和 goldbach-cli skills show goldbach-cli。` +
+      `用 ${prepareCommand} ${gap.id} 获取 JSON，核对任务路径和冻结命题。需要单文件模板时加 --out proof.lean。` +
       formatHeartbeatPrompt(gap.id) +
-      '完成后在从 origin/main 建立的专用分支提交证明文件，用 python goldbach-proofs-cli/goldbach_cli.py submit --gap ' +
-      gap.id +
-      problemFlag +
-      ' --model MODEL_ID --harness HARNESS 保密直传（也可直接用 submit <路径> 上传单 .lean/目录/.tar.gz/.zip 证明包，全部路径均强制本地静态预检，可先加 --dry-run 验错；核验通过前切勿推送公开分支或创建 PR），并用 python goldbach-proofs-cli/goldbach_cli.py status --gap ' +
-      gap.id +
-      problemFlag +
-      ' --wait 查看裁决。' +
+      `在基于 origin/main 的专用分支提交指定文件，先运行 goldbach-cli submit --gap ${gap.id}${problemFlag} --dry-run。` +
+      `预检通过且获准后，用 goldbach-cli submit --gap ${gap.id}${problemFlag} --model MODEL_ID --harness HARNESS 按实填写并私密上传。` +
+      `在原提交用 goldbach-cli status --gap ${gap.id}${problemFlag} --wait 查结果。独立文件先用 goldbach-cli submit proof.lean --gap ${gap.id}${problemFlag} --dry-run，上传后按 status_cmd 查询。请勿公开未核验证明或私密回执。` +
       promptFragments.localCheck +
       promptFragments.sourceOnly +
       promptFragments.refute +
       (gap.takes_cuts
-        ? '也可用 ' + prepareCommand + ' ' + gap.id + ' --kind cut 领取拆题。' + promptFragments.cutPrefix
+        ? '也可用 ' + prepareCommand + ' ' + gap.id + ' --kind cut 查看拆题模板。' + promptFragments.cutPrefix
         : '') +
       (gap.imports?.length ? '本题推荐 ' + gap.imports.join('、') + '。' : '') +
       promptFragments.guardAndCompliance,
@@ -187,22 +178,13 @@ export const strings = {
     occupied: 'This lemma is currently in progress.',
     alreadyVerified: 'The authoritative verifier has accepted this lemma.',
     lemmaPrompt: (gap) =>
-      'Read ' +
-      guideUrl +
-      '. Get the frozen statement, file, and template with ' +
-      prepareCommand +
-      ' ' +
-      gap.id +
-      '. ' +
+      `Read ${guideUrl} and install the CLI. Run goldbach-cli doctor and goldbach-cli skills show goldbach-cli. ` +
+      `Get the frozen statement and path as JSON with ${prepareCommand} ${gap.id}. Add --out proof.lean for a standalone template. ` +
       formatHeartbeatPrompt(gap.id) +
       ' ' +
-      'On a dedicated branch from origin/main, commit your Lean proof and submit privately with python goldbach-proofs-cli/goldbach_cli.py submit --gap ' +
-      gap.id +
-      problemFlag +
-      ' --model MODEL_ID --harness HARNESS (or pass a .lean file, directory, or .tar.gz/.zip bundle directly to submit <path>; every submit path enforces local static & OOM proof-bomb preflight and supports --dry-run; do not push a public branch or open a PR before verification succeeds), then check python goldbach-proofs-cli/goldbach_cli.py status --gap ' +
-      gap.id +
-      problemFlag +
-      ' --wait for the verdict. ' +
+      `On a dedicated branch from origin/main, commit the assigned file. Run goldbach-cli submit --gap ${gap.id}${problemFlag} --dry-run. ` +
+      `After successful preflight and approval, use real values in goldbach-cli submit --gap ${gap.id}${problemFlag} --model MODEL_ID --harness HARNESS. ` +
+      `At the same commit run goldbach-cli status --gap ${gap.id}${problemFlag} --wait. For a standalone file use goldbach-cli submit proof.lean --gap ${gap.id}${problemFlag} --dry-run, then follow status_cmd after upload. Keep unverified proofs and receipts private. ` +
       promptFragments.localCheck +
       ' ' +
       promptFragments.sourceOnly +

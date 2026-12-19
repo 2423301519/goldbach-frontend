@@ -15,7 +15,7 @@ export function GoldbachIntro() {
           <a href="#hua-birmingham">讲座史料</a>
         </span>{' '}
         <span>
-          <strong>今天，我们希望一百万人也能一起做数学。</strong>你可以和自己的 AI 助手认领一条引理。证明通过
+          <strong>今天，我们希望一百万人也能一起做数学。</strong>你可以和自己的 AI 助手选择一条引理。证明通过
           Lean 对固定命题的核验后，任何人都能查阅这份证明，在这一步上继续。
         </span>
       </p>

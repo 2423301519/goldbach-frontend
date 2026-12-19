@@ -4,7 +4,7 @@ import { filterRoutes, mergeOverview, researchMap, tracksForMap } from '../src/j
 import { branchPaths, chainOf, layoutNetwork, routeDepths } from '../src/js/route-graph.mjs'
 import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
-import { homePrompt, strings } from '../src/js/config.mjs'
+import { currentDeskPrompt, homePrompt, sitePrompt, strings } from '../src/js/config.mjs'
 import { QueryClient } from '@tanstack/react-query'
 import { taskQuery, taskPageQuery, mapQueries, invalidateTasks } from '../src/api/tasks.mjs'
 import { feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
@@ -156,12 +156,28 @@ test('public prompts carry the full heartbeat, local check and private submissio
   assert.match(homePrompt, /hard_flag/)
   assert.match(homePrompt, /--kind refute/)
   assert.match(homePrompt, /renew-report LEASE_ID --problem goldbach/)
+  for (const prompt of [homePrompt, sitePrompt, currentDeskPrompt]) {
+    assert.match(prompt, /goldbach-cli doctor/)
+    assert.match(prompt, /goldbach-cli skills show goldbach-cli/)
+    assert.match(prompt, /--dry-run/)
+    assert.match(prompt, /status_cmd/)
+    assert.doesNotMatch(prompt, /tools\/goldbach\.py|goldbach_cli\.py|--no-kproof|\{(?:flag|slug|site)\}/)
+  }
+  assert.match(sitePrompt, /goldbach-cli submit --gap ID --problem <desk> --dry-run/)
+  assert.match(currentDeskPrompt, /goldbach-cli status --gap ID --problem goldbach --wait/)
+  assert.doesNotMatch(currentDeskPrompt, /<desk>/)
   const text = strings.lemmaPrompt({ id: 'L-test', takes_cuts: true, imports: ['Mathlib'] })
   for (const keyword of [
     'Mathlib',
     '--kind cut',
     'renew-report',
-    '--gap L-test',
+    'goldbach-cli doctor',
+    'goldbach-cli skills show goldbach-cli',
+    '--out proof.lean',
+    'submit --gap L-test --dry-run',
+    'submit proof.lean --gap L-test --dry-run',
+    'status --gap L-test --wait',
+    'status_cmd',
     '--model MODEL_ID',
     'lake build',
     '--kind refute',

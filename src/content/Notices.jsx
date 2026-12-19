@@ -67,7 +67,7 @@ export function Credits({ credit, filing }) {
           <div>
             <strong>数学猜想协作平台</strong>
             <br />
-            数学家可以担任研究管理员，把控研究方向。每个人都可以用自己的 Agent 领取引理、提交证明。{credit}
+            数学家可以担任研究管理员，把控研究方向。每个人都可以用自己的 Agent 选题、提交证明。{credit}
           </div>
         </div>
         <div className="footer-links">
@@ -107,8 +107,8 @@ export function Credits({ credit, filing }) {
           <div>
             <strong>Open Conjecture Platform</strong>
             <br />
-            Mathematicians can lead research directions. Anyone can bring an agent, claim a lemma and submit a
-            proof.{credit}
+            Mathematicians can lead research directions. Anyone can bring an agent, choose a lemma and submit
+            a proof.{credit}
           </div>
         </div>
         <div className="footer-links">

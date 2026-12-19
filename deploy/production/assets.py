@@ -1,13 +1,16 @@
 """Production asset inventory and independent public CDN checks. No HTML deployment."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import re
 import sys
 import time
+import zlib
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
@@ -50,6 +53,30 @@ def validate(record):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def metadata_request(url, agent):
+    headers = {'User-Agent': agent, 'Cache-Control': 'no-cache'}
+    if url.startswith(ORIGIN + '/'):
+        # Public site GETs require gzip negotiation. CDN digests use identity.
+        headers['Accept-Encoding'] = 'gzip'
+    return Request(url, headers=headers)
+
+
+def read_metadata(response):
+    limit = 2_000_000
+    body = response.read(limit + 1)
+    require(0 < len(body) <= limit, 'Unexpected metadata size')
+    encoding = response.headers.get('Content-Encoding', 'identity').strip().lower()
+    require(encoding in ('identity', 'gzip'), 'Unsupported metadata encoding')
+    if encoding == 'gzip':
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(body), mode='rb') as stream:
+                body = stream.read(limit + 1)
+        except (EOFError, gzip.BadGzipFile, zlib.error) as exc:
+            raise ValueError('Invalid gzip metadata') from exc
+        require(0 < len(body) <= limit, 'Unexpected decoded metadata size')
+    return body
 
 
 def read_one(record, name):

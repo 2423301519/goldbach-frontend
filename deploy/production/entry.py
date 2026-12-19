@@ -6,7 +6,6 @@ import re
 import sys
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import Request
 
 import assets
 from assets import cdn, digest, require
@@ -97,12 +96,11 @@ def pages(data, catalogues):
 
 def read(path, mime):
     url = URL + path
-    req = Request(url, headers={'Cache-Control': 'no-cache', 'User-Agent': 'Goldbach-Entry-Check/1'})
+    req = assets.metadata_request(url, 'Goldbach-Entry-Check/1')
     with cdn.urlopen(req, timeout=12) as res:
         require(res.status == 200 and res.url == url and res.headers.get_content_type() == mime,
                 'Unexpected response on ' + path)
-        body = res.read(2_000_001)
-        require(0 < len(body) <= 2_000_000, 'Unexpected entry size')
+        body = assets.read_metadata(res)
         if mime == 'text/html':
             require('no-store' in res.headers.get('Cache-Control', ''), 'Cacheable entry')
     return body

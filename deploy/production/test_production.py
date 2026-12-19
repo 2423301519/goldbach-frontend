@@ -1,5 +1,6 @@
 from email.message import Message
 import base64
+import gzip
 import io
 import json
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest.mock import MagicMock, patch
 from urllib.error import URLError
 
 import assets
+import entry
 import publisher as worker
 
 
@@ -36,6 +38,50 @@ class ProductionTests(unittest.TestCase):
         stamp = patch.object(worker, 'STAMP', Path(state.name) / 'verified.json')
         stamp.start()
         self.addCleanup(stamp.stop)
+
+    def test_production_api_metadata_negotiates_gzip_and_accepts_identity(self):
+        path = '/api/frontend/problems?lang=zh'
+        raw = b'{"items":[]}'
+        for encoding in ('gzip', None):
+            for read in (lambda: json.loads(entry.read(path, 'application/json')),
+                         lambda: worker.get(assets.ORIGIN + path)):
+                response = self.response(gzip.compress(raw) if encoding else raw)
+                response.url = assets.ORIGIN + path
+                response.headers.replace_header('Content-Type', 'application/json')
+                if encoding:
+                    response.headers['Content-Encoding'] = encoding
+                with patch.object(assets.cdn, 'urlopen', return_value=response) as opener:
+                    self.assertEqual(read(), {'items': []})
+                    req = opener.call_args.args[0]
+                    self.assertEqual(req.get_header('Accept-encoding'), 'gzip')
+                    self.assertEqual(req.get_header('Cache-control'), 'no-cache')
+
+    def test_live_html_requires_gzip_and_keeps_no_store_check(self):
+        html = b'<html>entry</html>'
+        for cache in ('no-store', 'public'):
+            response = self.response(gzip.compress(html))
+            response.url = assets.ORIGIN + '/?lang=zh'
+            response.headers.replace_header('Content-Type', 'text/html')
+            response.headers.replace_header('Cache-Control', cache)
+            response.headers['Content-Encoding'] = 'gzip'
+            with patch.object(assets.cdn, 'urlopen', return_value=response) as opener:
+                if cache == 'no-store':
+                    self.assertEqual(entry.read('/?lang=zh', 'text/html'), html)
+                else:
+                    with self.assertRaises(ValueError):
+                        entry.read('/?lang=zh', 'text/html')
+                self.assertEqual(opener.call_args.args[0].get_header('Accept-encoding'), 'gzip')
+        self.assertIsNone(assets.metadata_request(worker.API + '/actions/runs', 'test').get_header('Accept-encoding'))
+
+    def test_metadata_rejects_invalid_or_oversized_compressed_data(self):
+        for encoding, body in [('gzip', gzip.compress(b'a' * 2_000_001)),
+                               ('gzip', gzip.compress(b'{}')[:-1]), ('br', b'{}')]:
+            response = self.response(body)
+            response.url = assets.ORIGIN + '/api/frontend/problems?lang=en'
+            response.headers.replace_header('Content-Type', 'application/json')
+            response.headers['Content-Encoding'] = encoding
+            with patch.object(assets.cdn, 'urlopen', return_value=response), self.assertRaises(ValueError):
+                entry.read('/api/frontend/problems?lang=en', 'application/json')
 
     def test_production_binds_headers_and_staging_bytes(self):
         self.assertEqual(self.plan['source_bundle'], self.spec['bundle'])
@@ -234,6 +280,7 @@ class ProductionTests(unittest.TestCase):
             rows=assets.verify(self.plan)['objects']
             self.assertEqual(rows[0]['sha256'],self.files[self.name])
             self.assertEqual(opener.call_args.args[0].get_header('Origin'),'https://www.goldbach.tech')
+            self.assertEqual(opener.call_args.args[0].get_header('Accept-encoding'), 'identity')
         for key,value in [('Content-Type','text/html'),('Access-Control-Allow-Origin',assets.cdn.ORIGIN),
                           ('Cache-Control','no-store')]:
             r=self.response()

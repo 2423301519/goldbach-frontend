@@ -10,7 +10,6 @@ import sys
 import time
 from http.client import IncompleteRead
 from urllib.error import HTTPError, URLError
-from urllib.request import Request
 
 import assets
 import promote
@@ -39,14 +38,13 @@ def retry_read(load, *args):
 
 
 def _read_json(url):
-    headers = {'User-Agent': 'Goldbach-Asset-Publisher/2', 'Cache-Control': 'no-cache'}
-    with cdn.urlopen(Request(url, headers=headers), timeout=20) as res:
+    req = assets.metadata_request(url, 'Goldbach-Asset-Publisher/2')
+    with cdn.urlopen(req, timeout=20) as res:
         if url.startswith(API + '/'):
             print(f"GitHub {url[len(API):]} HTTP {res.status} date={res.headers.get('Date')} "
                   f"remaining={res.headers.get('X-RateLimit-Remaining')}", flush=True)
         require(res.status == 200 and res.url == url, 'Metadata fetch failed')
-        body = res.read(2_000_001)
-    require(len(body) <= 2_000_000, 'Oversized response')
+        body = assets.read_metadata(res)
     return json.loads(body)
 
 

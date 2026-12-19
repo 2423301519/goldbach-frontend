@@ -70,8 +70,8 @@ function ImpactMethod() {
       </p>
       <p>
         {tr(
-          '导入模块不一定用到了其中的定理。“—”表示暂无统计，0 表示已统计且得分为零。',
-          'Importing a module does not establish use of a particular theorem. A dash means data is unavailable. Zero means no points were earned.',
+          '只看证明入口文件的直接导入。导入模块不一定用到了其中的定理。榜单总分已包含结算的影响分。',
+          'Only the proof entry file is scanned. A module import does not establish use of a particular theorem. Totals include settled impact points.',
         )}
       </p>
     </details>

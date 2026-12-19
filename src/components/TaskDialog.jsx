@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { lang, repository, strings, tr } from '../js/config.mjs'
+import { lang, locale, repository, strings, tr } from '../js/config.mjs'
 import { invalidateTasks, taskQuery } from '../api/tasks.mjs'
 import { fetchHardFlagPermission, submitHardFlag } from '../js/api.mjs'
 import {
@@ -329,15 +329,18 @@ function ImpactScore({ impact }) {
   const settled = impact.status === 'settled'
   const count = Number(impact.contributor_count) || 0
   const base = Number(impact.base_points) || 0
-  const imports = Array.isArray(impact.imports) ? impact.imports : []
+  const imports = settled && Array.isArray(impact.imports) ? impact.imports : []
+  const share = count > 0 && base % count === 0
+    ? (base / count).toLocaleString(locale)
+    : `${base.toLocaleString(locale)} / ${count}`
   return (
     <section className="detail-impact" aria-label={tr('影响分', 'Impact points')}>
       <h3>{tr('本题影响分', 'Impact points from this proof')}</h3>
       {settled && count > 0 ? (
         <p>
           {tr(
-            `本题值 ${base.toLocaleString(locale)} 分，按直接导入的 ${count} 位贡献者平均分配，每人 ${base.toLocaleString(locale)} / ${count} 分。`,
-            `This proof is worth ${base.toLocaleString(locale)} points. Its direct imports credit ${count} contributors, ${base.toLocaleString(locale)} / ${count} points each.`,
+            `本题值 ${base.toLocaleString(locale)} 分，直接导入了 ${count} 位贡献者的代码，每人另得 ${share} 影响分。`,
+            `This ${base.toLocaleString(locale)}-point proof directly imports code from ${count} contributors. Each earns ${share} impact points.`,
           )}
         </p>
       ) : settled ? (
@@ -345,8 +348,8 @@ function ImpactScore({ impact }) {
       ) : (
         <p>
           {tr(
-            `影响分待确认：${impact.reason || '贡献者账号尚未确认'}。`,
-            `Impact points pending: ${impact.reason || 'contributor identity not confirmed'}.`,
+            '影响分待结算，确认贡献者后将显示分配结果。',
+            'Impact points are pending. Shares will appear once attribution is confirmed.',
           )}
         </p>
       )}

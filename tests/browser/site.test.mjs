@@ -92,6 +92,31 @@ test('site and desk prompts copy distinct scopes and the leaderboard links to th
   }
 })
 
+test('task impact shows direct credits and keeps pending attribution private', async (t) => {
+  for (const settled of [true, false]) {
+    const impact = {
+      status: settled ? 'settled' : 'pending_author',
+      base_points: 1000,
+      contributor_count: settled ? 4 : 0,
+      reason: 'private diagnostic',
+      imports: [{ module: 'Research.A', handle: 'alice', status: 'eligible' }],
+    }
+    const { page } = await visit(t, '/problems/legendre/?lang=zh&lemma=' + task.id, 390, async (p) => {
+      await p.route('**/api/task?*', (route) => route.fulfill({ json: { ...task, proved: true, resolved: true, impact } }))
+    })
+    const section = page.locator('#lemma-detail[open] .detail-impact')
+    await section.waitFor()
+    if (settled) {
+      assert.match(await section.innerText(), /每人另得 250 影响分/)
+      await section.locator('summary').click()
+      assert.match(await section.innerText(), /Research.A · @alice · 已计入/)
+    } else {
+      assert.match(await section.innerText(), /影响分待结算/)
+      assert.doesNotMatch(await section.textContent(), /alice|Research.A|private diagnostic|已计入/)
+    }
+  }
+})
+
 test('production build loads the bilingual desk, rankings, donation search, and log pages', async (t) => {
   const { page, requests } = await visit(t, '/?lang=zh')
   await page.locator('#stage-news-dialog[open]').waitFor()

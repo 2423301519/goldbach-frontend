@@ -13,6 +13,10 @@ export const mainPrograms = new Map([
 // Existing API responses don't need to opt into capabilities they already have.
 const metrics = new Map([['quadratic-primes', 'exponent']])
 
+export function getDeskTitle({ title, slug }: Pick<Desk, 'title' | 'slug'>) {
+  return (typeof title === 'string' && title.trim()) || slug
+}
+
 export function deskProfile(desk?: Desk) {
   const programs = new Map<string, string>()
   const panels = new Map<
@@ -30,6 +34,7 @@ export function deskProfile(desk?: Desk) {
   }
   return {
     ...desk,
+    title: desk && getDeskTitle(desk),
     formula: formulaText(desk?.formula),
     programs,
     panels,

@@ -97,9 +97,8 @@ export default function Ratings() {
   const site = useFrontend('site')
   const account = useFrontend('account')
   const heading = tr('题目评价看板', 'Task Ratings Board')
-  const platform = tr('数学猜想协作平台', 'Open Conjecture Platform')
   useTitle(
-    heading + ' · ' + platform,
+    heading + tr(' · 哥德巴赫研究台', ' · Goldbach'),
     tr(
       '查看每道题目的 5 星评价分数与评价等级，登录后可参与打分。',
       'Browse 5-star scores and rating labels across tasks; sign in to rate.',

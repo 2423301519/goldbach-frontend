@@ -1,14 +1,17 @@
 import { tr } from '../../js/config.mjs'
 import { Navigation } from '../../components/Navigation'
 import { CommunityBand } from '../../components/WebContent'
+import { DeskTitle } from './DeskTitle'
 
 export function TwinPreview({ profile, site }) {
   return (
     <>
       <Navigation title={profile.title} formula={profile.formula} />
       <main className="shell problem-directory" id="main">
-        <span className="problem-formula">{profile.formula}</span>
-        <h1>{profile.title}</h1>
+        {profile.formula && <span className="problem-formula">{profile.formula}</span>}
+        <h1>
+          <DeskTitle title={profile.title} />
+        </h1>
         <p>
           {profile.question} {profile.examples}
         </p>

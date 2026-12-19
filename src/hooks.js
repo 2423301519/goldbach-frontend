@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { invalidateTasks, taskPageQuery } from './api/tasks.mjs'
 import { overviewQuery } from './api/overview'
@@ -73,12 +73,13 @@ export function useNearScreen() {
 }
 
 export function useTitle(title, description) {
-  useEffect(() => {
-    if (title) {
-      document.title = title
-      document.querySelector('[property="og:title"]').content = title
-    }
-    if (description) document.querySelector('[name="description"]').content = description
+  useLayoutEffect(() => {
+    // Keep the server title while the public desk is loading.
+    if (!title) return
+    document.title = title
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', title)
+    const summary = typeof description === 'string' && description.trim()
+    document.querySelector('meta[name="description"]')?.setAttribute('content', summary || title)
   }, [title, description])
 }
 

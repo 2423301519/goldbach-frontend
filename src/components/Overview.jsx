@@ -6,6 +6,7 @@ import { Formula, Failure } from './Common'
 import { OriginNote, CreditsLine, CommunityRail } from './WebContent'
 import { safeLink } from '../js/frontend.mjs'
 import { renderMathIn } from '../js/latex.mjs'
+import { DeskTitle } from '../features/desks/DeskTitle'
 
 const number = (value) => value?.toLocaleString(locale) ?? '—'
 const counters = [
@@ -147,7 +148,9 @@ export function Overview({ query, site, profile }) {
           </div>
           {topic ? (
             <>
-              <h1 id="page-title">{title}</h1>
+              <h1 id="page-title">
+                <DeskTitle title={title} />
+              </h1>
               <Formula as="p" className="hero-question">
                 {question}
               </Formula>

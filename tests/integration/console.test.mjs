@@ -257,6 +257,10 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
     if (id === 'operations') {
       const agents = page.getByRole('table', { name: 'Agent 表现' })
       await agents.waitFor()
+      await button('计费日整点').click()
+      assert.equal(await button('计费日整点').getAttribute('aria-pressed'), 'true')
+      await button('活跃日报').click()
+      await page.getByText(/模型用量 ·/).waitFor()
       const chart = page.getByRole('slider', { name: '趋势采样点' })
       await chart.press('Home')
       assert.equal(await chart.getAttribute('aria-valuenow'), '0')
@@ -325,6 +329,8 @@ test('Goldbach frontend against a temporary Python site', { timeout: 110000 }, a
     }
     if (id === 'traffic') {
       await page.getByRole('heading', { name: '小时级流量与计费趋势' }).waitFor()
+      await page.getByText(/主站同期对比/).waitFor()
+      await snap('traffic-accounting', true)
       await page.getByRole('table', { name: '小时级流量与计费明细' }).waitFor()
       assert.deepEqual(
         requests.slice(before).filter((p) => p.startsWith('/api/v1/')),

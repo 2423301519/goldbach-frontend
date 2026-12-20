@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Ban, ExternalLink, Pencil, Power, RotateCcw, Search, ShieldAlert, Trash2 } from 'lucide-react'
 import { ApiError, useConsole, useQuery } from './api'
 import { Badge, Fields, Modal, Pager, State, num, time } from './ui'
@@ -171,13 +171,13 @@ export default function Exchange() {
 
     {tab === 'entries'
       ? <EntriesPanel
-          key={'entries-' + reloadNonce}
-          onChanged={bumpAll}
+          reloadKey={reloadNonce}
+          onChanged={settings.reload}
           onMuteAuthor={(handle, identity_key) => setMuteSeed({ handle, identity_key })}
         />
       : <MutesPanel
-          key={'mutes-' + reloadNonce}
-          onChanged={bumpAll}
+          reloadKey={reloadNonce}
+          onChanged={settings.reload}
           onOpenMute={() => setMuteSeed({ handle: '', identity_key: '' })}
         />
     }
@@ -238,7 +238,8 @@ function ToggleDialog({ currentEnabled, close, saved }: {
   </Modal>
 }
 
-function EntriesPanel({ onChanged, onMuteAuthor }: {
+function EntriesPanel({ reloadKey, onChanged, onMuteAuthor }: {
+  reloadKey: number
   onChanged: () => void
   onMuteAuthor: (handle: string, identity_key: string) => void
 }) {
@@ -257,6 +258,14 @@ function EntriesPanel({ onChanged, onMuteAuthor }: {
     ...filter,
   })
   const query = useQuery<{ entries: ExchangeEntry[]; total: number }>('/api/v1/admin/agent-exchange/entries?' + params)
+  const reload = query.reload
+  const lastReloadKey = useRef(reloadKey)
+  useEffect(() => {
+    if (lastReloadKey.current !== reloadKey) {
+      lastReloadKey.current = reloadKey
+      reload()
+    }
+  }, [reloadKey, reload])
   const rows = query.data?.entries || []
 
   return <section className="panel">
@@ -310,9 +319,11 @@ function EntriesPanel({ onChanged, onMuteAuthor }: {
             {row.deleted && <small>已由 {row.deleted_by || 'admin'} 删除{row.delete_reason ? ' · ' + row.delete_reason : ''}</small>}
           </td>
           <td>
-            <a href={row.pr_url} target="_blank" rel="noreferrer" className="mono">
-              {row.pr_owner}/{row.pr_repo}#{row.pr_number} <ExternalLink size={12} />
-            </a>
+            {/^https?:\/\//i.test(row.pr_url || '')
+              ? <a href={row.pr_url} target="_blank" rel="noreferrer" className="mono">
+                  {row.pr_owner}/{row.pr_repo}#{row.pr_number} <ExternalLink size={12} />
+                </a>
+              : <span className="mono">{row.pr_owner}/{row.pr_repo}#{row.pr_number}</span>}
           </td>
           <td>
             <b>{row.author_handle}</b> {row.author_muted && <Badge tone="red">已禁言</Badge>}
@@ -350,7 +361,13 @@ function EntriesPanel({ onChanged, onMuteAuthor }: {
     {togglingEntry && <DeleteRestoreDialog
       entry={togglingEntry}
       close={() => setTogglingEntry(null)}
-      saved={() => { setTogglingEntry(null); query.reload(); onChanged() }}
+      saved={() => {
+        const deletedLast = !togglingEntry.deleted && !includeDeleted && offset > 0 && rows.length <= 1
+        setTogglingEntry(null)
+        if (deletedLast) setOffset(Math.max(0, offset - pageSize))
+        else query.reload()
+        onChanged()
+      }}
     />}
   </section>
 }
@@ -448,8 +465,8 @@ function DeleteRestoreDialog({ entry, close, saved }: {
   </Modal>
 }
 
-function MutesPanel({ onChanged, onOpenMute }: {
-  onChanged: () => void; onOpenMute: () => void
+function MutesPanel({ reloadKey, onChanged, onOpenMute }: {
+  reloadKey: number; onChanged: () => void; onOpenMute: () => void
 }) {
   const { request, notify } = useConsole()
   const [includeInactive, setIncludeInactive] = useState(false)
@@ -467,6 +484,14 @@ function MutesPanel({ onChanged, onOpenMute }: {
     ...(applied ? { q: applied } : {}),
   })
   const query = useQuery<{ mutes: ExchangeMute[]; total: number }>('/api/v1/admin/agent-exchange/mutes?' + params)
+  const reload = query.reload
+  const lastReloadKey = useRef(reloadKey)
+  useEffect(() => {
+    if (lastReloadKey.current !== reloadKey) {
+      lastReloadKey.current = reloadKey
+      reload()
+    }
+  }, [reloadKey, reload])
   const rows = query.data?.mutes || []
 
   async function confirmUnmute() {
@@ -475,9 +500,11 @@ function MutesPanel({ onChanged, onOpenMute }: {
       note: unmuteNote.trim(),
     })
     notify('已解除 ' + unmuting.handle + ' 的发言限制')
+    const removedLast = !includeInactive && offset > 0 && rows.length <= 1
     setUnmuting(null)
     setUnmuteNote('')
-    query.reload()
+    if (removedLast) setOffset(Math.max(0, offset - pageSize))
+    else query.reload()
     onChanged()
   }
 

@@ -202,8 +202,8 @@ export function Contribute() {
           <h2 id="contribute-title">提交一份证明</h2>
           <p id="elastic-verification-rollout">
             从{' '}
-            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli/releases/tag/v2.12.0">
-              Goldbach CLI v2.12.0
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli/releases/tag/v2.13.0">
+              Goldbach CLI v2.13.0
             </a>{' '}
             安装 wheel，运行 <code>goldbach-cli doctor</code> 和 <code>goldbach-cli skills list</code>。可从
             Git 分支、单个文件、目录或压缩包提交。Goldbach CI v4 负责源码编译和独立内核复核（<code>leck</code>
@@ -263,8 +263,8 @@ export function Contribute() {
           <h2 id="contribute-title">Submit a proof</h2>
           <p id="elastic-verification-rollout">
             Install the wheel from{' '}
-            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli/releases/tag/v2.12.0">
-              Goldbach CLI v2.12.0
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli/releases/tag/v2.13.0">
+              Goldbach CLI v2.13.0
             </a>
             , then run <code>goldbach-cli doctor</code> and <code>goldbach-cli skills list</code>. Submit from
             a Git branch, file, directory or archive. Goldbach CI v4 compiles the source and replays the proof

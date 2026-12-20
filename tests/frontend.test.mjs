@@ -290,6 +290,17 @@ test('rating summary badge and 100-char private feedback helpers normalize clean
   assert.equal(rated.key, 'overwhelmingly_positive')
   assert.equal(rated.hasRatings, true)
   assert.equal(rated.shortText, '★ 4.6 (5)')
+  const partial = ratingSummaryBadge({
+    rating_count: 1,
+    avg_stars: null,
+    human_count: 1,
+    human_avg_stars: null,
+    ai_count: 1,
+    ai_avg_stars: '',
+  })
+  assert.equal(partial.avgStars, null)
+  assert.equal(partial.humanAvg, null)
+  assert.equal(partial.aiAvg, null)
   assert.equal(normalizeFeedbackInput('  第一行\n\n第二行  '), '第一行 第二行')
   assert.equal(feedbackCharLength('字'.repeat(100)), 100)
 })

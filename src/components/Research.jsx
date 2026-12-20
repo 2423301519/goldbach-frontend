@@ -211,13 +211,17 @@ function RoutePanel({ id, title, panel, counts, openGap }) {
                   </a>
                 )
               })}
-              <button type="button" disabled={data.page <= 1} onClick={() => setPage(page - 1)}>
+              <button
+                type="button"
+                disabled={data.page <= 1}
+                onClick={() => setPage(Math.max(1, data.page - 1))}
+              >
                 {tr('上一页', 'Previous')}
               </button>
               <button
                 type="button"
                 disabled={data.page * PAGE_SIZE >= data.total}
-                onClick={() => setPage(page + 1)}
+                onClick={() => setPage(data.page + 1)}
               >
                 {tr('下一页', 'Next')}
               </button>

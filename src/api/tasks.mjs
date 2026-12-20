@@ -1,7 +1,7 @@
 // @ts-check
 import { QueryObserver, queryOptions } from '@tanstack/react-query'
 import { lang, topic } from '../js/config.mjs'
-import { ApiError, fetchPublicJson } from './http.mjs'
+import { allowAutoRead, fetchPublicJson, publicReadPolicy } from './http.mjs'
 
 /** @typedef {import('@tanstack/react-query').QueryClient} QueryClient */
 /** @typedef {{id:string, map_route?:string, [field:string]:unknown}} Task */
@@ -15,7 +15,7 @@ export function taskQuery(id) {
     enabled: !!id,
     staleTime: 30000,
     gcTime: 60000,
-    retry: (attempt, error) => !(error instanceof ApiError && error.status === 404) && attempt < 1,
+    ...publicReadPolicy,
     queryFn: async ({ signal }) => {
       /** @type {Task} */
       const task = await fetchPublicJson('api/task?lemma=' + encodeURIComponent(id), signal)
@@ -47,6 +47,7 @@ export async function loadTaskPage(params, signal) {
 export function taskPageQuery(params) {
   return queryOptions({
     queryKey: ['tasks', topic, lang, params],
+    ...publicReadPolicy,
     staleTime: 30000,
     gcTime: 60000,
     queryFn: ({ signal }) => loadTaskPage(params, signal),
@@ -56,8 +57,8 @@ export function taskPageQuery(params) {
 /** @param {QueryClient} client @param {string} [id] */
 export function invalidateTasks(client, id) {
   return Promise.all([
-    client.invalidateQueries({ queryKey: id ? taskQuery(id).queryKey : ['task', topic] }),
-    client.invalidateQueries({ queryKey: ['tasks', topic] }),
+    client.invalidateQueries({ queryKey: id ? taskQuery(id).queryKey : ['task', topic], predicate: allowAutoRead }),
+    client.invalidateQueries({ queryKey: ['tasks', topic], predicate: allowAutoRead }),
   ])
 }
 

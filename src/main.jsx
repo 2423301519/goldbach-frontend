@@ -5,6 +5,7 @@ import { route } from './js/routes.mjs'
 import { lang, tr } from './js/config.mjs'
 import { Loading } from './components/Common'
 import { useTitle } from './hooks'
+import { publicReadPolicy } from './api/http.mjs'
 import './css/site.css'
 
 const pages = {
@@ -19,7 +20,7 @@ const pages = {
 }
 const client = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false },
+    queries: { ...publicReadPolicy, staleTime: 30000, refetchOnWindowFocus: false },
   },
 })
 if (route.topic) document.body.dataset.problem = route.topic

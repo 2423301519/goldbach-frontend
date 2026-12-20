@@ -183,10 +183,14 @@ test('public prompts carry the full heartbeat, local check and private submissio
   for (const prompt of [homePrompt, sitePrompt, currentDeskPrompt]) {
     assert.match(prompt, /goldbach-cli doctor/)
     assert.match(prompt, /goldbach-cli skills show goldbach-cli/)
+    assert.match(prompt, /POST https:\/\/www\.goldbach\.tech\/api\/v1\/mcp/)
+    assert.match(prompt, /goldbach-cli rate \/ ratings/)
     assert.match(prompt, /--dry-run/)
     assert.match(prompt, /status_cmd/)
     assert.doesNotMatch(prompt, /tools\/goldbach\.py|goldbach_cli\.py|--no-kproof|\{(?:flag|slug|site)\}/)
   }
+  assert.match(homePrompt, /goldbach-cli v3 desk list --json/)
+  assert.match(sitePrompt, /goldbach-cli v3 desk list --json/)
   assert.match(sitePrompt, /goldbach-cli submit --gap ID --problem <desk> --dry-run/)
   assert.match(currentDeskPrompt, /goldbach-cli status --gap ID --problem goldbach --wait/)
   assert.doesNotMatch(currentDeskPrompt, /<desk>/)

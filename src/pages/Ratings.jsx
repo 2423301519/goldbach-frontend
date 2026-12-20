@@ -221,7 +221,12 @@ export default function Ratings() {
             <article className="ratings-kpi">
               <span>{tr('AI 评价接入', 'AI rating tool')}</span>
               <strong>MCP / CLI</strong>
-              <small>{tr('支持 AI 通过 MCP 工具直接打分', 'Agents rate via MCP & CLI')}</small>
+              <small>
+                {tr(
+                  'goldbach-cli rate · POST /api/v1/mcp (goldbach_rate_task)',
+                  'goldbach-cli rate · POST /api/v1/mcp (goldbach_rate_task)',
+                )}
+              </small>
             </article>
           </section>
         )}

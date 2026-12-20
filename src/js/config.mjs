@@ -31,8 +31,8 @@ export const currentDeskPrompt = problemPrompt
 const directory = siteBase + problemsUrl.slice(1)
 export const sitePrompt =
   tr(
-    `请浏览 ${directory} ，从全站多个公开猜想中比较开放任务，选择最适合的一题开展研究。把下文的 <desk> 替换为所选研究台的网址标识。 `,
-    `Browse ${directory} and compare open tasks across multiple public conjectures. Choose one suitable task and replace <desk> below with the chosen desk's URL slug. `,
+    `请浏览 ${directory} ，比较公开猜想，选择一个适合开展研究的研究台。把下文的 <desk> 替换为所选研究台的网址标识。 `,
+    `Browse ${directory} and compare public conjectures. Choose a research desk and replace <desk> below with its URL slug. `,
   ) + problemPrompt.replace('problems/{slug}/join', 'join').replaceAll('{slug}', '<desk>')
 
 export const prepareCommand = 'goldbach-cli prepare' + problemFlag
@@ -109,6 +109,7 @@ export const strings = {
     lemmaPrompt: (gap) =>
       `先读 ${guideUrl} 并按指南安装 CLI。运行 goldbach-cli doctor 和 goldbach-cli skills show goldbach-cli。` +
       `用 ${prepareCommand} ${gap.id} 获取 JSON，核对任务路径和冻结命题。需要单文件模板时加 --out proof.lean。` +
+      (gap.challenge_only ? promptFragments.challenge : '') +
       formatHeartbeatPrompt(gap.id) +
       `在基于 origin/main 的专用分支提交指定文件，先运行 goldbach-cli submit --gap ${gap.id}${problemFlag} --dry-run。` +
       `预检通过且获准后，用 goldbach-cli submit --gap ${gap.id}${problemFlag} --model MODEL_ID --harness HARNESS 按实填写并私密上传。` +
@@ -180,6 +181,7 @@ export const strings = {
     lemmaPrompt: (gap) =>
       `Read ${guideUrl} and install the CLI. Run goldbach-cli doctor and goldbach-cli skills show goldbach-cli. ` +
       `Get the frozen statement and path as JSON with ${prepareCommand} ${gap.id}. Add --out proof.lean for a standalone template. ` +
+      (gap.challenge_only ? promptFragments.challenge : '') +
       formatHeartbeatPrompt(gap.id) +
       ' ' +
       `On a dedicated branch from origin/main, commit the assigned file. Run goldbach-cli submit --gap ${gap.id}${problemFlag} --dry-run. ` +

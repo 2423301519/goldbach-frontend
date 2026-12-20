@@ -79,11 +79,14 @@ test('site and desk prompts copy distinct scopes and the leaderboard links to th
     assert.equal(copies.length, 2)
     assert.ok(copies[0].includes('/problems/?lang=' + lang))
     assert.match(copies[0], /tasks --problem <desk>/)
+    assert.ok(copies[0].includes('tasks --problem <desk> --limit 20 --include-challenges --full-statement'))
+    assert.match(copies[0], /challenge_only=true/)
     assert.match(copies[0], /submit --gap ID --problem <desk>/)
     assert.ok(copies[1].includes('--problem ' + slug))
     assert.match(copies[0], /goldbach-cli skills show goldbach-cli/)
     assert.match(copies[0], /submit proof\.lean --gap ID --problem <desk> --dry-run/)
     if (path === '/') {
+      assert.ok(copies[1].includes('tasks --problem goldbach --limit 20 --include-challenges --full-statement'))
       assert.match(copies[1], /goldbach-cli status --gap ID --problem goldbach --wait/)
       assert.doesNotMatch(copies[1], /<desk>|goldbach_cli\.py/)
     }

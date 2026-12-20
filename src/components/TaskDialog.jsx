@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { lang, locale, problemFlag, repository, strings, tr } from '../js/config.mjs'
 import { invalidateTasks, taskQuery } from '../api/tasks.mjs'
+import { fetchPublicJson } from '../api/http.mjs'
 import { fetchHardFlagPermission, submitHardFlag } from '../js/api.mjs'
 import {
   canClaim,
@@ -286,7 +287,7 @@ function Detail({ gap, programs, unavailable, stale }) {
       )}
       {gap.latest && <RunLink run={gap.latest} label={strings.latestRun} />}
       <Evidence gap={gap} build={additionalProofEvidence} />
-      <ImpactScore impact={gap.impact} />
+      {(gap.impact || gap.proved || gap.refutation) && <ImpactScore gap={gap} />}
       {stale ? null : canClaim(gap) ? (
         <>
           {gap.readiness === 'awaiting_premises' && (
@@ -325,7 +326,21 @@ function Detail({ gap, programs, unavailable, stale }) {
   )
 }
 
-function ImpactScore({ impact }) {
+function ImpactScore({ gap }) {
+  const query = useQuery({
+    queryKey: ['task-impact', gap.id, gap.latest?.run_id],
+    enabled: !gap.impact,
+    staleTime: 60000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const task = await fetchPublicJson('/api/v1/tasks/' + encodeURIComponent(gap.id), signal)
+      if (task?.id !== gap.id || task.impact?.task_id !== gap.id) return null
+      const { status, base_points, contributor_count, imports } = task.impact
+      if (status !== 'settled') return { status }
+      return { status, base_points, contributor_count, imports: imports?.map(({ module, handle, status }) => ({ module, handle, status })) }
+    },
+  })
+  const impact = gap.impact ?? query.data
   if (!impact) return null
   const settled = impact.status === 'settled'
   const count = Number(impact.contributor_count) || 0

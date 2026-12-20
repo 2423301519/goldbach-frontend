@@ -108,7 +108,10 @@ test('task impact shows direct credits and keeps pending attribution private', a
       imports: [{ module: 'Research.A', handle: 'alice', status: 'eligible' }],
     }
     const { page } = await visit(t, '/problems/legendre/?lang=zh&lemma=' + task.id, 390, async (p) => {
-      await p.route('**/api/task?*', (route) => route.fulfill({ json: { ...task, proved: true, resolved: true, impact } }))
+      await p.route('**/api/task?*', (route) => route.fulfill({ json: { ...task, proved: true, resolved: true } }))
+      await p.route('**/api/v1/tasks/' + task.id, (route) =>
+        route.fulfill({ json: { id: task.id, impact: { ...impact, task_id: task.id } } }),
+      )
     })
     const section = page.locator('#lemma-detail[open] .detail-impact')
     await section.waitFor()

@@ -2,9 +2,11 @@
 .load-error { display: flex; align-items: center; gap: 1rem; padding-block: 1rem; color: var(--ink); }
 .load-error button { text-decoration: underline; }
 .shell.page-state { padding-block: 3rem; }
+.page-state h1 { font: 500 clamp(1.85rem, 4vw, 3rem)/1.22 var(--serif); text-wrap: balance; }
 .versions { padding-block: 2rem; max-width: 74rem; }
 .versions form, .versions section { background: var(--sheet); border: 1px solid var(--line); padding: 1rem; margin-block: 1rem; }
-.versions label { display: inline-grid; margin: .35rem .5rem .35rem 0; max-width: 100%; }
+.versions label { display: inline-grid; grid-template-columns: minmax(0, 1fr); margin: .35rem .5rem .35rem 0; max-width: calc(100% - .5rem); }
+.versions input { min-width: 0; }
 .versions input, .versions button { font: inherit; padding: .35rem; max-width: 100%; }
 .versions pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .versions td { overflow-wrap: anywhere; }
@@ -18,6 +20,31 @@
 .changes li { margin-block: .5rem; }
 
 /* Secondary desks can have long conjecture names and multi-line formulae. */
+.problem-directory .platform-credit + h1 { margin-top: .85rem; }
+.problem-card, #lemmas > .section-heading > div { min-width: 0; }
+.problem-directory h1, .problem-card h2, body[data-problem] .hero h1, #lemma-title {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+body[data-problem] .hero-copy { container-type: inline-size; }
+body[data-problem] .hero h1 {
+  font-size: clamp(2rem, 9cqi, 4.25rem);
+  line-height: 1.1;
+  letter-spacing: -.03em;
+}
+body[data-problem] .hero:lang(zh) h1 {
+  font-size: clamp(1.65rem, 7.1cqi, 3.65rem);
+  line-height: 1.23;
+  letter-spacing: -.02em;
+}
+.desk-title-note {
+  display: block;
+  margin-top: .55rem;
+  color: var(--body);
+  font: 500 clamp(1rem, 1.6vw, 1.4rem)/1.45 var(--sans);
+  letter-spacing: normal;
+}
+.problem-card .desk-title-note { margin-top: .35rem; font-size: .9rem; }
 .masthead-inner .brand { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .masthead-inner .masthead-actions { margin-inline-start: auto; flex-shrink: 0; }
 .masthead-inner .navigation { min-width: 0; }
@@ -40,13 +67,28 @@ body[data-problem] .masthead .brand .header-title { overflow: hidden; white-spac
   .masthead-inner .masthead-actions { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
   .masthead-inner .navigation { order: 1; flex-basis: 100%; }
   body[data-problem] .masthead .brand { max-width: 100%; }
-  .problem-directory h1, .hero h1 { overflow-wrap: anywhere; }
+  .hero h1 { overflow-wrap: anywhere; }
+  .status-join .proofmesh-join { max-width: 100%; }
+  .status-join .proofmesh-join > summary { text-wrap: balance; }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 720px) {
   .masthead-inner .theme-toggle [data-theme-label], .masthead-inner .masthead-sep { display: none; }
-  .masthead-inner .masthead-actions { column-gap: .3rem; }
   .masthead-inner .theme-toggle.util-icon { width: 1.85rem; justify-content: center; }
+}
+@media (520px < width <= 720px) {
+  .masthead .masthead-inner { column-gap: .5rem; }
+  .masthead-inner .brand { gap: .45rem; font-size: .9rem; }
+}
+@media (max-width: 520px) {
+  .masthead-inner .masthead-actions { column-gap: .3rem; }
+}
+@media (max-width: 390px) {
+  /* Share the first row with the menu so the other controls fit on the second. */
+  .masthead-inner:has(.menu-toggle) { justify-content: space-between; }
+  .masthead-inner:has(.menu-toggle) .brand { flex: 1 1 calc(100% - 4rem); }
+  .masthead-inner .masthead-actions:has(.menu-toggle) { display: contents; }
+  .masthead-actions .account-link:not(:has(img, b)) { padding-inline: .32rem; }
 }
 @media (max-width: 365px) {
   .masthead-inner .masthead-actions .util-ghost svg { display: none; }

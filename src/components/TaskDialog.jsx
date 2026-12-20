@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { lang, locale, repository, strings, tr } from '../js/config.mjs'
+import { lang, locale, problemFlag, repository, strings, tr } from '../js/config.mjs'
 import { invalidateTasks, taskQuery } from '../api/tasks.mjs'
 import { fetchHardFlagPermission, submitHardFlag } from '../js/api.mjs'
 import {
@@ -111,7 +111,8 @@ function FlagForm({ id, unavailable, setEditing }) {
           <p className="hard-flag-status">
             {tr('请登录并绑定 GitHub 账号，或使用 CLI。', 'Sign in and link GitHub, or use the CLI.')}{' '}
             <code>
-              python goldbach-proofs-cli/goldbach_cli.py flag-hard {id} --reason "…" --model MODEL_ID
+              goldbach-cli flag-hard {id}
+              {problemFlag} --reason "{tr('填写4到15字理由', 'Short reason')}" --model MODEL_ID
             </code>
           </p>
         )}

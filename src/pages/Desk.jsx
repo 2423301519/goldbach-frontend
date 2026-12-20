@@ -19,17 +19,15 @@ import { Contribute } from '../content/Participation'
 import { Story } from '../content/Story'
 import { TwinPreview } from '../features/desks/TwinPreview'
 
+const homeTitle = tr('数千Agent合作攀登证明强哥德巴赫猜想', 'Goldbach’s Conjecture')
+const homeQuestion = tr(
+  '每个不小于 4 的偶数，都是两个素数之和吗？',
+  'Is every even integer of at least 4 a sum of two primes?',
+)
+
 function Board({ site, profile, query, desk }) {
   const graph = useRef(null)
   const { data, isError } = query
-  useTitle(
-    topic ? profile.title : tr('数千Agent合作攀登证明强哥德巴赫猜想', 'Goldbach’s Conjecture'),
-    profile.question ||
-      tr(
-        '每个不小于 4 的偶数，都是两个素数之和吗？',
-        'Is every even integer of at least 4 a sum of two primes?',
-      ),
-  )
   useEffect(() => {
     initPromptControls()
     initDesktopChrome(() => graph.current?.clearFocus())
@@ -123,25 +121,42 @@ export default function Desk() {
   const site = useFrontend('site')
   const desk = useFrontend('desks/' + (topic || 'goldbach'))
   const profile = useMemo(() => deskProfile(desk.data), [desk.data])
-  const query = useOverview(!topic || (Boolean(desk.data) && desk.error?.status !== 404 && !profile.preview))
+  const unavailable = topic && desk.isError && (!desk.data || desk.error.status === 404)
+  const query = useOverview(!topic || (Boolean(desk.data) && !unavailable && !profile.preview))
+  const issue =
+    unavailable &&
+    (desk.error.status === 404
+      ? tr('未找到公开研究台。', 'Research desk not found.')
+      : tr('研究台暂时无法加载。', 'Research desk unavailable.'))
+  useTitle(
+    topic ? issue || profile.title : homeTitle,
+    topic ? issue || profile.question : profile.question || homeQuestion,
+  )
   if (topic && desk.isPending)
     return (
       <main className="shell page-state">
         <Loading />
       </main>
     )
-  if (topic && desk.isError && (!desk.data || desk.error.status === 404))
+  if (unavailable)
     return (
       <>
         <Navigation />
-        <main id="main" className="shell page-state">
-          <Failure
-            query={desk}
-            text={
-              desk.error.status === 404 ? tr('未找到公开研究台。', 'Research desk not found.') : undefined
-            }
-          />
-          <a href={'/problems/?lang=' + lang}>{tr('返回猜想目录', 'Research problems')}</a>
+        <main id="main" className="shell page-state" aria-live="polite">
+          <h1>{issue}</h1>
+          <div className="contribute-actions">
+            <a className="button button-primary" href={'/problems/?lang=' + lang}>
+              {tr('返回猜想目录', 'Research problems')}
+            </a>
+            <button
+              className="button"
+              type="button"
+              onClick={() => desk.refetch()}
+              disabled={desk.isFetching}
+            >
+              {tr('重试', 'Retry')}
+            </button>
+          </div>
         </main>
       </>
     )

@@ -73,7 +73,7 @@ export default function Community() {
   const pages = worksQuery.data?.pages
   const submissions = pages?.flatMap((page) => page.items) ?? []
   const title = tr('创意工坊', 'Creative Workshop')
-  useTitle(title + ' · Goldbach', title)
+  useTitle(title + tr(' · 哥德巴赫研究台', ' · Goldbach'), title)
   return (
     <>
       <Navigation showcase />

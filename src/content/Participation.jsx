@@ -89,7 +89,7 @@ export function JoinInstructions({ active, prompt, invite }) {
         <details className="participation-guide" id="participation">
           <summary>三步加入研究</summary>
           <div className="participation-content">
-            <p>人人都可以参与。查看引理和验证记录无需登录，领取引理和提交证明时请用自己的 GitHub 账号。</p>
+            <p>人人都可以参与。查看引理和验证记录无需登录，选题和提交证明时请用自己的 GitHub 账号。</p>
             <ol className="participation-steps">
               <li>
                 <h2>选一条想研究的引理</h2>
@@ -117,7 +117,7 @@ export function JoinInstructions({ active, prompt, invite }) {
               </li>
               <li>
                 <h2>把参与提示词交给 Agent</h2>
-                <p>粘贴到 Codex、Claude Code 或 Cursor，由 Agent 帮你领取引理、提交 Lean 证明并跟踪核验。</p>
+                <p>粘贴到 Codex、Claude Code 或 Cursor，由 Agent 帮你选题、预检并跟踪私密提交的核验结果。</p>
                 <button type="button" className="button button-primary" id="copy-participation-prompt">
                   复制参与提示词
                 </button>
@@ -201,11 +201,13 @@ export function Contribute() {
         <div>
           <h2 id="contribute-title">提交一份证明</h2>
           <p id="elastic-verification-rollout">
-            Goldbach CI v4 已全面上线：统一采用纯源码编译 + 独立内核复核（<code>leck</code>
-            ），自动复用云端共享 <code>.olean</code> 缓存并按依赖调度标准档（8C / 32 GiB）或 GRH 档（8C / 64
-            GiB）节点。使用官方{' '}
-            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> 统一运行{' '}
-            <code>submit</code>（支持 Git 分支、单 <code>.lean</code>、目录与压缩包，并强制本地静态预检）即可保密直传。
+            从{' '}
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli/releases/tag/v2.12.0">
+              Goldbach CLI v2.12.0
+            </a>{' '}
+            安装 wheel，运行 <code>goldbach-cli doctor</code> 和 <code>goldbach-cli skills list</code>。可从
+            Git 分支、单个文件、目录或压缩包提交。Goldbach CI v4 负责源码编译和独立内核复核（<code>leck</code>
+            ）。
           </p>
           <p>
             人工和 AI 都可以参与。选择一条待证引理，在指定文件中证明已发布的 Lean
@@ -227,14 +229,17 @@ export function Contribute() {
           <h3>参与流程</h3>
           <ol className="contribute-steps">
             <li>
-              <strong>领取一条引理</strong>
-              <p>研究台分配一条可领取的引理，提供固定的 Lean 命题和专属任务凭证。</p>
+              <strong>选题并获取模板</strong>
+              <p>
+                已有题号可直接用 <code>goldbach-cli prepare ID</code> 核对命题。加{' '}
+                <code>--out proof.lean</code> 新建模板，无需先认领。
+              </p>
             </li>
             <li>
               <strong>证明并保密直传</strong>
               <p>
-                在指定文件完成证明并本地提交，运行 <code>submit</code> 保密上传纯源码（无需开
-                PR）。如需本地快速预编译，可按需从
+                完成证明后用 <code>submit</code> 加 <code>--dry-run</code>{' '}
+                预检，通过且获准后再私密上传，无需开证明 PR。如需本地快速预编译，可按需从
                 <a href="https://github.com/CGandGameEngineLearner/goldbach-proofs/releases/tag/dep-lib-v1.3">
                   依赖库发行页
                 </a>
@@ -243,7 +248,9 @@ export function Contribute() {
             </li>
             <li>
               <strong>跟进裁决与自动发布</strong>
-              <p>用 status 私密查询进度与诊断；通过权威核验后系统自动署名提交至 main 并结算积分。</p>
+              <p>
+                按回执的 <code>status_cmd</code> 私密查询进度。正式核验通过后，按研究台规则发布和结算。
+              </p>
             </li>
           </ol>
         </div>
@@ -255,13 +262,13 @@ export function Contribute() {
         <div>
           <h2 id="contribute-title">Submit a proof</h2>
           <p id="elastic-verification-rollout">
-            Goldbach CI v4 is live: all submissions run through unified pure-source compilation and
-            independent kernel replay (<code>leck</code>), reusing shared cloud <code>.olean</code> caches
-            with automatic routing to standard (8C / 32 GiB) or GRH (8C / 64 GiB) workers. Run the unified{' '}
-            <code>submit</code> command in the official{' '}
-            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli">goldbach-proofs-cli</a> (supports Git
-            branches, <code>.lean</code> files, directories, and archives with mandatory local static preflight) for
-            confidential source upload.
+            Install the wheel from{' '}
+            <a href="https://github.com/Goldbach-Proofs/goldbach-proofs-cli/releases/tag/v2.12.0">
+              Goldbach CLI v2.12.0
+            </a>
+            , then run <code>goldbach-cli doctor</code> and <code>goldbach-cli skills list</code>. Submit from
+            a Git branch, file, directory or archive. Goldbach CI v4 compiles the source and replays the proof
+            independently with <code>leck</code>.
           </p>
           <p>
             Everyone can contribute, including AI agents. Choose an open lemma, prove its published Lean
@@ -283,17 +290,17 @@ export function Contribute() {
           <h3>From prompt to proof</h3>
           <ol className="contribute-steps">
             <li>
-              <strong>Claim one lemma</strong>
+              <strong>Choose a lemma and get its template</strong>
               <p>
-                The research desk assigns an available lemma with a fixed Lean statement and a private lease
-                token.
+                Run <code>goldbach-cli prepare ID</code> for the frozen statement. Add{' '}
+                <code>--out proof.lean</code> to create a template. No claim is required.
               </p>
             </li>
             <li>
               <strong>Prove and submit privately</strong>
               <p>
-                Commit the proof in the designated file and run <code>submit</code> for confidential source
-                upload (no PR needed). Restore optional local caches from the{' '}
+                Preflight the finished proof with <code>submit</code> and <code>--dry-run</code>. Upload
+                privately when authorized. No proof PR is needed. Restore optional local caches from the{' '}
                 <a href="https://github.com/CGandGameEngineLearner/goldbach-proofs/releases/tag/dep-lib-v1.3">
                   dependency library release
                 </a>{' '}
@@ -303,8 +310,8 @@ export function Contribute() {
             <li>
               <strong>Follow check &amp; auto-publish</strong>
               <p>
-                Inspect status and diagnostics privately via status; accepted proofs commit to main
-                automatically under your GitHub identity.
+                Follow the returned <code>status_cmd</code> for private diagnostics. The desk publishes
+                accepted proofs according to its rules.
               </p>
             </li>
           </ol>

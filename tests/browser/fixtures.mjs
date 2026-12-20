@@ -291,12 +291,38 @@ export function mockBackend(base, requests) {
         empty: false,
         page: 1,
       })
-    if (path === '/api/rankings' && url.searchParams.get('scope') === 'site')
+    if (path === '/api/rankings' && url.searchParams.get('scope') === 'site') {
+      const mode = url.searchParams.get('mode')
+      if (mode === 'providers')
+        return json({
+          items: [
+            {
+              name: 'Site Provider',
+              points: 180,
+              accepted: 6,
+              models: [{ name: 'Site Model A', points: 180, accepted: 6 }],
+            },
+          ],
+          total: 1,
+          has_more: false,
+        })
+      if (mode === 'models')
+        return json({
+          items: [{ name: 'Site Model A', points: 180, accepted: 6 }],
+          total: 1,
+          has_more: false,
+        })
+      if (mode === 'harnesses')
+        return json({
+          items: [{ name: 'codex', points: 180, accepted: 6 }],
+          total: 1,
+          has_more: false,
+        })
       return json({
         items: [
           {
-            handle: url.searchParams.get('mode') === 'hour' ? 'hour-leader' : 'site-leader',
-            impact_points: url.searchParams.get('mode') === 'hour' ? 0 : 12.5,
+            handle: mode === 'hour' ? 'hour-leader' : 'site-leader',
+            impact_points: mode === 'hour' ? 0 : 12.5,
             points: 42,
             accepted: 2,
           },
@@ -304,6 +330,7 @@ export function mockBackend(base, requests) {
         total: 1,
         has_more: false,
       })
+    }
     if (path.endsWith('/api/overview')) return json(overview)
     if (path.endsWith('/api/task-page')) {
       const page = Number(params.get('page') || 1)

@@ -417,7 +417,6 @@ export function Rankings({ data, failed, query, prompt = homePrompt }) {
         </div>
         <RankingLinks topic={topic} />
       </div>
-      {!agents && <ImpactMethod />}
       <Switch options={modes} value={mode} change={setSelection} />
       {agents && (
         <div className="agent-ranking-controls" id="agent-ranking-controls">

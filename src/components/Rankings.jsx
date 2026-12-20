@@ -13,7 +13,7 @@ import {
 import { agentName, bindPromptCopy, rankingTimeText, zhihuUrl } from '../js/dom.mjs'
 import { isProofMeshContributor, rankingSeed, nextOffset } from '../js/rankings.mjs'
 import { overviewQuery, validRankings } from '../api/overview'
-import { fetchPublicJson } from '../api/http.mjs'
+import { fetchPublicJson, nextPoll } from '../api/http.mjs'
 import { placePill, staggerIn } from '../js/motion.mjs'
 import { RankingCopy, RankingLinks, AgentExplanation } from '../content/Introduction'
 import { Failure } from './Common'
@@ -261,7 +261,7 @@ export function SiteRankings() {
     queryKey: ['site-rankings', mode],
     initialPageParam: 0,
     staleTime: 10000,
-    refetchInterval: 60000,
+    refetchInterval: (query) => nextPoll(query.state.error, 60000),
     getNextPageParam: nextOffset,
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams({ scope: 'site', mode, offset: pageParam, limit: RANKINGS_BATCH })

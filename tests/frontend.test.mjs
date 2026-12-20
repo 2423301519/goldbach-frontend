@@ -5,8 +5,9 @@ import { branchPaths, chainOf, layoutNetwork, routeDepths } from '../src/js/rout
 import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
 import { currentDeskPrompt, homePrompt, sitePrompt, strings } from '../src/js/config.mjs'
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { taskQuery, taskPageQuery, mapQueries, invalidateTasks } from '../src/api/tasks.mjs'
+import { ApiError, fetchPublicJson, nextPoll, retryPublicRead } from '../src/api/http.mjs'
 import { feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
 
 test('desk links preserve the requested lemma, language and graph state', () => {
@@ -184,6 +185,41 @@ test('public prompts carry the full heartbeat, local check and private submissio
   ])
     assert.ok(text.includes(keyword), keyword)
   assert.doesNotMatch(text, /undefined|\{(?:gap|flag|slug|site)\}/)
+})
+
+test('retired public reads stop retrying and rate limits pause polling across filters', async (t) => {
+  const client = new QueryClient()
+  t.after(() => client.clear())
+  let now = 1800000000000
+  t.mock.method(Date, 'now', () => now)
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    if (calls <= 2) return new Response('', { status: 410 })
+    if (calls === 3) return new Response('', { status: 429, headers: { 'Retry-After': '180' } })
+    return Response.json({ ok: true })
+  })
+  await assert.rejects(client.fetchQuery(taskQuery('removed')), { status: 410 })
+  await assert.rejects(client.fetchQuery(taskPageQuery({ page: 1 })), { status: 410 })
+  const observer = new QueryObserver(client, taskQuery('removed'))
+  const unsubscribe = observer.subscribe(() => {})
+  await invalidateTasks(client)
+  unsubscribe()
+  assert.equal(calls, 2)
+  assert.equal(nextPoll(new ApiError(410, null, ''), 60000), false)
+  assert.equal(retryPublicRead(0, new ApiError(503, null, '')), true)
+  assert.equal(retryPublicRead(1, new ApiError(503, null, '')), false)
+  assert.equal(retryPublicRead(0, new ApiError(429, null, '')), false)
+  await assert.rejects(fetchPublicJson('api/fixture?filter=one'), (err) => nextPoll(err, 60000) === 180000)
+  now += 1000
+  await assert.rejects(fetchPublicJson('/api/fixture?filter=two'), { status: 429 })
+  assert.equal(calls, 3)
+  await fetchPublicJson('api/another')
+  now += 179000
+  await fetchPublicJson('api/fixture?filter=two')
+  assert.equal(calls, 5)
+  const dated = new ApiError(429, {}, '', new Date(now + 130000).toUTCString())
+  assert.equal(nextPoll(dated, 60000), 130000)
 })
 
 test('task detail deduplicates in-flight requests, invalidates and retries errors', async (t) => {

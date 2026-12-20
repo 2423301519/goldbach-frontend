@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { fetchPublicJson } from './http.mjs'
+import { allowAutoRead, fetchPublicJson, nextPoll } from './http.mjs'
 import { mergeOverview } from '../js/overview.mjs'
 import { lang, topic, OVERVIEW_MIN_INTERVAL } from '../js/config.mjs'
 
@@ -38,8 +38,8 @@ export function overviewQuery(client: QueryClient) {
       const next = await fetchPublicJson('api/overview?' + params, signal)
       return mergeOverview(previous, next)
     },
-    refetchInterval: 120000,
+    refetchInterval: (query) => nextPoll(query.state.error, 120000),
     staleTime: OVERVIEW_MIN_INTERVAL,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: allowAutoRead,
   })
 }

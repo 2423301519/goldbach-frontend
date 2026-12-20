@@ -233,7 +233,7 @@ function LabelSettingsDialog({
           <span>变更备注（选填）</span>
           <input maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="记录本次阈值调整原因" />
         </label>
-        {error && <div className="err">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" onClick={onClose}>取消</button>
           <button type="submit" className="primary" disabled={busy}>{busy ? '保存中…' : '保存配置'}</button>
@@ -281,7 +281,7 @@ function DeleteRatingDialog({
           <span>删除原因（写入审计日志）</span>
           <input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="如：恶意刷分 / 测试脏数据" />
         </label>
-        {error && <div className="err">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" onClick={onClose}>取消</button>
           <button type="submit" className="danger" disabled={busy}>{busy ? '处理中…' : '确认删除'}</button>
@@ -402,7 +402,7 @@ export default function Ratings() {
           <div className="padded stack">
             <Fields items={[
               ['有效评价总数', `${num(data.stats.total_active)} 条（人类 ${num(data.stats.human_active)} · AI ${num(data.stats.ai_active)}）`],
-              ['已获评价题目 / 均分', `${num(data.stats.rated_tasks)} 题 · 综合均分 ${data.stats.avg_stars !== null ? data.stats.avg_stars.toFixed(2) + ' ★' : '—'}`],
+              ['已获评价题目 / 均分', `${num(data.stats.rated_tasks)} 题 · 综合均分 ${data.stats.avg_stars != null ? data.stats.avg_stars.toFixed(2) + ' ★' : '—'}`],
               ['含非公开反馈', `${num(data.stats.with_feedback)} 条（上限 100 字，公开看板不可见）`],
               ['来源渠道分布', channelSummary || '暂无'],
               ['当前标签规则', `好评如潮 ≥ ${data.label_settings.positive_min_avg} · 差评如潮 ≤ ${data.label_settings.negative_max_avg} · 褒贬不一 < ${data.label_settings.mixed_below_avg}${data.label_settings.mixed_on_polarized ? ' 或好差评并存' : ''}`],
@@ -579,7 +579,7 @@ export default function Ratings() {
             </table>
           </div>
         )}
-        {data && data.total > pageSize && (
+        {data && (offset > 0 || data.total > pageSize) && (
           <Pager offset={offset} limit={pageSize} total={data.total} setOffset={setOffset} />
         )}
       </section>
@@ -596,7 +596,13 @@ export default function Ratings() {
         <DeleteRatingDialog
           entry={deleting}
           onClose={() => setDeleting(null)}
-          onDeleted={query.reload}
+          onDeleted={() => {
+            if (!includeDeleted && offset > 0 && data && data.entries.length <= 1) {
+              setOffset(Math.max(0, offset - pageSize))
+            } else {
+              query.reload()
+            }
+          }}
         />
       )}
     </div>

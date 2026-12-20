@@ -93,11 +93,12 @@ function Exponent({ record, baseline }) {
             'For infinitely many n, a prime p divides n² + 1 with p > nᵅ. At α = 2 this forces p = n² + 1.',
           )}
         </p>
-        {reference && (
-          <a href={safeLink(reference.url || reference.source_url)}>
-            {tr('外部基线证书', 'External baseline certificate')} · {reference.exponent}
-          </a>
-        )}
+        {reference &&
+          (() => {
+            const refHref = safeLink(reference.url || reference.source_url)
+            const refLabel = `${tr('外部基线证书', 'External baseline certificate')} · ${reference.exponent}`
+            return refHref ? <a href={refHref}>{refLabel}</a> : <span>{refLabel}</span>
+          })()}
       </div>
       <a id="lpf-news-open" href={article}>
         {tr('最新成果', 'Research news')} · 1.323
@@ -250,12 +251,15 @@ export function Overview({ query, site, profile }) {
                   : tr('研究路线', 'Research roadmap')}
               </h2>
               <Formula as="p">{profile.background || summary}</Formula>
-              {profile.materials?.map((item, i) => (
-                <span key={i}>
-                  {i > 0 && ' · '}
-                  <a href={safeLink(item.url)}>{item.label}</a>
-                </span>
-              ))}
+              {profile.materials?.map((item, i) => {
+                const materialHref = safeLink(item.url)
+                return (
+                  <span key={i}>
+                    {i > 0 && ' · '}
+                    {materialHref ? <a href={materialHref}>{item.label}</a> : item.label}
+                  </span>
+                )
+              })}
             </aside>
           ) : (
             <StoryLink />

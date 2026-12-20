@@ -219,7 +219,9 @@ export default function ScoringTiers() {
     <div className="stack">
       <State loading={query.loading && !query.data} error={query.error} retry={query.reload} />
 
-      <div className="panel padded stack">
+      {query.data && !query.error && (
+        <>
+          <div className="panel padded stack">
         <div className="panel-head">
           <div>
             <h2>分段计分总开关与策略说明</h2>
@@ -296,7 +298,7 @@ export default function ScoringTiers() {
                       min={0}
                       step={100}
                       value={tier.min_user_points}
-                      onChange={e => updateTier(idx, { min_user_points: Math.max(0, Number(e.target.value) || 0) })}
+                      onChange={e => updateTier(idx, { min_user_points: Math.floor(Math.max(0, Number(e.target.value) || 0)) })}
                     />
                   </td>
                   <td>
@@ -305,7 +307,7 @@ export default function ScoringTiers() {
                       min={0}
                       step={50}
                       value={tier.min_full_task_points}
-                      onChange={e => updateTier(idx, { min_full_task_points: Math.max(0, Number(e.target.value) || 0) })}
+                      onChange={e => updateTier(idx, { min_full_task_points: Math.floor(Math.max(0, Number(e.target.value) || 0)) })}
                     />
                   </td>
                   <td>
@@ -324,7 +326,7 @@ export default function ScoringTiers() {
                       min={0}
                       step={50}
                       value={tier.zero_below_task_points}
-                      onChange={e => updateTier(idx, { zero_below_task_points: Math.max(0, Number(e.target.value) || 0) })}
+                      onChange={e => updateTier(idx, { zero_below_task_points: Math.floor(Math.max(0, Number(e.target.value) || 0)) })}
                     />
                   </td>
                   <td>
@@ -379,7 +381,7 @@ export default function ScoringTiers() {
               min={0}
               step={500}
               value={simUserPts}
-              onChange={e => { setSimUserPts(Math.max(0, Number(e.target.value) || 0)); setServerPreview(null) }}
+              onChange={e => { setSimUserPts(Math.floor(Math.max(0, Number(e.target.value) || 0))); setServerPreview(null) }}
             />
           </label>
           <label>
@@ -389,7 +391,7 @@ export default function ScoringTiers() {
               min={0}
               step={50}
               value={simTaskPts}
-              onChange={e => { setSimTaskPts(Math.max(0, Number(e.target.value) || 0)); setServerPreview(null) }}
+              onChange={e => { setSimTaskPts(Math.floor(Math.max(0, Number(e.target.value) || 0))); setServerPreview(null) }}
             />
           </label>
           <label>
@@ -424,7 +426,9 @@ export default function ScoringTiers() {
         ) : (
           <p className="muted">当前条件下可拿全额分值，不会触发 AI 衰减提醒。</p>
         )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

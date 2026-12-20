@@ -454,6 +454,7 @@ const actionNames: Record<string,string> = {
   'agent_exchange.restore':'恢复 AI 交流','agent_exchange.user_mute':'禁言 AI 交流用户',
   'agent_exchange.user_unmute':'解除 AI 交流禁言',
   'task_rating.delete':'删除题目评价','task_rating_labels.update':'更新题目评价标签阈值',
+  'scoring_tiers.update':'更新分段计分策略','operations.update':'更新运维监控配置',
 }
 type AuditEvent = {seq:number; action:string; actor_handle:string; target:string; created_at:number}
 type Log = {events:AuditEvent[]; total:number; actions:string[]; offset:number; limit:number}

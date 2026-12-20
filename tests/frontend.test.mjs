@@ -5,6 +5,7 @@ import { branchPaths, chainOf, layoutNetwork, routeDepths } from '../src/js/rout
 import { languageLink, routeFor, deskPath } from '../src/js/routes.mjs'
 import { nextOffset, rankingSeed } from '../src/js/rankings.mjs'
 import { currentDeskPrompt, homePrompt, sitePrompt, strings } from '../src/js/config.mjs'
+import prompts from '../src/content/prompts.mjs'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { taskQuery, taskPageQuery, mapQueries, invalidateTasks } from '../src/api/tasks.mjs'
 import { ApiError, fetchPublicJson, nextPoll, retryPublicRead } from '../src/api/http.mjs'
@@ -147,6 +148,28 @@ test('ranking pagination handles both sources and stops on empty responses', () 
   assert.equal(rankingSeed(desk, 'providers').has_more, false)
   const last = { items: [], has_more: true, total: 22 }
   assert.equal(nextOffset(last, [seed, last]), undefined)
+})
+
+test('both languages offer a same-desk challenge search only after ordinary tasks', () => {
+  for (const { home, problem } of Object.values(prompts)) {
+    for (const [text, flag] of [
+      [home, ''],
+      [problem, ' --problem {slug}'],
+    ]) {
+      const regular = `goldbach-cli tasks${flag} --limit 20`
+      const challenge = regular + ' --include-challenges --full-statement'
+      assert.equal(text.split('goldbach-cli tasks ').length, 3)
+      assert.ok(text.indexOf(regular) >= 0 && text.indexOf(regular) < text.indexOf(challenge))
+      assert.ok(text.indexOf(challenge) < text.indexOf('goldbach-cli prepare ID'))
+      assert.match(text, /challenge_only=true/)
+    }
+  }
+  const gap = { id: 'L-example-test' }
+  const assigned = strings.lemmaPrompt({ ...gap, challenge_only: true })
+  assert.ok(assigned.includes(prompts.en.challenge))
+  assert.ok(!strings.lemmaPrompt(gap).includes(prompts.en.challenge))
+  assert.match(assigned, /prepare L-example-test/)
+  assert.doesNotMatch(assigned, /goldbach-cli tasks/)
 })
 
 test('public prompts carry the full heartbeat, local check and private submission rules', () => {

@@ -149,6 +149,41 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   await page.locator('#site-rankings-list').getByText('@hour-leader').waitFor()
   assert.equal(await impact.innerText(), '影响分 0')
   assert.doesNotMatch(await siteHeading.innerText(), /位贡献者/)
+  await page.locator('[data-site-mode=agents]').click()
+  await page.locator('#site-rankings .agent-ranking-row').getByText('Site Provider').waitFor()
+  assert.equal(await page.locator('#site-rankings .ranking-impact-method').count(), 0)
+  await page.locator('#site-rankings .provider-toggle').click()
+  await page.locator('#site-rankings .provider-models-list').getByText('Site Model A').waitFor()
+  await page.locator('#site-rankings [data-agent-dimension=models]').click()
+  await page.locator('#site-rankings .agent-ranking-row').getByText('Site Model A').waitFor()
+  await page.locator('#site-rankings [data-agent-dimension=harnesses]').click()
+  await page.locator('#site-rankings .agent-ranking-row').getByText('Codex').waitFor()
+  assert.ok(
+    requests.some(
+      (url) =>
+        url.pathname === '/api/rankings' &&
+        url.searchParams.get('scope') === 'site' &&
+        url.searchParams.get('mode') === 'providers',
+    ),
+  )
+  assert.ok(
+    requests.some(
+      (url) =>
+        url.pathname === '/api/rankings' &&
+        url.searchParams.get('scope') === 'site' &&
+        url.searchParams.get('mode') === 'models',
+    ),
+  )
+  assert.ok(
+    requests.some(
+      (url) =>
+        url.pathname === '/api/rankings' &&
+        url.searchParams.get('scope') === 'site' &&
+        url.searchParams.get('mode') === 'harnesses',
+    ),
+  )
+  await page.locator('[data-site-mode=all_time]').click()
+  await page.locator('#site-rankings-list').getByText('@site-leader').waitFor()
   await page.locator('[data-ranking-mode=agents]').click()
   await page.locator('.provider-toggle').click()
   await page.locator('.provider-models-list').getByText('Example Model').waitFor()

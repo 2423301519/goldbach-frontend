@@ -23,6 +23,11 @@ const modes = {
   all_time: tr('累计', 'All time'),
   agents: tr('模型贡献榜', 'Model contributions'),
 }
+const siteModes = {
+  hour: modes.hour,
+  all_time: modes.all_time,
+  agents: tr('全站模型榜', 'Site-wide models'),
+}
 const dimensions = {
   providers: tr('模型厂商', 'Model providers'),
   models: tr('具体模型', 'Models'),
@@ -257,45 +262,84 @@ function Feed({ mode, seed, agents, revision }) {
 
 export function SiteRankings() {
   const [mode, setMode] = useState('all_time')
+  const [dimension, setDimension] = useState('providers')
+  const agents = mode === 'agents'
+  const key = agents ? dimension : mode
   const query = useInfiniteQuery({
-    queryKey: ['site-rankings', mode],
+    queryKey: ['site-rankings', key],
     initialPageParam: 0,
     staleTime: 10000,
     refetchInterval: (query) => nextPoll(query.state.error, 60000),
     getNextPageParam: nextOffset,
     queryFn: async ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ scope: 'site', mode, offset: pageParam, limit: RANKINGS_BATCH })
+      const params = new URLSearchParams({
+        scope: 'site',
+        mode: key,
+        offset: pageParam,
+        limit: RANKINGS_BATCH,
+      })
       const page = await fetchPublicJson('/api/rankings?' + params, signal)
       if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
         throw new Error('Invalid site ranking page')
       return page
     },
   })
+  const feed = query.data ? (
+    <RankingList
+      key={key}
+      site
+      agents={agents}
+      mode={key}
+      query={query}
+      fetchNextPage={query.fetchNextPage}
+    />
+  ) : query.isError ? (
+    <Failure text={strings.rankingsUnavailable} query={query} />
+  ) : (
+    <p role="status">
+      {agents
+        ? tr('正在载入全站模型贡献…', 'Loading site-wide model contributions…')
+        : tr('正在载入全站贡献…', 'Loading site-wide contributions…')}
+    </p>
+  )
   return (
     <section className="rankings" id="site-rankings" aria-labelledby="site-rankings-title">
       <div className="rankings-heading">
         <div>
           <h2 id="site-rankings-title">{tr('全站贡献榜', 'Site-wide leaderboard')}</h2>
           <p>
-            {tr(
-              '按同一 GitHub 账号在所有研究台获得的贡献积分合计排名，兑换不影响排名。',
-              'Ranked by points earned across all research desks on the same GitHub account. Redeeming points does not affect your rank.',
-            )}
+            {agents
+              ? tr(
+                  '按各模型与工具在所有研究台获得的累计贡献积分合计排名。',
+                  'Ranked by total contribution points earned by each model and tool across all research desks.',
+                )
+              : tr(
+                  '按同一 GitHub 账号在所有研究台获得的贡献积分合计排名，兑换不影响排名。',
+                  'Ranked by points earned across all research desks on the same GitHub account. Redeeming points does not affect your rank.',
+                )}
           </p>
           <a className="button button-primary more-problems" href={problemsUrl}>
             {tr('查看更多数学猜想', 'Explore more conjectures')} <span aria-hidden="true">→</span>
           </a>
         </div>
       </div>
-      <ImpactMethod />
-      <Switch options={{ hour: modes.hour, all_time: modes.all_time }} value={mode} change={setMode} site />
+      {!agents && <ImpactMethod />}
+      <Switch options={siteModes} value={mode} change={setMode} site />
+      {agents && (
+        <div className="agent-ranking-controls">
+          <AgentExplanation />
+        </div>
+      )}
       <div className="rankings-stage">
-        {query.data ? (
-          <RankingList key={mode} site mode={mode} query={query} fetchNextPage={query.fetchNextPage} />
-        ) : query.isError ? (
-          <Failure text={strings.rankingsUnavailable} query={query} />
+        {agents ? (
+          <div className="agent-ranking-columns">
+            <div className="agent-ranking-views">
+              <Switch options={dimensions} value={dimension} change={setDimension} dimension />
+            </div>
+            {feed}
+          </div>
         ) : (
-          <p role="status">{tr('正在载入全站贡献…', 'Loading site-wide contributions…')}</p>
+          feed
         )}
       </div>
     </section>

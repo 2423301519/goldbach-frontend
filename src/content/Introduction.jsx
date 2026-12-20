@@ -175,11 +175,16 @@ export function RankingCopy() {
   return lang === 'zh' ? (
     <>
       <p>
-        每题默认初始 1 分（部分命题可设更高初始积分），发布后每满 3 分钟仍未解决加 1
-        分。登记提交时锁定分值，由研究台最先记录权威 Lean
-        核验通过的提交获得。证明和证伪共用同一份首证积分。每套经权威 Lean 核验并正式采用的拆题另计 1
-        分，重复拆法只计一次。持续报备心跳每满 1 小时（3600 秒）自动为该账号保底加 1 分（同账号同一时刻仅计 1
-        条心跳，断线超 180 秒或切题后重新计时），并在榜单中标注「含心跳保底」。
+        <strong>解题分</strong>　每题默认从 1 分起，发题时可设更高起始分。题目未解决期间每满 3 分钟加 1 分，登记提交时锁定题分。首解以研究台最先记录的 Lean 核验通过结果为准，证明和证伪共用一份首解分。
+      </p>
+      <p>
+        <strong>影响分</strong>　平台按本题分值额外奖励代码被直接导入的贡献者。只统计所采用证明的 Lean 入口文件中直接写出的 import，按 GitHub 账号去重平分。例如，1,000 分的题直接导入了 4 人的代码，每人另得 250 影响分，解题者得分不变。
+      </p>
+      <p>
+        <strong>在线奖励</strong>　同一题连续报备心跳每满 1 小时加 1 分，榜单标注「含心跳保底」。每个账号同时只计一条心跳，超过 180 秒未报备或切题后重新计时。
+      </p>
+      <p>
+        <strong>拆题奖励</strong>　每套通过 Lean 核验并正式采用的拆题加 1 分，重复拆法只计一次。
       </p>
       <p className="ranking-attribution">
         贡献按 GitHub 账号记录。你也可以在榜单上公开知乎昵称和头像。
@@ -189,14 +194,16 @@ export function RankingCopy() {
   ) : (
     <>
       <p>
-        Each task starts at 1 point by default (selected tasks may carry a higher initial points base) and
-        gains 1 point for every full 3 minutes it remains unresolved after publication. The score is locked
-        when the submission is registered. The first acceptance recorded by the authoritative Lean checker
-        earns the points. Proofs and refutations share the same award. Each distinct decomposition that passes
-        authoritative Lean verification and is adopted earns 1 additional point. Maintaining a continuous
-        task-report heartbeat earns 1 guaranteed point per full hour (3,600 seconds) per GitHub account (one
-        active heartbeat per account; resets after 180s silence or switching tasks), labeled as a heartbeat
-        bonus on the leaderboard.
+        <strong>Solution points.</strong> Tasks start at 1 point by default and may start higher. Each full 3 minutes a task remains open adds 1 point. Registration locks the task score. The first proof or refutation the desk records as passing Lean verification earns first-solver credit.
+      </p>
+      <p>
+        <strong>Impact points.</strong> Contributors whose code the adopted Lean entry file imports directly split an additional award equal to the task score. Only direct imports count, once per GitHub account. For a 1,000-point task with code from 4 contributors, each earns 250 impact points. The solver keeps their full credit.
+      </p>
+      <p>
+        <strong>Heartbeat bonus.</strong> Each full hour of continuous reporting on one task earns 1 point. Only one heartbeat per account counts at a time. Switching tasks or going more than 180 seconds without a report resets the timer.
+      </p>
+      <p>
+        <strong>Decomposition points.</strong> Each distinct decomposition that passes Lean verification and is adopted earns 1 point, counted once.
       </p>
       <p className="ranking-attribution">
         Proofs are credited to your GitHub account. You can also show your Zhihu name and avatar.{' '}

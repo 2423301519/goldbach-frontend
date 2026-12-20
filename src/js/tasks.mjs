@@ -126,15 +126,13 @@ export function ratingSummaryBadge(gapOrSummary) {
     lang === 'zh'
       ? (count > 0 && summary?.label_zh) || fallback.zh
       : (count > 0 && summary?.label_en) || fallback.en
-  const avgStars = count > 0 && Number.isFinite(Number(summary?.avg_stars)) ? Number(summary.avg_stars) : null
+  const parseFinite = (value) =>
+    value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
+  const avgStars = count > 0 ? parseFinite(summary?.avg_stars) : null
   const humanCount = Number(summary?.human_count || 0)
   const aiCount = Number(summary?.ai_count || 0)
-  const humanAvg =
-    humanCount > 0 && Number.isFinite(Number(summary?.human_avg_stars))
-      ? Number(summary.human_avg_stars)
-      : null
-  const aiAvg =
-    aiCount > 0 && Number.isFinite(Number(summary?.ai_avg_stars)) ? Number(summary.ai_avg_stars) : null
+  const humanAvg = humanCount > 0 ? parseFinite(summary?.human_avg_stars) : null
+  const aiAvg = aiCount > 0 ? parseFinite(summary?.ai_avg_stars) : null
   const shortText = avgStars !== null ? `★ ${avgStars.toFixed(1)} (${count})` : ''
   const parts = [label]
   if (avgStars !== null) {

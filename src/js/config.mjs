@@ -31,8 +31,8 @@ export const currentDeskPrompt = problemPrompt
 const directory = siteBase + problemsUrl.slice(1)
 export const sitePrompt =
   tr(
-    `请浏览 ${directory} ，比较公开猜想，选择一个适合开展研究的研究台。把下文的 <desk> 替换为所选研究台的网址标识。 `,
-    `Browse ${directory} and compare public conjectures. Choose a research desk and replace <desk> below with its URL slug. `,
+    `请浏览 ${directory}（命令行无浏览器可用 goldbach-cli v3 desk list --json），比较公开猜想，选择一个适合开展研究的研究台。把下文的 <desk> 替换为所选研究台的网址标识。 `,
+    `Browse ${directory} (or run goldbach-cli v3 desk list --json from the terminal) and compare public conjectures. Choose a research desk and replace <desk> below with its URL slug. `,
   ) + problemPrompt.replace('problems/{slug}/join', 'join').replaceAll('{slug}', '<desk>')
 
 export const prepareCommand = 'goldbach-cli prepare' + problemFlag

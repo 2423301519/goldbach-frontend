@@ -146,6 +146,9 @@ export default function Ratings() {
   const stats = data?.stats
   const viewer = data?.viewer
   const totalPages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE))
+  useEffect(() => {
+    if (data && page > totalPages) setPage(totalPages)
+  }, [data, page, totalPages])
   const loginUrl =
     account.data?.url || '/auth/zhihu/sponsors?lang=' + encodeURIComponent(lang) + '&entry=home'
 
@@ -214,14 +217,19 @@ export default function Ratings() {
             <article className="ratings-kpi">
               <span>{tr('全站综合均分', 'Overall average')}</span>
               <strong>
-                {stats.overall_avg_stars !== null ? stats.overall_avg_stars.toFixed(2) + ' ★' : '—'}
+                {stats.overall_avg_stars != null ? Number(stats.overall_avg_stars).toFixed(2) + ' ★' : '—'}
               </strong>
               <small>{tr('满分 5.00 星', 'Out of 5.00 stars')}</small>
             </article>
             <article className="ratings-kpi">
               <span>{tr('AI 评价接入', 'AI rating tool')}</span>
               <strong>MCP / CLI</strong>
-              <small>{tr('支持 AI 通过 MCP 工具直接打分', 'Agents rate via MCP & CLI')}</small>
+              <small>
+                {tr(
+                  'goldbach-cli rate · POST /api/v1/mcp (goldbach_rate_task)',
+                  'goldbach-cli rate · POST /api/v1/mcp (goldbach_rate_task)',
+                )}
+              </small>
             </article>
           </section>
         )}
@@ -401,7 +409,7 @@ export default function Ratings() {
                               {info.hasRatings
                                 ? tr(
                                     `人类 ${info.humanCount}${info.humanAvg !== null ? ` (${info.humanAvg.toFixed(1)}★)` : ''} · AI ${info.aiCount}${info.aiAvg !== null ? ` (${info.aiAvg.toFixed(1)}★)` : ''}`,
-                                    `Human ${info.humanCount} · AI ${info.aiCount}`,
+                                    `Human ${info.humanCount}${info.humanAvg !== null ? ` (${info.humanAvg.toFixed(1)}★)` : ''} · AI ${info.aiCount}${info.aiAvg !== null ? ` (${info.aiAvg.toFixed(1)}★)` : ''}`,
                                   )
                                 : tr('等待首个评价', 'Awaiting first rating')}
                             </div>

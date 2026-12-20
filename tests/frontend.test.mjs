@@ -183,10 +183,14 @@ test('public prompts carry the full heartbeat, local check and private submissio
   for (const prompt of [homePrompt, sitePrompt, currentDeskPrompt]) {
     assert.match(prompt, /goldbach-cli doctor/)
     assert.match(prompt, /goldbach-cli skills show goldbach-cli/)
+    assert.match(prompt, /POST https:\/\/www\.goldbach\.tech\/api\/v1\/mcp/)
+    assert.match(prompt, /goldbach-cli rate \/ ratings/)
     assert.match(prompt, /--dry-run/)
     assert.match(prompt, /status_cmd/)
     assert.doesNotMatch(prompt, /tools\/goldbach\.py|goldbach_cli\.py|--no-kproof|\{(?:flag|slug|site)\}/)
   }
+  assert.match(homePrompt, /goldbach-cli v3 desk list --json/)
+  assert.match(sitePrompt, /goldbach-cli v3 desk list --json/)
   assert.match(sitePrompt, /goldbach-cli submit --gap ID --problem <desk> --dry-run/)
   assert.match(currentDeskPrompt, /goldbach-cli status --gap ID --problem goldbach --wait/)
   assert.doesNotMatch(currentDeskPrompt, /<desk>/)
@@ -286,6 +290,17 @@ test('rating summary badge and 100-char private feedback helpers normalize clean
   assert.equal(rated.key, 'overwhelmingly_positive')
   assert.equal(rated.hasRatings, true)
   assert.equal(rated.shortText, '★ 4.6 (5)')
+  const partial = ratingSummaryBadge({
+    rating_count: 1,
+    avg_stars: null,
+    human_count: 1,
+    human_avg_stars: null,
+    ai_count: 1,
+    ai_avg_stars: '',
+  })
+  assert.equal(partial.avgStars, null)
+  assert.equal(partial.humanAvg, null)
+  assert.equal(partial.aiAvg, null)
   assert.equal(normalizeFeedbackInput('  第一行\n\n第二行  '), '第一行 第二行')
   assert.equal(feedbackCharLength('字'.repeat(100)), 100)
 })

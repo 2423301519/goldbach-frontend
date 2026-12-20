@@ -37,7 +37,9 @@ export function RatingLabelChip({ summary, showScore = false, alwaysShow = false
   if (!alwaysShow && !info.hasRatings) return null
   return (
     <span className={'rating-chip rating-chip-' + info.key} title={info.title}>
-      {showScore && info.hasRatings && <span className="rating-chip-score">{info.avgStars.toFixed(1)}★</span>}
+      {showScore && info.hasRatings && info.avgStars !== null && (
+        <span className="rating-chip-score">{info.avgStars.toFixed(1)}★</span>
+      )}
       <span>{info.label}</span>
     </span>
   )
@@ -83,7 +85,7 @@ export function StarDistribution({ summary }) {
     <div className="rating-dist-box">
       <div className="rating-dist-head">
         <div className="rating-dist-score">
-          <strong>{info.hasRatings ? info.avgStars.toFixed(2) : '—'}</strong>
+          <strong>{info.hasRatings && info.avgStars !== null ? info.avgStars.toFixed(2) : '—'}</strong>
           <span>/ 5</span>
         </div>
         <div className="rating-dist-side">
@@ -150,6 +152,15 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
   const mutation = useMutation({
     mutationFn: (payload) => submitTaskRating(taskId, payload),
     onSuccess(data) {
+      client.setQueryData(['task-rating', taskId], (prev) =>
+        prev
+          ? {
+              ...prev,
+              rating_summary: data.rating_summary ?? prev.rating_summary,
+              my_rating: data.rating ?? prev.my_rating,
+            }
+          : prev,
+      )
       invalidateTasks(client, taskId)
       client.invalidateQueries({ queryKey: ['task-rating', taskId] })
       client.invalidateQueries({ queryKey: ['rating-board'] })
@@ -257,6 +268,7 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
                   onClick={() => {
                     setStars(value)
                     setNotice('')
+                    if (mutation.error) mutation.reset()
                   }}
                 >
                   <StarIcon fill={lit ? 'full' : 'empty'} />
@@ -290,6 +302,7 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
             onChange={(e) => {
               setFeedback(e.target.value)
               setNotice('')
+              if (mutation.error) mutation.reset()
             }}
           />
           <span className="rating-privacy-note">
@@ -329,7 +342,12 @@ export function TaskRatingForm({ taskId, initialSummary, initialMyRating, viewer
 
 export function TaskRatingPanel({ taskId, initialSummary, unavailable }) {
   const [open, setOpen] = useState(false)
-  const info = ratingSummaryBadge(initialSummary)
+  const [liveSummary, setLiveSummary] = useState(null)
+  useEffect(() => {
+    setLiveSummary(null)
+  }, [taskId])
+  const effectiveSummary = liveSummary || initialSummary
+  const info = ratingSummaryBadge(effectiveSummary)
   return (
     <details className="rating-detail-panel" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
@@ -337,16 +355,25 @@ export function TaskRatingPanel({ taskId, initialSummary, unavailable }) {
           {tr('题目评价（5 星打分与 100 字非公开反馈）', 'Task rating (5-star score & private feedback)')}
         </span>
         <span className="rating-detail-summary-right">
-          {info.hasRatings && (
+          {info.hasRatings && info.avgStars !== null && (
             <span className="rating-detail-avg">
               {info.avgStars.toFixed(1)}★ · {info.count}
             </span>
           )}
-          <RatingLabelChip summary={initialSummary} alwaysShow />
+          <RatingLabelChip summary={effectiveSummary} alwaysShow />
         </span>
       </summary>
       <div className="rating-detail-body">
-        {open && <TaskRatingForm unavailable={unavailable} taskId={taskId} initialSummary={initialSummary} />}
+        {open && (
+          <TaskRatingForm
+            unavailable={unavailable}
+            taskId={taskId}
+            initialSummary={effectiveSummary}
+            onRated={(res) => {
+              if (res?.rating_summary) setLiveSummary(res.rating_summary)
+            }}
+          />
+        )}
       </div>
     </details>
   )

@@ -296,6 +296,7 @@ export function mockBackend(base, requests) {
         items: [
           {
             handle: url.searchParams.get('mode') === 'hour' ? 'hour-leader' : 'site-leader',
+            impact_points: url.searchParams.get('mode') === 'hour' ? 0 : 12.5,
             points: 42,
             accepted: 2,
           },

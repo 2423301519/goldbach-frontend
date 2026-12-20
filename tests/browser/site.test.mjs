@@ -98,6 +98,34 @@ test('site and desk prompts copy distinct scopes and the leaderboard links to th
   }
 })
 
+test('task impact shows direct credits and keeps pending attribution private', async (t) => {
+  for (const settled of [true, false]) {
+    const impact = {
+      status: settled ? 'settled' : 'pending_author',
+      base_points: 1000,
+      contributor_count: settled ? 4 : 0,
+      reason: 'private diagnostic',
+      imports: [{ module: 'Research.A', handle: 'alice', status: 'eligible' }],
+    }
+    const { page } = await visit(t, '/problems/legendre/?lang=zh&lemma=' + task.id, 390, async (p) => {
+      await p.route('**/api/task?*', (route) => route.fulfill({ json: { ...task, proved: true, resolved: true } }))
+      await p.route('**/api/v1/tasks/' + task.id, (route) =>
+        route.fulfill({ json: { id: task.id, impact: { ...impact, task_id: task.id } } }),
+      )
+    })
+    const section = page.locator('#lemma-detail[open] .detail-impact')
+    await section.waitFor()
+    if (settled) {
+      assert.match(await section.innerText(), /每人另得 250 影响分/)
+      await section.locator('summary').click()
+      assert.match(await section.innerText(), /Research.A · @alice · 已计入/)
+    } else {
+      assert.match(await section.innerText(), /影响分待结算/)
+      assert.doesNotMatch(await section.textContent(), /alice|Research.A|private diagnostic|已计入/)
+    }
+  }
+})
+
 test('production build loads the bilingual desk, rankings, donation search, and log pages', async (t) => {
   const { page, requests } = await visit(t, '/?lang=zh')
   await page.locator('#stage-news-dialog[open]').waitFor()
@@ -108,16 +136,22 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   await page.locator('[data-theme-toggle]').click()
   assert.equal(await page.evaluate(() => localStorage.getItem('goldbach-theme')), 'light')
   await page.locator('#site-rankings-list').getByText('@site-leader').waitFor()
+  const impact = page.locator('#site-rankings-list .ranking-impact')
+  assert.equal(await impact.innerText(), '影响分 12.5')
+  await page.locator('#site-rankings .ranking-impact-method summary').click()
+  assert.match(await page.locator('#site-rankings .ranking-impact-method').innerText(), /250 影响分/)
   const siteHeading = page.locator('#site-rankings .rankings-heading')
   assert.doesNotMatch(await siteHeading.innerText(), /位贡献者/)
   await page.locator('[data-site-mode=hour]').click()
   await page.locator('#site-rankings-list').getByText('@hour-leader').waitFor()
+  assert.equal(await impact.innerText(), '影响分 0')
   assert.doesNotMatch(await siteHeading.innerText(), /位贡献者/)
   await page.locator('[data-ranking-mode=agents]').click()
   await page.locator('.provider-toggle').click()
   await page.locator('.provider-models-list').getByText('Example Model').waitFor()
   await page.locator('[data-ranking-mode=all_time]').click()
   assert.match(await page.locator('#rankings-list').innerText(), /心跳保底/)
+  assert.equal(await page.locator('#rankings-list .ranking-impact').innerText(), '影响分 0')
   await page.locator('[data-donations-tab=all]').click()
   await page.locator('#donations-q').fill('Example')
   await page.getByText('Example match').waitFor()

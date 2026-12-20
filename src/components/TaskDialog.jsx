@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { lang, problemFlag, repository, strings, tr } from '../js/config.mjs'
+import { lang, locale, problemFlag, repository, strings, tr } from '../js/config.mjs'
 import { invalidateTasks, taskQuery } from '../api/tasks.mjs'
+import { fetchPublicJson } from '../api/http.mjs'
 import { fetchHardFlagPermission, submitHardFlag } from '../js/api.mjs'
 import {
   canClaim,
@@ -286,6 +287,7 @@ function Detail({ gap, programs, unavailable, stale }) {
       )}
       {gap.latest && <RunLink run={gap.latest} label={strings.latestRun} />}
       <Evidence gap={gap} build={additionalProofEvidence} />
+      {(gap.impact || gap.proved || gap.refutation) && <ImpactScore gap={gap} />}
       {stale ? null : canClaim(gap) ? (
         <>
           {gap.readiness === 'awaiting_premises' && (
@@ -321,6 +323,74 @@ function Detail({ gap, programs, unavailable, stale }) {
       )}
       <TaskRatingPanel unavailable={unavailable} taskId={gap.id} initialSummary={gap.rating_summary} />
     </>
+  )
+}
+
+function ImpactScore({ gap }) {
+  const query = useQuery({
+    queryKey: ['task-impact', gap.id, gap.latest?.run_id],
+    enabled: !gap.impact,
+    staleTime: 60000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const task = await fetchPublicJson('/api/v1/tasks/' + encodeURIComponent(gap.id), signal)
+      if (task?.id !== gap.id || task.impact?.task_id !== gap.id) return null
+      const { status, base_points, contributor_count, imports } = task.impact
+      if (status !== 'settled') return { status }
+      return { status, base_points, contributor_count, imports: imports?.map(({ module, handle, status }) => ({ module, handle, status })) }
+    },
+  })
+  const impact = gap.impact ?? query.data
+  if (!impact) return null
+  const settled = impact.status === 'settled'
+  const count = Number(impact.contributor_count) || 0
+  const base = Number(impact.base_points) || 0
+  const imports = settled && Array.isArray(impact.imports) ? impact.imports : []
+  const share = count > 0 && base % count === 0
+    ? (base / count).toLocaleString(locale)
+    : `${base.toLocaleString(locale)} / ${count}`
+  return (
+    <section className="detail-impact" aria-label={tr('影响分', 'Impact points')}>
+      <h3>{tr('本题影响分', 'Impact points from this proof')}</h3>
+      {settled && count > 0 ? (
+        <p>
+          {tr(
+            `本题值 ${base.toLocaleString(locale)} 分，直接导入了 ${count} 位贡献者的代码，每人另得 ${share} 影响分。`,
+            `This ${base.toLocaleString(locale)}-point proof directly imports code from ${count} contributors. Each earns ${share} impact points.`,
+          )}
+        </p>
+      ) : settled ? (
+        <p>{tr('本次证明没有直接导入平台已验证的前人代码，不产生影响分。', 'This proof has no direct imports from earlier verified platform code, so it adds no impact points.')}</p>
+      ) : (
+        <p>
+          {tr(
+            '影响分待结算，确认贡献者后将显示分配结果。',
+            'Impact points are pending. Shares will appear once attribution is confirmed.',
+          )}
+        </p>
+      )}
+      {imports.length > 0 && (
+        <details>
+          <summary>{tr('查看直接导入', 'View direct imports')}</summary>
+          <ul>
+            {imports.map((item) => (
+              <li key={item.module}>
+                <code>{item.module}</code>
+                {item.handle ? ` · @${item.handle}` : ''}
+                {item.status === 'unresolved'
+                  ? tr(' · 待确认', ' · pending')
+                  : item.status === 'eligible'
+                    ? tr(' · 已计入', ' · credited')
+                    : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="detail-impact-note">
+        {tr('只追溯一层直接 import；账号去重，间接 import 不计。', 'Only one hop of direct imports counts. Accounts are deduplicated and indirect imports do not count.')}
+      </p>
+    </section>
   )
 }
 

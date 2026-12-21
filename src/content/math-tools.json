@@ -1,0 +1,5070 @@
+{
+  "fields": {
+    "analytic": [
+      "解析数论",
+      "Analytic Number Theory"
+    ],
+    "sieve": [
+      "筛法理论",
+      "Sieve Theory"
+    ],
+    "circle": [
+      "圆法与指数和",
+      "Circle Method & Exponential Sums"
+    ],
+    "primality": [
+      "素性与大数分解",
+      "Primality & Factorization"
+    ],
+    "algebraic": [
+      "代数数论与模形式",
+      "Algebraic Number Theory & Modular Forms"
+    ],
+    "diophantine": [
+      "丢番图逼近与超越数",
+      "Diophantine Approximation & Transcendence"
+    ],
+    "additive": [
+      "加性组合与遍历理论",
+      "Additive Combinatorics & Ergodic Theory"
+    ],
+    "compalg": [
+      "计算代数与格算法",
+      "Computational Algebra & Lattices"
+    ],
+    "geometry": [
+      "代数几何与上同调",
+      "Algebraic Geometry & Cohomology"
+    ],
+    "harmonic": [
+      "调和与泛函分析",
+      "Harmonic & Functional Analysis"
+    ],
+    "prob": [
+      "概率数论与随机矩阵",
+      "Probabilistic Number Theory & RMT"
+    ],
+    "langlands": [
+      "表示论与朗兰兹纲领",
+      "Representation Theory & Langlands"
+    ],
+    "numerical": [
+      "数值分析与优化",
+      "Numerical Analysis & Optimization"
+    ],
+    "logic": [
+      "形式化验证与数理逻辑",
+      "Formal Verification & Logic"
+    ],
+    "topology": [
+      "拓扑、微分几何与组合",
+      "Topology, Geometry & Combinatorics"
+    ],
+    "crypto": [
+      "密码数论与编码理论",
+      "Cryptographic Math & Coding Theory"
+    ]
+  },
+  "tools": [
+    [
+      "analytic",
+      "黎曼–西格尔公式",
+      "Riemann–Siegel Formula"
+    ],
+    [
+      "analytic",
+      "欧拉–麦克劳林求和公式",
+      "Euler–Maclaurin Summation Formula"
+    ],
+    [
+      "analytic",
+      "佩龙反演公式",
+      "Perron's Inversion Formula"
+    ],
+    [
+      "analytic",
+      "弗拉格门–林德洛夫凸性原理",
+      "Phragmén–Lindelöf Convexity Principle"
+    ],
+    [
+      "analytic",
+      "阿达马乘积分解",
+      "Hadamard Product Factorization"
+    ],
+    [
+      "analytic",
+      "塞尔伯格迹公式",
+      "Selberg Trace Formula"
+    ],
+    [
+      "analytic",
+      "库兹涅佐夫迹公式",
+      "Kuznetsov Trace Formula"
+    ],
+    [
+      "analytic",
+      "彼得松迹公式",
+      "Petersson Trace Formula"
+    ],
+    [
+      "analytic",
+      "沃罗诺伊求和公式",
+      "Voronoï Summation Formula"
+    ],
+    [
+      "analytic",
+      "泊松求和公式",
+      "Poisson Summation Formula"
+    ],
+    [
+      "analytic",
+      "梅林逆变换解析延拓",
+      "Mellin Inversion Analytic Continuation"
+    ],
+    [
+      "analytic",
+      "近似函数方程展开",
+      "Approximate Functional Equation"
+    ],
+    [
+      "analytic",
+      "林德洛夫凸性界估计",
+      "Lindelöf Convexity Bound"
+    ],
+    [
+      "analytic",
+      "外尔–哈代–李特尔伍德次凸性界",
+      "Weyl–Hardy–Littlewood Subconvexity Bound"
+    ],
+    [
+      "analytic",
+      "伯吉斯特征和次凸界",
+      "Burgess Character Sum Bound"
+    ],
+    [
+      "analytic",
+      "波利亚–维诺格拉多夫不等式",
+      "Pólya–Vinogradov Inequality"
+    ],
+    [
+      "analytic",
+      "西格尔–瓦尔菲什定理",
+      "Siegel–Walfisz Theorem"
+    ],
+    [
+      "analytic",
+      "邦别里–维诺格拉多夫均值定理",
+      "Bombieri–Vinogradov Mean-Value Theorem"
+    ],
+    [
+      "analytic",
+      "埃利奥特–哈伯斯塔姆分布猜想校准",
+      "Elliott–Halberstam Distribution Calibration"
+    ],
+    [
+      "analytic",
+      "布伦–蒂奇马什不等式",
+      "Brun–Titchmarsh Inequality"
+    ],
+    [
+      "analytic",
+      "林尼克零点密度定理",
+      "Linnik Zero-Density Theorem"
+    ],
+    [
+      "analytic",
+      "英厄姆零点密度估计",
+      "Ingham Zero-Density Estimate"
+    ],
+    [
+      "analytic",
+      "赫胥黎零点密度估计",
+      "Huxley Zero-Density Estimate"
+    ],
+    [
+      "analytic",
+      "古思–梅纳德零点密度新界",
+      "Guth–Maynard Zero-Density Bound"
+    ],
+    [
+      "analytic",
+      "图兰幂和法",
+      "Turán Power-Sum Method"
+    ],
+    [
+      "analytic",
+      "多伊林–海尔布伦排斥现象",
+      "Deuring–Heilbronn Zero-Repulsion Phenomenon"
+    ],
+    [
+      "analytic",
+      "佩奇–朗道例外零点规避",
+      "Page–Landau Exceptional Zero Avoidance"
+    ],
+    [
+      "analytic",
+      "外尔显式公式",
+      "Weil Explicit Formula"
+    ],
+    [
+      "analytic",
+      "黎曼–冯·曼戈尔特显式公式",
+      "Riemann–von Mangoldt Explicit Formula"
+    ],
+    [
+      "analytic",
+      "科罗博夫–维诺格拉多夫无零点区域",
+      "Korobov–Vinogradov Zero-Free Region"
+    ],
+    [
+      "analytic",
+      "丘达科夫指数和估计",
+      "Chudakov Exponential Sum Estimate"
+    ],
+    [
+      "analytic",
+      "霍海泽尔素数间隔归约",
+      "Hoheisel Prime-Gap Reduction"
+    ],
+    [
+      "analytic",
+      "希思–布朗广义恒等式",
+      "Heath-Brown Generalized Identity"
+    ],
+    [
+      "analytic",
+      "沃恩双线性分解恒等式",
+      "Vaughan Bilinear Decomposition Identity"
+    ],
+    [
+      "analytic",
+      "林尼克色散法",
+      "Linnik Dispersion Method"
+    ],
+    [
+      "analytic",
+      "邦别里–弗里德兰德–伊万尼茨三线性估计",
+      "Bombieri–Friedlander–Iwaniec Trilinear Estimate"
+    ],
+    [
+      "analytic",
+      "巴班–达文波特–哈伯斯塔姆定理",
+      "Barban–Davenport–Halberstam Theorem"
+    ],
+    [
+      "analytic",
+      "蒙哥马利对关联函数法",
+      "Montgomery Pair-Correlation Method"
+    ],
+    [
+      "analytic",
+      "奥德里兹科–舍恩哈格 ζ 函数高速求值",
+      "Odlyzko–Schönhage Zeta Evaluation"
+    ],
+    [
+      "analytic",
+      "兰金–塞尔伯格卷积 L-函数",
+      "Rankin–Selberg Convolution L-Function"
+    ],
+    [
+      "analytic",
+      "戈德芒–雅凯局部函数方程",
+      "Godement–Jacquet Local Functional Equation"
+    ],
+    [
+      "analytic",
+      "赫克 L-级数解析延拓",
+      "Hecke L-Series Analytic Continuation"
+    ],
+    [
+      "analytic",
+      "阿廷 L-函数布劳尔诱导分解",
+      "Artin L-Function Brauer Induction"
+    ],
+    [
+      "analytic",
+      "戴德金 ζ 函数留数估计",
+      "Dedekind Zeta Residue Estimator"
+    ],
+    [
+      "analytic",
+      "斯塔克–奥德里兹科判别式下界",
+      "Stark–Odlyzko Discriminant Bound"
+    ],
+    [
+      "analytic",
+      "布劳尔–西格尔渐近定理",
+      "Brauer–Siegel Asymptotic Theorem"
+    ],
+    [
+      "analytic",
+      "哈拉斯积性函数均值定理",
+      "Halász Multiplicative Mean-Value Theorem"
+    ],
+    [
+      "analytic",
+      "马托迈基–拉齐维乌短区间定理",
+      "Matomäki–Radziwiłł Short-Interval Theorem"
+    ],
+    [
+      "analytic",
+      "陶哲轩对数乔拉关联法",
+      "Tao Logarithmic Chowla Correlation Method"
+    ],
+    [
+      "analytic",
+      "赫尔夫戈特三素数显式圆法界",
+      "Helfgott Explicit Ternary Circle Bound"
+    ],
+    [
+      "analytic",
+      "莫比乌斯反演渐近展开",
+      "Möbius Inversion Asymptotic Expansion"
+    ],
+    [
+      "analytic",
+      "狄利克雷双曲线求和法",
+      "Dirichlet Hyperbola Method"
+    ],
+    [
+      "analytic",
+      "狄利克雷级数阿贝尔分部求和",
+      "Dirichlet Series Abel Summation"
+    ],
+    [
+      "analytic",
+      "陶伯型维纳–池原定理",
+      "Wiener–Ikehara Tauberian Theorem"
+    ],
+    [
+      "analytic",
+      "哈代–李特尔伍德–卡拉马塔陶伯定理",
+      "Hardy–Littlewood–Karamata Tauberian Theorem"
+    ],
+    [
+      "analytic",
+      "切比雪夫 θ 与 ψ 函数换算",
+      "Chebyshev Theta–Psi Conversion"
+    ],
+    [
+      "analytic",
+      "梅尔滕斯三定理乘积校准",
+      "Mertens Product Calibration"
+    ],
+    [
+      "analytic",
+      "塞尔伯格–埃尔德什初等素数定理恒等式",
+      "Selberg–Erdős Elementary PNT Identity"
+    ],
+    [
+      "analytic",
+      "斯蒂尔杰斯常数渐近求值",
+      "Stieltjes Constants Asymptotic Evaluation"
+    ],
+    [
+      "analytic",
+      "赫尔维茨 ζ 函数复积分表示",
+      "Hurwitz Zeta Contour Representation"
+    ],
+    [
+      "analytic",
+      "巴恩斯多重 Γ 函数渐近展开",
+      "Barnes Multiple Gamma Asymptotics"
+    ],
+    [
+      "analytic",
+      "拉马努金主定理积分计算",
+      "Ramanujan Master Theorem Integration"
+    ],
+    [
+      "analytic",
+      "达文波特–海尔布伦非零点检测",
+      "Davenport–Heilbronn Zero Detector"
+    ],
+    [
+      "analytic",
+      "康瑞临界线零点比例估计",
+      "Conrey Critical-Line Zero Proportion"
+    ],
+    [
+      "analytic",
+      "莱文森柔化器临界线法",
+      "Levinson Mollifier Critical-Line Method"
+    ],
+    [
+      "analytic",
+      "塞尔伯格柔化器矩估计",
+      "Selberg Mollifier Moment Estimate"
+    ],
+    [
+      "analytic",
+      "英厄姆四次矩解析展开",
+      "Ingham Fourth-Moment Expansion"
+    ],
+    [
+      "analytic",
+      "莫托哈希谱分解四次矩公式",
+      "Motohashi Spectral Fourth-Moment Formula"
+    ],
+    [
+      "analytic",
+      "希思–布朗十二次矩混合界",
+      "Heath-Brown Twelfth-Moment Bound"
+    ],
+    [
+      "analytic",
+      "布莱希–科瓦尔斯基解析指挥子估计",
+      "Blomer–Kowalski Analytic Conductor Bound"
+    ],
+    [
+      "analytic",
+      "米歇尔–文卡特什 GL₂ 次凸性框架",
+      "Michel–Venkatesh GL₂ Subconvexity Framework"
+    ],
+    [
+      "analytic",
+      "芒希 GL₃ 德尔塔次凸性法",
+      "Munshi GL₃ Delta Subconvexity Method"
+    ],
+    [
+      "analytic",
+      "桑达拉拉扬谐振器极值构造",
+      "Soundararajan Resonator Extremal Construction"
+    ],
+    [
+      "analytic",
+      "西格尔零点卡拉楚巴排除法",
+      "Karatsuba Zero-Repulsion Filter"
+    ],
+    [
+      "analytic",
+      "蒂奇马什除数问题渐近求解",
+      "Titchmarsh Divisor Problem Asymptotics"
+    ],
+    [
+      "sieve",
+      "埃拉托斯特尼分段素数筛",
+      "Segmented Sieve of Eratosthenes"
+    ],
+    [
+      "sieve",
+      "桑达拉姆奇数合数筛",
+      "Sieve of Sundaram"
+    ],
+    [
+      "sieve",
+      "阿特金二次型模 60 筛",
+      "Sieve of Atkin"
+    ],
+    [
+      "sieve",
+      "普里查德轮转动态筛",
+      "Pritchard Wheel Sieve"
+    ],
+    [
+      "sieve",
+      "模 2310 素轮预筛因子分解",
+      "Mod-2310 Prime Wheel Pre-Sieve"
+    ],
+    [
+      "sieve",
+      "勒让德容斥精确筛",
+      "Legendre Inclusion–Exclusion Sieve"
+    ],
+    [
+      "sieve",
+      "布伦纯组合筛",
+      "Brun Pure Sieve"
+    ],
+    [
+      "sieve",
+      "布伦组合交错筛",
+      "Brun Combinatorial Sieve"
+    ],
+    [
+      "sieve",
+      "塞尔伯格上界 Λ²-筛",
+      "Selberg Upper-Bound Λ²-Sieve"
+    ],
+    [
+      "sieve",
+      "罗瑟–伊万尼茨线性筛",
+      "Rosser–Iwaniec Linear Sieve"
+    ],
+    [
+      "sieve",
+      "维数 κ 贝塔筛",
+      "Beta-Sieve of Dimension κ"
+    ],
+    [
+      "sieve",
+      "尤尔卡特–里歇特加权筛",
+      "Jurkat–Richert Weighted Sieve"
+    ],
+    [
+      "sieve",
+      "里歇特–格里夫斯加权筛",
+      "Richert–Greaves Weighted Sieve"
+    ],
+    [
+      "sieve",
+      "戴蒙德–哈伯斯塔姆–里歇特高维筛",
+      "Diamond–Halberstam–Richert Sieve"
+    ],
+    [
+      "sieve",
+      "陈景润加权转换原理",
+      "Chen's Switching Principle"
+    ],
+    [
+      "sieve",
+      "布赫施塔布递归迭代恒等式",
+      "Buchstab Iteration Identity"
+    ],
+    [
+      "sieve",
+      "邦别里渐近筛",
+      "Bombieri Asymptotic Sieve"
+    ],
+    [
+      "sieve",
+      "弗里德兰德–伊万尼茨破奇偶性筛",
+      "Friedlander–Iwaniec Parity-Breaking Sieve"
+    ],
+    [
+      "sieve",
+      "梅纳德–陶哲轩多维塞尔伯格筛",
+      "Maynard–Tao Multidimensional Sieve"
+    ],
+    [
+      "sieve",
+      "戈尔德斯通–平茨–伊尔迪里姆 GPY 筛",
+      "Goldston–Pintz–Yıldırım (GPY) Sieve"
+    ],
+    [
+      "sieve",
+      "Polymath8b 变分最优筛权",
+      "Polymath8b Variational Sieve Weights"
+    ],
+    [
+      "sieve",
+      "蒙哥马利–沃恩大筛法不等式",
+      "Montgomery–Vaughan Large Sieve"
+    ],
+    [
+      "sieve",
+      "加拉格尔更大筛法",
+      "Gallagher Larger Sieve"
+    ],
+    [
+      "sieve",
+      "图兰–库比利乌斯筛法方差界",
+      "Turán–Kubilius Sieve Variance Bound"
+    ],
+    [
+      "sieve",
+      "对偶大筛法算子范数估计",
+      "Dual Large Sieve Operator Bound"
+    ],
+    [
+      "sieve",
+      "双线性误差项色散筛",
+      "Bilinear Error Dispersion Sieve"
+    ],
+    [
+      "sieve",
+      "哈曼渐近分解筛法",
+      "Harman's Sieve Decomposition"
+    ],
+    [
+      "sieve",
+      "贝克–哈曼–平茨短区间筛",
+      "Baker–Harman–Pintz Short-Interval Sieve"
+    ],
+    [
+      "sieve",
+      "莫托哈希诱导筛分解",
+      "Motohashi Induced Sieve Decomposition"
+    ],
+    [
+      "sieve",
+      "歌剧筛权优化算子",
+      "Opera de Cribro Weight Optimizer"
+    ],
+    [
+      "sieve",
+      "胡利平移素数筛法",
+      "Hooley Shifted-Prime Sieve"
+    ],
+    [
+      "sieve",
+      "富夫里–伊万尼茨指数和筛",
+      "Fouvry–Iwaniec Exponential Sieve"
+    ],
+    [
+      "sieve",
+      "半维二次剩余筛",
+      "Half-Dimensional Quadratic Sieve"
+    ],
+    [
+      "sieve",
+      "小筛法局部密率校正器",
+      "Small Sieve Local Density Corrector"
+    ],
+    [
+      "sieve",
+      "巴班–维霍夫双权塞尔伯格筛",
+      "Barban–Vehov Dual Selberg Weights"
+    ],
+    [
+      "sieve",
+      "格雷厄姆最优 Λ² 权函数求解",
+      "Graham Optimal Λ²-Weight Solver"
+    ],
+    [
+      "sieve",
+      "迪克曼–德布鲁因光滑数 ρ 函数校准",
+      "Dickman–de Bruijn Smoothness Calibration"
+    ],
+    [
+      "sieve",
+      "布赫施塔布粗糙数 ω 函数估计",
+      "Buchstab Rough-Number ω-Estimator"
+    ],
+    [
+      "sieve",
+      "希尔德布兰德光滑数短区间筛",
+      "Hildebrand Smooth-Number Sieve"
+    ],
+    [
+      "sieve",
+      "兰金光滑数鞍点筛界",
+      "Rankin Smooth-Number Saddle Bound"
+    ],
+    [
+      "sieve",
+      "伊万尼茨双线性余项重排筛",
+      "Iwaniec Bilinear Remainder Sieve"
+    ],
+    [
+      "sieve",
+      "哈尔伯斯塔姆–里歇特筛函数上界",
+      "Halberstam–Richert Sieve Upper Bound"
+    ],
+    [
+      "sieve",
+      "格里夫斯下半维权重筛",
+      "Greaves Lower-Bound Weighted Sieve"
+    ],
+    [
+      "sieve",
+      "库恩加权几乎素数筛",
+      "Kuhn Weighted Almost-Prime Sieve"
+    ],
+    [
+      "sieve",
+      "瑞尼大筛法初等原版",
+      "Rényi Original Large Sieve"
+    ],
+    [
+      "sieve",
+      "罗斯大筛法正交投影",
+      "Roth Large Sieve Orthogonal Projection"
+    ],
+    [
+      "sieve",
+      "科瓦尔斯基群作用大筛法",
+      "Kowalski Group-Action Large Sieve"
+    ],
+    [
+      "sieve",
+      "齐夫卡筛法局部奇异级数加速器",
+      "Zywina Local Singular Series Sieve"
+    ],
+    [
+      "sieve",
+      "埃尔德什–兰金大间隙覆盖筛",
+      "Erdős–Rankin Prime-Gap Covering Sieve"
+    ],
+    [
+      "sieve",
+      "福特–格林–科尼亚金–梅纳德–陶超图筛",
+      "FGKMT Hypergraph Prime-Gap Sieve"
+    ],
+    [
+      "sieve",
+      "塞尔伯格局部二次型正定筛",
+      "Selberg Positive-Definite Quadratic Sieve"
+    ],
+    [
+      "sieve",
+      "平茨哥德巴赫例外集密度筛",
+      "Pintz Goldbach Exceptional-Set Sieve"
+    ],
+    [
+      "sieve",
+      "李红泽–潘浩窗口加权筛",
+      "Li–Pan Window Weighted Sieve"
+    ],
+    [
+      "sieve",
+      "陈景润 1+2 剩余因子筛检",
+      "Chen 1+2 Residual Factor Sieve"
+    ],
+    [
+      "sieve",
+      "维格特除数函数筛上界",
+      "Wigert Divisor Sieve Upper Bound"
+    ],
+    [
+      "sieve",
+      "博内–格林素数元组筛校准",
+      "Banks–Green Prime-Tuple Sieve"
+    ],
+    [
+      "sieve",
+      "克劳斯多模同余覆盖筛",
+      "Covering-System Congruence Sieve"
+    ],
+    [
+      "sieve",
+      "阿贝尔特征正交筛滤器",
+      "Abelian Character Orthogonality Sieve"
+    ],
+    [
+      "sieve",
+      "阿基米德权函数平滑筛",
+      "Archimedean Smooth-Weight Sieve"
+    ],
+    [
+      "sieve",
+      "多维线性筛截断优化器",
+      "Multidimensional Truncated Linear Sieve"
+    ],
+    [
+      "circle",
+      "哈代–李特尔伍德圆法",
+      "Hardy–Littlewood Circle Method"
+    ],
+    [
+      "circle",
+      "维诺格拉多夫三素数圆法",
+      "Vinogradov Three-Primes Circle Method"
+    ],
+    [
+      "circle",
+      "克洛斯特曼圆法精细剖分",
+      "Kloosterman Refinement of Circle Method"
+    ],
+    [
+      "circle",
+      "达文波特–海尔布伦非对角圆法",
+      "Davenport–Heilbronn Circle Method"
+    ],
+    [
+      "circle",
+      "希思–布朗光滑 δ-圆法",
+      "Heath-Brown Smooth δ-Method"
+    ],
+    [
+      "circle",
+      "杜克–弗里德兰德–伊万尼茨 δ-法",
+      "Duke–Friedlander–Iwaniec δ-Method"
+    ],
+    [
+      "circle",
+      "优弧奇异级数精确求值器",
+      "Major-Arc Singular Series Evaluator"
+    ],
+    [
+      "circle",
+      "劣弧外尔差分降次法",
+      "Minor-Arc Weyl Differencing"
+    ],
+    [
+      "circle",
+      "范德科普特 A-过程指数和归约",
+      "van der Corput A-Process Reduction"
+    ],
+    [
+      "circle",
+      "范德科普特 B-过程泊松对偶",
+      "van der Corput B-Process Dualization"
+    ],
+    [
+      "circle",
+      "格雷厄姆–科列斯尼克指数对演算",
+      "Graham–Kolesnik Exponent-Pair Calculus"
+    ],
+    [
+      "circle",
+      "邦别里–伊万尼茨双大筛法指数和",
+      "Bombieri–Iwaniec Double Large Sieve"
+    ],
+    [
+      "circle",
+      "赫胥黎离散哈代–李特尔伍德法",
+      "Huxley Discrete Hardy–Littlewood Method"
+    ],
+    [
+      "circle",
+      "维诺格拉多夫均值定理（BDG 解耦）",
+      "Vinogradov Mean-Value Theorem (BDG)"
+    ],
+    [
+      "circle",
+      "伍利高效同余法",
+      "Wooley Efficient Congruencing"
+    ],
+    [
+      "circle",
+      "帕塞尔–普伦迪维尔–伍利多阶同余",
+      "Parsell–Prendiville–Wooley Multigrade Congruencing"
+    ],
+    [
+      "circle",
+      "华罗庚指数和均值引理",
+      "Hua's Exponential-Sum Lemma"
+    ],
+    [
+      "circle",
+      "外尔一致分布判别准则",
+      "Weyl Equidistribution Criterion"
+    ],
+    [
+      "circle",
+      "高斯和二次互反求值器",
+      "Gauss Sum Reciprocity Evaluator"
+    ],
+    [
+      "circle",
+      "雅可比特征和正交求值器",
+      "Jacobi Character Sum Evaluator"
+    ],
+    [
+      "circle",
+      "克洛斯特曼和外尔精确界",
+      "Kloosterman Sum Weil Bound"
+    ],
+    [
+      "circle",
+      "萨利耶指数和显式求值",
+      "Salié Sum Explicit Evaluator"
+    ],
+    [
+      "circle",
+      "伯奇奇异积分局部可解检验",
+      "Birch Singular Integral Local-Solvability Test"
+    ],
+    [
+      "circle",
+      "法雷分数弧段剖分器",
+      "Farey Dissection Arc Partitioner"
+    ],
+    [
+      "circle",
+      "拉德马赫收敛圆法展开",
+      "Rademacher Convergent Circle Expansion"
+    ],
+    [
+      "circle",
+      "拉马努金和正交基展开",
+      "Ramanujan Sum Orthogonal Expansion"
+    ],
+    [
+      "circle",
+      "德林涅高维指数和纯度界",
+      "Deligne Higher-Dimensional Exponential Sum Bound"
+    ],
+    [
+      "circle",
+      "卡茨超几何层指数和估计",
+      "Katz Hypergeometric Sheaf Sum Bound"
+    ],
+    [
+      "circle",
+      "卡拉楚巴短指数和估计",
+      "Karatsuba Short Exponential Sum Bound"
+    ],
+    [
+      "circle",
+      "科罗博夫多项式相位消除器",
+      "Korobov Polynomial Phase Cancellation"
+    ],
+    [
+      "circle",
+      "达文波特乘法特征相位估计",
+      "Davenport Multiplicative Phase Bound"
+    ],
+    [
+      "circle",
+      "布朗宁–希思–布朗二次型圆法",
+      "Browning–Heath-Brown Quadratic Circle Method"
+    ],
+    [
+      "circle",
+      "埃斯特曼劣弧均方估计",
+      "Estermann Minor-Arc Mean-Square Bound"
+    ],
+    [
+      "circle",
+      "蒙哥马利–沃恩例外集圆法估计",
+      "Montgomery–Vaughan Exceptional-Set Circle Bound"
+    ],
+    [
+      "circle",
+      "陈景润–王天泽优弧显式截断",
+      "Chen–Wang Explicit Major-Arc Truncation"
+    ],
+    [
+      "circle",
+      "刘建亚–湛涛哥德巴赫优弧校准",
+      "Liu–Zhan Goldbach Major-Arc Calibration"
+    ],
+    [
+      "circle",
+      "潘承洞–潘承彪零点密度圆法耦合",
+      "Pan–Pan Zero-Density Circle Coupling"
+    ],
+    [
+      "circle",
+      "希思–布朗三次型圆法消去",
+      "Heath-Brown Cubic-Form Circle Cancellation"
+    ],
+    [
+      "circle",
+      "胡利非奇异三次超曲面圆法",
+      "Hooley Nonsingular Cubic Circle Method"
+    ],
+    [
+      "circle",
+      "福斯特–伍利平滑数华林圆法",
+      "Vaughan–Wooley Smooth Waring Circle Method"
+    ],
+    [
+      "circle",
+      "沃恩优弧删剪渐近展开",
+      "Vaughan Major-Arc Pruning Asymptotics"
+    ],
+    [
+      "circle",
+      "布鲁德恩弹性筛–圆法混合引擎",
+      "Brüdern Flexible Sieve–Circle Hybrid"
+    ],
+    [
+      "circle",
+      "高斯周期循环特征和归约",
+      "Gaussian Period Cyclotomic Reduction"
+    ],
+    [
+      "circle",
+      "艾森斯坦三次互反指数和",
+      "Eisenstein Cubic Reciprocity Sum"
+    ],
+    [
+      "circle",
+      "库默尔四次高斯和分布校准",
+      "Kummer Quartic Gauss Sum Calibration"
+    ],
+    [
+      "circle",
+      "布鲁斯–伍利对角方程圆法",
+      "Brüdern–Wooley Diagonal Circle Method"
+    ],
+    [
+      "circle",
+      "拉弗格函数域特征和迹映射",
+      "Lafforgue Function-Field Trace Sum"
+    ],
+    [
+      "circle",
+      "加拉格尔素数指数和均方界",
+      "Gallagher Prime Exponential Mean-Square"
+    ],
+    [
+      "circle",
+      "莱维茨基傅里叶截断核窗",
+      "Fejér–Levitsky Fourier Kernel Window"
+    ],
+    [
+      "circle",
+      "塞尔伯格三角多项式优弧包络",
+      "Selberg Trigonometric Majorant Envelope"
+    ],
+    [
+      "circle",
+      "博雷尔测度劣弧振幅衰减器",
+      "Borel Minor-Arc Amplitude Damper"
+    ],
+    [
+      "circle",
+      "佩尔森–沃恩混合特征指数和",
+      "Parsell–Vaughan Mixed Exponential Sum"
+    ],
+    [
+      "circle",
+      "埃尔德什–图兰偏差傅里叶界",
+      "Erdős–Turán Discrepancy Fourier Bound"
+    ],
+    [
+      "circle",
+      "科克斯马–赫劳卡拟蒙特卡罗界",
+      "Koksma–Hlawka Discrepancy Inequality"
+    ],
+    [
+      "circle",
+      "斯捷潘诺夫有限域多项式特征和法",
+      "Stepanov Finite-Field Polynomial Sum Method"
+    ],
+    [
+      "primality",
+      "米勒–拉宾强伪素数检验",
+      "Miller–Rabin Strong Probable Prime Test"
+    ],
+    [
+      "primality",
+      "贝利–PSW 联合素性检验",
+      "Baillie–PSW Primality Test"
+    ],
+    [
+      "primality",
+      "AKS 确定性多项式时间素性检验",
+      "AKS Deterministic Primality Test"
+    ],
+    [
+      "primality",
+      "阿格拉瓦尔–比斯瓦斯随机素性检验",
+      "Agrawal–Biswas Randomized Primality Test"
+    ],
+    [
+      "primality",
+      "索洛维–施特拉森欧拉–雅可比检验",
+      "Solovay–Strassen Euler–Jacobi Test"
+    ],
+    [
+      "primality",
+      "费马小定理伪素数初筛",
+      "Fermat Little-Theorem Pseudoprime Filter"
+    ],
+    [
+      "primality",
+      "卢卡斯序列强伪素数检验",
+      "Strong Lucas Probable Prime Test"
+    ],
+    [
+      "primality",
+      "弗罗贝尼乌斯二次域素性检验",
+      "Frobenius Quadratic Primality Test"
+    ],
+    [
+      "primality",
+      "阿特金–莫兰椭圆曲线素性证明 ECPP",
+      "Elliptic Curve Primality Proving (ECPP)"
+    ],
+    [
+      "primality",
+      "APR-CL 雅可比和素性证明",
+      "APR-CL Jacobi-Sum Primality Proof"
+    ],
+    [
+      "primality",
+      "波克林顿–莱默 N−1 素性证书",
+      "Pocklington–Lehmer N−1 Primality Certificate"
+    ],
+    [
+      "primality",
+      "莫里森 N+1 卢卡斯素性检验",
+      "Morrison N+1 Lucas Primality Test"
+    ],
+    [
+      "primality",
+      "普拉特递归素性证书核验器",
+      "Pratt Primality Certificate Verifier"
+    ],
+    [
+      "primality",
+      "卢卡斯–莱默梅森素数检验",
+      "Lucas–Lehmer Mersenne Test"
+    ],
+    [
+      "primality",
+      "佩潘费马数素性检验",
+      "Pépin Fermat-Number Primality Test"
+    ],
+    [
+      "primality",
+      "普罗斯数确定性素性检验",
+      "Proth Deterministic Primality Test"
+    ],
+    [
+      "primality",
+      "卢卡斯–莱默–里塞尔检验",
+      "Lucas–Lehmer–Riesel (LLR) Test"
+    ],
+    [
+      "primality",
+      "威尔逊定理模阶乘残差检测",
+      "Wilson's Theorem Factorial Residual Check"
+    ],
+    [
+      "primality",
+      "试除法多阶素数轮优化",
+      "Multi-Wheel Optimized Trial Division"
+    ],
+    [
+      "primality",
+      "波拉德 ρ 算法（弗洛伊德判圈）",
+      "Pollard's ρ Algorithm (Floyd Cycle)"
+    ],
+    [
+      "primality",
+      "布伦特判圈改进 ρ 分解",
+      "Brent Cycle-Finding ρ Factorization"
+    ],
+    [
+      "primality",
+      "波拉德 p−1 光滑因子分解法",
+      "Pollard's p−1 Smoothness Factorization"
+    ],
+    [
+      "primality",
+      "威廉姆斯 p+1 卢卡斯序列分解",
+      "Williams' p+1 Lucas Factorization"
+    ],
+    [
+      "primality",
+      "伦斯特拉椭圆曲线因子分解 ECM",
+      "Lenstra Elliptic Curve Factorization (ECM)"
+    ],
+    [
+      "primality",
+      "蒙哥马利 ECM 第二阶段 FFT 续算",
+      "Montgomery ECM Stage-2 FFT Continuation"
+    ],
+    [
+      "primality",
+      "爱德华兹曲线高速 ECM 分解",
+      "Twisted Edwards Curve ECM"
+    ],
+    [
+      "primality",
+      "二次筛法整数分解 QS",
+      "Quadratic Sieve (QS)"
+    ],
+    [
+      "primality",
+      "多多项式二次筛 MPQS",
+      "Multiple Polynomial Quadratic Sieve (MPQS)"
+    ],
+    [
+      "primality",
+      "自初始化二次筛 SIQS",
+      "Self-Initializing Quadratic Sieve (SIQS)"
+    ],
+    [
+      "primality",
+      "普通数域筛法 GNFS",
+      "General Number Field Sieve (GNFS)"
+    ],
+    [
+      "primality",
+      "特殊数域筛法 SNFS",
+      "Special Number Field Sieve (SNFS)"
+    ],
+    [
+      "primality",
+      "格筛与线筛关系收集器",
+      "GNFS Lattice & Line Relation Siever"
+    ],
+    [
+      "primality",
+      "科珀史密斯小根格分解法",
+      "Coppersmith Small-Roots Factorization"
+    ],
+    [
+      "primality",
+      "尚克斯平方型分解法 SQUFOF",
+      "Shanks Square Forms Factorization (SQUFOF)"
+    ],
+    [
+      "primality",
+      "迪克森随机平方同余分解法",
+      "Dixon's Random Squares Factorization"
+    ],
+    [
+      "primality",
+      "连分数整数分解法 CFRAC",
+      "Continued Fraction Factorization (CFRAC)"
+    ],
+    [
+      "primality",
+      "费马平方差近因子分解法",
+      "Fermat Difference-of-Squares Factorization"
+    ],
+    [
+      "primality",
+      "莱曼 O(n¹/³) 确定性分解法",
+      "Lehman's O(n^(1/3)) Factorization"
+    ],
+    [
+      "primality",
+      "哈特单行快速平方因子分解",
+      "Hart's One-Line Factorization"
+    ],
+    [
+      "primality",
+      "施特拉森 FFT 确定性整数分解",
+      "Strassen FFT Deterministic Factorization"
+    ],
+    [
+      "primality",
+      "伯利坎普–拉宾有限域多项式求根",
+      "Berlekamp–Rabin Polynomial Root Finder"
+    ],
+    [
+      "primality",
+      "坎托–察森豪斯有限域分解算法",
+      "Cantor–Zassenhaus Finite-Field Factorization"
+    ],
+    [
+      "primality",
+      "卡尔迈克尔数科塞尔特判别筛",
+      "Carmichael Number Korselt Discriminator"
+    ],
+    [
+      "primality",
+      "佩兰序列伪素数过滤检验",
+      "Perrin Sequence Pseudoprime Filter"
+    ],
+    [
+      "primality",
+      "格兰瑟姆 RQFT 二次弗罗贝尼乌斯检验",
+      "Grantham RQFT Primality Test"
+    ],
+    [
+      "primality",
+      "伯恩斯坦四次素性验证加速",
+      "Bernstein Quartic Primality Accelerator"
+    ],
+    [
+      "primality",
+      "高斯整数欧几里得素分解器",
+      "Gaussian Integer Prime Factorizer"
+    ],
+    [
+      "primality",
+      "艾森斯坦整数环素分解器",
+      "Eisenstein Integer Prime Factorizer"
+    ],
+    [
+      "primality",
+      "赫尔维茨四元数素分解检验",
+      "Hurwitz Quaternion Factorization Check"
+    ],
+    [
+      "primality",
+      "梅塞尔–莱默 π(x) 精确素数计数",
+      "Meissel–Lehmer Prime-Counting Algorithm"
+    ],
+    [
+      "primality",
+      "拉加里亚斯–米勒–奥德里兹科 π(x) 算法",
+      "Lagarias–Miller–Odlyzko Prime Counting"
+    ],
+    [
+      "primality",
+      "德莱格利斯–里瓦特分段素数计数",
+      "Deleglise–Rivat Prime-Counting Algorithm"
+    ],
+    [
+      "primality",
+      "奥利维拉–席尔瓦双筛哥德巴赫验证器",
+      "Oliveira e Silva Double-Sieve Goldbach Verifier"
+    ],
+    [
+      "primality",
+      "尚克斯大步小步离散对数 BSGS",
+      "Shanks Baby-Step Giant-Step (BSGS)"
+    ],
+    [
+      "primality",
+      "波利格–赫尔曼素幂阶群分解",
+      "Pohlig–Hellman Group Order Reduction"
+    ],
+    [
+      "primality",
+      "指数微积分离散对数求解器",
+      "Index Calculus Discrete-Log Solver"
+    ],
+    [
+      "primality",
+      "函数域筛法 FFS 离散对数",
+      "Function Field Sieve (FFS)"
+    ],
+    [
+      "primality",
+      "准多项式小特征离散对数 BGJT",
+      "Barbulescu–Gaudry–Joux–Thomé Quasi-Polynomial DL"
+    ],
+    [
+      "primality",
+      "波拉德袋鼠（λ）区间搜索算法",
+      "Pollard's Kangaroo (λ) Search"
+    ],
+    [
+      "primality",
+      "克莱因永格 GNFS 多项式挑选器",
+      "Kleinjung GNFS Polynomial Selector"
+    ],
+    [
+      "primality",
+      "伯恩斯坦批量光滑性乘积树检测",
+      "Bernstein Batch Smoothness Product Tree"
+    ],
+    [
+      "primality",
+      "蒙哥马利平方根数域筛终局求解",
+      "Montgomery GNFS Square-Root Finalizer"
+    ],
+    [
+      "primality",
+      "库珀史密斯分块维德曼稀疏核求解",
+      "Coppersmith Block-Wiedemann Kernel Solver"
+    ],
+    [
+      "primality",
+      "高斯消元模 2 线性相关构造器",
+      "GF(2) Structured Gaussian Elimination"
+    ],
+    [
+      "primality",
+      "卢卡斯链双倍加法阶检验",
+      "Lucas Chain Order Verifier"
+    ],
+    [
+      "algebraic",
+      "理想类群闵可夫斯基界计算",
+      "Ideal Class Group Minkowski Bound"
+    ],
+    [
+      "algebraic",
+      "戴德金–库默尔素理想分裂定理",
+      "Dedekind–Kummer Prime Splitting"
+    ],
+    [
+      "algebraic",
+      "亨泽尔 p-进提升引理",
+      "Hensel's p-adic Lifting Lemma"
+    ],
+    [
+      "algebraic",
+      "克拉斯纳 p-进连续性引理",
+      "Krasner's p-adic Continuity Lemma"
+    ],
+    [
+      "algebraic",
+      "局部类域论互反律映射",
+      "Local Class Field Theory Reciprocity"
+    ],
+    [
+      "algebraic",
+      "阿廷全局互反律核验",
+      "Artin Global Reciprocity Law"
+    ],
+    [
+      "algebraic",
+      "切博塔廖夫密度定理校验",
+      "Chebotarev Density Theorem"
+    ],
+    [
+      "algebraic",
+      "希尔伯特类域导子过滤器",
+      "Hilbert Class Field Conductor Filter"
+    ],
+    [
+      "algebraic",
+      "岩泽主猜想 μ-不变量评估",
+      "Iwasawa Main Conjecture μ-Invariant"
+    ],
+    [
+      "algebraic",
+      "马祖尔–怀尔斯分圆调节子",
+      "Mazur–Wiles Cyclotomic Regulator"
+    ],
+    [
+      "algebraic",
+      "里贝特降层定理约束",
+      "Ribet Level-Lowering Theorem"
+    ],
+    [
+      "algebraic",
+      "怀尔斯–泰勒–怀尔斯模性提升",
+      "Wiles–Taylor–Wiles Modularity Lifting"
+    ],
+    [
+      "algebraic",
+      "布勒伊–康拉德–戴蒙德–泰勒模性定理",
+      "BCDT Modularity Theorem"
+    ],
+    [
+      "algebraic",
+      "艾希勒–志村同构映射",
+      "Eichler–Shimura Isomorphism"
+    ],
+    [
+      "algebraic",
+      "赫克算子特征值对角化",
+      "Hecke Operator Eigenvalue Diagonalizer"
+    ],
+    [
+      "algebraic",
+      "阿特金–莱默对合新形式分解",
+      "Atkin–Lehmer Involution Newform Decomposition"
+    ],
+    [
+      "algebraic",
+      "彼得松内积尖点形式正交化",
+      "Petersson Inner-Product Orthogonalizer"
+    ],
+    [
+      "algebraic",
+      "拉马努金–彼得松德林涅特征界",
+      "Ramanujan–Petersson Deligne Bound"
+    ],
+    [
+      "algebraic",
+      "马斯波形式拉普拉斯谱求解器",
+      "Maass Wave Form Laplacian Solver"
+    ],
+    [
+      "algebraic",
+      "艾森斯坦级数常数项提取器",
+      "Eisenstein Series Constant-Term Extractor"
+    ],
+    [
+      "algebraic",
+      "雅可比 θ 级数模变换核",
+      "Jacobi Theta Series Modular Transform"
+    ],
+    [
+      "algebraic",
+      "志村半整数权模形式对应",
+      "Shimura Half-Integral Weight Lift"
+    ],
+    [
+      "algebraic",
+      "格罗斯–扎吉尔高度配对公式",
+      "Gross–Zagier Height Pairing Formula"
+    ],
+    [
+      "algebraic",
+      "科雷瓦金欧拉系统秩界",
+      "Kolyvagin Euler-System Rank Bound"
+    ],
+    [
+      "algebraic",
+      "BSD 猜想 L-函数中心值估计",
+      "Birch–Swinnerton-Dyer Central L-Value"
+    ],
+    [
+      "algebraic",
+      "莫德尔–外尔无穷递降秩估计",
+      "Mordell–Weil Descent Rank Bound"
+    ],
+    [
+      "algebraic",
+      "沙博蒂–科尔曼 p-进积分法",
+      "Chabauty–Coleman p-adic Integration"
+    ],
+    [
+      "algebraic",
+      "金明焕非阿贝尔沙博蒂法",
+      "Kim's Non-Abelian Chabauty Method"
+    ],
+    [
+      "algebraic",
+      "法尔廷斯高度有限性判定",
+      "Faltings Height Finiteness Check"
+    ],
+    [
+      "algebraic",
+      "沃伊塔丢番图高度不等式",
+      "Vojta Diophantine Height Inequality"
+    ],
+    [
+      "algebraic",
+      "克罗内克–韦伯阿贝尔扩张嵌入",
+      "Kronecker–Weber Abelian Embedding"
+    ],
+    [
+      "algebraic",
+      "哈塞–闵可夫斯基局部-整体原理",
+      "Hasse–Minkowski Local-Global Principle"
+    ],
+    [
+      "algebraic",
+      "布劳尔–马宁障碍分析器",
+      "Brauer–Manin Obstruction Analyzer"
+    ],
+    [
+      "algebraic",
+      "泰特–沙法列维奇卡塞尔斯配对",
+      "Tate–Shafarevich Cassels Pairing"
+    ],
+    [
+      "algebraic",
+      "久保田–莱奥波尔特 p-进 L-函数插值",
+      "Kubota–Leopoldt p-adic L-Function"
+    ],
+    [
+      "algebraic",
+      "科尔曼 p-进幂级数积分",
+      "Coleman p-adic Power-Series Integration"
+    ],
+    [
+      "algebraic",
+      "方丹–马祖尔伽罗瓦表示过滤器",
+      "Fontaine–Mazur Galois Representation Filter"
+    ],
+    [
+      "algebraic",
+      "塞尔模性猜想残差表示检核",
+      "Serre Modularity Conjecture Check"
+    ],
+    [
+      "algebraic",
+      "狄利克雷单位定理对数格构造",
+      "Dirichlet Unit Theorem Lattice Builder"
+    ],
+    [
+      "algebraic",
+      "希尔伯特第 90 定理循环上链",
+      "Hilbert Theorem 90 Cyclic Cocycle"
+    ],
+    [
+      "algebraic",
+      "库默尔分圆域正规素数判别",
+      "Kummer Regular-Prime Cyclotomic Test"
+    ],
+    [
+      "algebraic",
+      "赫布朗–里贝特伯努利数整除链",
+      "Herbrand–Ribet Bernoulli Divisibility"
+    ],
+    [
+      "algebraic",
+      "斯蒂克尔伯格理想类群零化子",
+      "Stickelberger Ideal Annihilator"
+    ],
+    [
+      "algebraic",
+      "拉姆齐–泰特局部欧拉因子校准",
+      "Tate's Thesis Local Euler Factor"
+    ],
+    [
+      "algebraic",
+      "布赫曼次指数类群与调节子算法",
+      "Buchmann Subexponential Class-Group Algorithm"
+    ],
+    [
+      "algebraic",
+      "波斯特–扎森豪斯整数环最大序计算",
+      "Round-2 Zassenhaus Maximal Order Algorithm"
+    ],
+    [
+      "algebraic",
+      "庞斯–科恩相对数域范数方程求解",
+      "Cohen Relative Norm-Equation Solver"
+    ],
+    [
+      "algebraic",
+      "塞尔–泰特复乘椭圆曲线提升",
+      "Serre–Tate Canonical CM Lifting"
+    ],
+    [
+      "algebraic",
+      "德林涅–拉波波特模曲线约化模型",
+      "Deligne–Rapoport Modular Curve Reduction"
+    ],
+    [
+      "algebraic",
+      "德林涅–塞尔权 1 模形式表示",
+      "Deligne–Serre Weight-1 Representation"
+    ],
+    [
+      "algebraic",
+      "卡茨 p-进模形式同余滤子",
+      "Katz p-adic Modular Forms Congruence"
+    ],
+    [
+      "algebraic",
+      "希达常斜率 p-进模形式族",
+      "Hida Ordinary p-adic Modular Family"
+    ],
+    [
+      "algebraic",
+      "科尔曼–马祖尔特征曲线解析延拓",
+      "Coleman–Mazur Eigencurve Continuation"
+    ],
+    [
+      "algebraic",
+      "西格尔模形式辛群傅里叶系数",
+      "Siegel Modular Form Fourier Coefficients"
+    ],
+    [
+      "algebraic",
+      "希尔伯特模形式全实域展开",
+      "Hilbert Modular Form Expansion"
+    ],
+    [
+      "algebraic",
+      "比安基模形式虚二次域上同调",
+      "Bianchi Modular Form Cohomology"
+    ],
+    [
+      "algebraic",
+      "施塔克导子单位猜想数值验证",
+      "Stark Units Conjecture Verifier"
+    ],
+    [
+      "algebraic",
+      "格罗斯–斯塔克 p-进对数公式",
+      "Gross–Stark p-adic Logarithm Formula"
+    ],
+    [
+      "algebraic",
+      "朗兰兹–隧道可解基变换定理",
+      "Langlands–Tunnell Solvable Base Change"
+    ],
+    [
+      "algebraic",
+      "巴尔加瓦高阶复合律轨道计数",
+      "Bhargava Higher Composition Law Counting"
+    ],
+    [
+      "algebraic",
+      "海尔布伦–达文波特三次域密度筛",
+      "Davenport–Heilbronn Cubic-Field Density"
+    ],
+    [
+      "algebraic",
+      "马祖尔挠子群分类检核",
+      "Mazur Torsion-Subgroup Classification"
+    ],
+    [
+      "algebraic",
+      "梅雷尔椭圆曲线一致挠界",
+      "Merel Uniform Boundedness of Torsion"
+    ],
+    [
+      "algebraic",
+      "法尔廷斯等源定理核对",
+      "Faltings Isogeny Theorem Verifier"
+    ],
+    [
+      "algebraic",
+      "克罗内克极限公式 η 函数展开",
+      "Kronecker Limit Formula Eta Expansion"
+    ],
+    [
+      "algebraic",
+      "乔拉–塞尔伯格周期公式",
+      "Chowla–Selberg Period Formula"
+    ],
+    [
+      "algebraic",
+      "扎吉尔模拟模形式阴影算子",
+      "Zagier Mock Modular Form Shadow Operator"
+    ],
+    [
+      "algebraic",
+      "博切尔兹奇异模乘积提升",
+      "Borcherds Singular Theta Lift"
+    ],
+    [
+      "algebraic",
+      "模符号曼宁关系上同调求解",
+      "Manin Modular Symbols Cohomology Solver"
+    ],
+    [
+      "algebraic",
+      "布朗–艾森斯坦多重 ζ 值动机滤子",
+      "Brown Motivic Multiple Zeta Filter"
+    ],
+    [
+      "diophantine",
+      "连分数最佳有理逼近引擎",
+      "Continued Fraction Best-Approximation Engine"
+    ],
+    [
+      "diophantine",
+      "狄利克雷鸽巢逼近定理",
+      "Dirichlet Pigeonhole Approximation"
+    ],
+    [
+      "diophantine",
+      "图厄–西格尔–罗斯无理度界",
+      "Thue–Siegel–Roth Irrationality Measure"
+    ],
+    [
+      "diophantine",
+      "施密特子空间定理",
+      "Schmidt Subspace Theorem"
+    ],
+    [
+      "diophantine",
+      "贝克对数线性型下界定理",
+      "Baker's Theorem on Linear Forms in Logarithms"
+    ],
+    [
+      "diophantine",
+      "马特维耶夫对数线性型显式界",
+      "Matveev Explicit Logarithmic Bound"
+    ],
+    [
+      "diophantine",
+      "洛朗–米尼奥特–涅斯捷连科双对数界",
+      "Laurent–Mignotte–Nesterenko Two-Log Bound"
+    ],
+    [
+      "diophantine",
+      "埃尔米特–马勒帕德逼近法",
+      "Hermite–Mahler Padé Approximant Method"
+    ],
+    [
+      "diophantine",
+      "阿佩里无理性加速连分数",
+      "Apéry Irrationality Accelerator"
+    ],
+    [
+      "diophantine",
+      "博伊克斯模积分变换法",
+      "Beukers Modular Integral Transform"
+    ],
+    [
+      "diophantine",
+      "西格尔 E-函数代数无关法",
+      "Siegel E-Function Transcendence Method"
+    ],
+    [
+      "diophantine",
+      "马勒函数方程超越性检验",
+      "Mahler Functional-Equation Transcendence"
+    ],
+    [
+      "diophantine",
+      "林德曼–魏尔斯特拉斯代数无关判定",
+      "Lindemann–Weierstrass Independence Test"
+    ],
+    [
+      "diophantine",
+      "格尔丰德–施奈德指数超越过滤器",
+      "Gelfond–Schneider Exponent Filter"
+    ],
+    [
+      "diophantine",
+      "涅斯捷连科模函数代数无关定理",
+      "Nesterenko Modular Transcendence"
+    ],
+    [
+      "diophantine",
+      "辛钦度量丢番图逼近定理",
+      "Khinchin Metric Diophantine Theorem"
+    ],
+    [
+      "diophantine",
+      "达芬–谢弗定理（库库洛普洛斯–梅纳德）",
+      "Duffin–Schaeffer Theorem (Koukoulopoulos–Maynard)"
+    ],
+    [
+      "diophantine",
+      "李特尔伍德乘法逼近偏差检核",
+      "Littlewood Multiplicative Approximation"
+    ],
+    [
+      "diophantine",
+      "闵可夫斯基凸体格点定理",
+      "Minkowski Convex-Body Lattice Theorem"
+    ],
+    [
+      "diophantine",
+      "布利希费尔特格点平移定理",
+      "Blichfeldt Lattice-Point Theorem"
+    ],
+    [
+      "diophantine",
+      "数之几何逐次极小值定界",
+      "Geometry of Numbers Successive Minima"
+    ],
+    [
+      "diophantine",
+      "胡尔维茨无理数逼近最优常数",
+      "Hurwitz Optimal Approximation Constant"
+    ],
+    [
+      "diophantine",
+      "马尔可夫谱二次无理数分类",
+      "Markov Spectrum Quadratic Irrational Classifier"
+    ],
+    [
+      "diophantine",
+      "佩尔方程查克拉瓦拉循环求解",
+      "Pell Equation Chakravala Solver"
+    ],
+    [
+      "diophantine",
+      "图厄方程图厄–贝克格约化求解",
+      "Thue Equation Baker–LLL Solver"
+    ],
+    [
+      "diophantine",
+      "S-单位方程格基约化求解器",
+      "S-Unit Equation Lattice-Reduction Solver"
+    ],
+    [
+      "diophantine",
+      "莫德尔曲线整点椭圆对数法",
+      "Mordell Curve Elliptic-Logarithm Solver"
+    ],
+    [
+      "diophantine",
+      "斯科伦 p-进解析幂级数法",
+      "Skolem p-adic Analytic Method"
+    ],
+    [
+      "diophantine",
+      "鲁热–贝尔蒙特超椭圆方程降次",
+      "Runge Method for Integral Points"
+    ],
+    [
+      "diophantine",
+      "达莫–格朗维尔广义费马下降",
+      "Darmon–Granville Generalized Fermat Descent"
+    ],
+    [
+      "diophantine",
+      "马瑟–厄斯特勒 abc 根基质量计算",
+      "Masser–Oesterlé abc Radical Quality"
+    ],
+    [
+      "diophantine",
+      "斯图尔特–余琨瑞 p-进对数线性型",
+      "Stewart–Yu p-adic Linear Forms in Logarithms"
+    ],
+    [
+      "diophantine",
+      "利乌维尔代数数逼近间隙下界",
+      "Liouville Algebraic Approximation Bound"
+    ],
+    [
+      "diophantine",
+      "里德劳斯 p-进罗斯逼近界",
+      "Ridout p-adic Roth Approximation"
+    ],
+    [
+      "diophantine",
+      "科尔沃雅–赞涅尔子空间整数点法",
+      "Corvaja–Zannier Subspace Integral-Point Method"
+    ],
+    [
+      "diophantine",
+      "尚努埃尔猜想超越次数启发校准",
+      "Schanuel Transcendence-Degree Heuristic"
+    ],
+    [
+      "diophantine",
+      "菲利蓬零点重数估计引理",
+      "Philippon Zero-Multiplicity Lemma"
+    ],
+    [
+      "diophantine",
+      "沃尔德施密特超越测度插值行列式",
+      "Waldschmidt Interpolation Determinant"
+    ],
+    [
+      "diophantine",
+      "洛克斯顿–范德波滕自动机超越检验",
+      "Loxton–van der Poorten Automata Test"
+    ],
+    [
+      "diophantine",
+      "亚当切夫斯基–比若组合超越准则",
+      "Adamczewski–Bugeaud Combinatorial Criterion"
+    ],
+    [
+      "diophantine",
+      "鲍尔–里沃尔奇数 ζ 值无穷无理法",
+      "Ball–Rivoal Odd-Zeta Irrationality Method"
+    ],
+    [
+      "diophantine",
+      "祖迪林超几何良定级数变换",
+      "Zudilin Well-Poised Hypergeometric Transform"
+    ],
+    [
+      "diophantine",
+      "拉格朗日周期连分数二次型分类",
+      "Lagrange Periodic Continued-Fraction Classifier"
+    ],
+    [
+      "diophantine",
+      "高维雅可比–佩龙连分数算法",
+      "Jacobi–Perron Multidimensional Continued Fraction"
+    ],
+    [
+      "diophantine",
+      "明可夫斯基线性型对称体界",
+      "Minkowski Linear-Forms Theorem"
+    ],
+    [
+      "diophantine",
+      "达文波特–施密特一致逼近常数",
+      "Davenport–Schmidt Uniform Approximation"
+    ],
+    [
+      "diophantine",
+      "斯普林朱克极值流形丢番图界",
+      "Sprindžuk Extremal Manifold Bound"
+    ],
+    [
+      "diophantine",
+      "克莱因博克–马尔古利斯齐性流动力学",
+      "Kleinbock–Margulis Homogeneous Dynamics"
+    ],
+    [
+      "diophantine",
+      "卡塞尔斯丢番图非齐次转移原理",
+      "Cassels Transference Principle"
+    ],
+    [
+      "diophantine",
+      "莱默马勒测度低高度多项式搜寻",
+      "Lehmer Mahler-Measure Low-Height Probe"
+    ],
+    [
+      "diophantine",
+      "多布罗沃尔斯基分圆高度下界",
+      "Dobrowolski Cyclotomic Height Lower Bound"
+    ],
+    [
+      "diophantine",
+      "阿莫罗索–大卫高维高度下界",
+      "Amoroso–David Higher-Dimensional Height Bound"
+    ],
+    [
+      "diophantine",
+      "斯迈斯非互反代数数高度界",
+      "Smyth Non-Reciprocal Height Bound"
+    ],
+    [
+      "diophantine",
+      "比利奇–哈尼奥特指数丢番图筛",
+      "Bilu–Hanrot–Voutier Primitive Divisor Theorem"
+    ],
+    [
+      "diophantine",
+      "卡塔兰–米哈伊列斯库分圆整除归约",
+      "Mihăilescu Cyclotomic Catalan Reduction"
+    ],
+    [
+      "additive",
+      "格林–陶转移原理",
+      "Green–Tao Transference Principle"
+    ],
+    [
+      "additive",
+      "高尔斯一致性范数 Uᵏ 估计器",
+      "Gowers Uniformity Norm U^k Estimator"
+    ],
+    [
+      "additive",
+      "巴洛格–塞梅雷迪–高尔斯 BSG 定理",
+      "Balog–Szemerédi–Gowers (BSG) Theorem"
+    ],
+    [
+      "additive",
+      "弗莱曼–鲁扎结构同构定理",
+      "Freiman–Ruzsa Structural Isomorphism"
+    ],
+    [
+      "additive",
+      "多项式弗莱曼–鲁扎 PFR（GGMT）",
+      "Polynomial Freiman–Ruzsa (GGMT)"
+    ],
+    [
+      "additive",
+      "普吕内克–鲁扎和集不等式",
+      "Plünnecke–Ruzsa Sumset Inequality"
+    ],
+    [
+      "additive",
+      "柯西–达文波特模素数和集下界",
+      "Cauchy–Davenport Modular Sumset Bound"
+    ],
+    [
+      "additive",
+      "克内泽尔阿贝尔群加法定理",
+      "Kneser's Addition Theorem"
+    ],
+    [
+      "additive",
+      "沃斯珀逆和集分类定理",
+      "Vosper Inverse Sumset Theorem"
+    ],
+    [
+      "additive",
+      "罗斯三项等差数列傅里叶增量法",
+      "Roth 3-AP Fourier Density-Increment"
+    ],
+    [
+      "additive",
+      "凯利–梅卡 3-AP 密度新界",
+      "Kelley–Meka 3-AP Density Bound"
+    ],
+    [
+      "additive",
+      "塞梅雷迪正则引理分解",
+      "Szemerédi Regularity Lemma"
+    ],
+    [
+      "additive",
+      "超图正则分解（高尔斯–纳格尔–勒德尔）",
+      "Hypergraph Regularity Decomposition"
+    ],
+    [
+      "additive",
+      "弗斯滕伯格遍历对应原理",
+      "Furstenberg Correspondence Principle"
+    ],
+    [
+      "additive",
+      "霍斯特–克拉幂零序列结构定理",
+      "Host–Kra Nilsequence Structure Theorem"
+    ],
+    [
+      "additive",
+      "伯格森–莱布曼多项式塞梅雷迪定理",
+      "Bergelson–Leibman Polynomial Szemerédi"
+    ],
+    [
+      "additive",
+      "贝伦德高维球壳无 3-AP 构造",
+      "Behrend Sphere-Packing Lower Bound"
+    ],
+    [
+      "additive",
+      "塞勒姆–斯宾塞西顿集界",
+      "Salem–Spencer Sidon-Set Bound"
+    ],
+    [
+      "additive",
+      "布尔甘和积现象估计",
+      "Bourgain Sum-Product Estimate"
+    ],
+    [
+      "additive",
+      "埃莱凯什点线关联和积界",
+      "Elekes Incidence Sum-Product Bound"
+    ],
+    [
+      "additive",
+      "塞梅雷迪–特罗特关联计数定理",
+      "Szemerédi–Trotter Incidence Theorem"
+    ],
+    [
+      "additive",
+      "德维尔–古思–卡茨多项式分割法",
+      "Dvir–Guth–Katz Polynomial Method"
+    ],
+    [
+      "additive",
+      "谢瓦莱–沃宁多项式零点定理",
+      "Chevalley–Warning Polynomial Zero Theorem"
+    ],
+    [
+      "additive",
+      "阿隆组合零点定理",
+      "Alon Combinatorial Nullstellensatz"
+    ],
+    [
+      "additive",
+      "施尼雷尔曼和集密度下界",
+      "Schnirelmann Sumset Density Bound"
+    ],
+    [
+      "additive",
+      "曼恩和集密度精确加法定理",
+      "Mann's α + β Density Theorem"
+    ],
+    [
+      "additive",
+      "埃尔德什–图兰加性表示函数校准",
+      "Erdős–Turán Additive Representation Check"
+    ],
+    [
+      "additive",
+      "舒尔单色和染色定理",
+      "Schur Monochromatic Sum Theorem"
+    ],
+    [
+      "additive",
+      "范德瓦尔登等差数列染色定理",
+      "van der Waerden Coloring Theorem"
+    ],
+    [
+      "additive",
+      "黑尔斯–朱厄特高维组合线定理",
+      "Hales–Jewett Combinatorial-Line Theorem"
+    ],
+    [
+      "additive",
+      "欣德曼有限和超滤子定理",
+      "Hindman Finite-Sums Ultrafilter Theorem"
+    ],
+    [
+      "additive",
+      "拉多正则线性方程组划分定理",
+      "Rado Partition-Regularity Criterion"
+    ],
+    [
+      "additive",
+      "博尔–格林–桑德斯玻尔集正则化",
+      "Bourgain–Green–Sanders Bohr-Set Regularizer"
+    ],
+    [
+      "additive",
+      "桑德斯拟多项式博戈柳博夫引理",
+      "Sanders Quasi-Polynomial Bogolyubov Lemma"
+    ],
+    [
+      "additive",
+      "克罗特–莱夫–帕赫多项式切片秩法",
+      "Croot–Lev–Pach Polynomial Slice-Rank"
+    ],
+    [
+      "additive",
+      "陶哲轩切片秩张量界",
+      "Tao Slice-Rank Tensor Bound"
+    ],
+    [
+      "additive",
+      "埃伦伯格–海斯维特帽集指数上界",
+      "Ellenberg–Gijswijt Cap-Set Upper Bound"
+    ],
+    [
+      "additive",
+      "鲁扎三角形移除引理",
+      "Ruzsa–Szemerédi Triangle Removal Lemma"
+    ],
+    [
+      "additive",
+      "高尔斯 U³ 逆定理（二次相位）",
+      "Gowers U³ Inverse Theorem"
+    ],
+    [
+      "additive",
+      "格林–陶–齐格勒高阶逆定理",
+      "Green–Tao–Ziegler Higher-Order Inverse Theorem"
+    ],
+    [
+      "additive",
+      "齐格勒万有特征因子分解",
+      "Ziegler Universal Characteristic Factor"
+    ],
+    [
+      "additive",
+      "伯克霍夫逐点遍历平均定理",
+      "Birkhoff Pointwise Ergodic Theorem"
+    ],
+    [
+      "additive",
+      "冯·诺依曼均方遍历投影定理",
+      "von Neumann Mean Ergodic Theorem"
+    ],
+    [
+      "additive",
+      "拉特纳幂幺流轨道闭包定理",
+      "Ratner Unipotent-Flow Orbit Closure"
+    ],
+    [
+      "additive",
+      "沙阿–马尔古利斯奥本海姆等分布",
+      "Margulis Oppenheim Equidistribution"
+    ],
+    [
+      "additive",
+      "佩尔曼–陶素数多项式构型筛",
+      "Tao–Ziegler Prime Polynomial Patterns"
+    ],
+    [
+      "additive",
+      "格林–陶莫比乌斯与幂零序列正交性",
+      "Green–Tao Möbius–Nilsequence Orthogonality"
+    ],
+    [
+      "additive",
+      "萨尔纳克莫比乌斯零熵不相关性",
+      "Sarnak Möbius Disjointness Calibration"
+    ],
+    [
+      "additive",
+      "纳桑森加性基阶数界",
+      "Nathanson Additive Basis Order Bound"
+    ],
+    [
+      "additive",
+      "康威–盖伊 B₂ 序列贪心检核",
+      "Sidon B₂-Sequence Difference Check"
+    ],
+    [
+      "additive",
+      "埃尔德什–金兹堡–齐夫零和定理",
+      "Erdős–Ginzburg–Ziv Zero-Sum Theorem"
+    ],
+    [
+      "additive",
+      "达文波特有限阿贝尔群零和常数",
+      "Davenport Zero-Sum Group Constant"
+    ],
+    [
+      "additive",
+      "奥尔森 p-群零和代数恒等式",
+      "Olson p-Group Zero-Sum Identity"
+    ],
+    [
+      "additive",
+      "布鲁姆–西萨克 3-AP 谱提升法",
+      "Bloom–Sisask Spectral Boosting"
+    ],
+    [
+      "additive",
+      "贝特曼–卡茨能量增量结构分解",
+      "Bateman–Katz Energy-Increment Decomposition"
+    ],
+    [
+      "additive",
+      "索利莫西乘性能量上界法",
+      "Solymosi Multiplicative-Energy Bound"
+    ],
+    [
+      "additive",
+      "鲁德涅夫三维点面关联计数",
+      "Rudnev 3D Point-Plane Incidence Bound"
+    ],
+    [
+      "additive",
+      "陶哲轩加性组合熵不等式",
+      "Tao Additive-Combinatorial Entropy Inequality"
+    ],
+    [
+      "additive",
+      "鲁扎熵三角不等式",
+      "Ruzsa Entropy Triangle Inequality"
+    ],
+    [
+      "additive",
+      "莫拉–桑德斯卷积平滑核",
+      "Sanders Almost-Periodicity Convolution"
+    ],
+    [
+      "compalg",
+      "库利–图基基-2 快速傅里叶变换",
+      "Cooley–Tukey Radix-2 FFT"
+    ],
+    [
+      "compalg",
+      "布鲁斯坦线性调频 Z 变换 FFT",
+      "Bluestein Chirp-Z FFT"
+    ],
+    [
+      "compalg",
+      "雷德素数长度快速傅里叶变换",
+      "Rader Prime-Length FFT"
+    ],
+    [
+      "compalg",
+      "数论变换 NTT（模费马/索利纳斯素数）",
+      "Number Theoretic Transform (NTT)"
+    ],
+    [
+      "compalg",
+      "舍恩哈格–施特拉森大整数乘法",
+      "Schönhage–Strassen Integer Multiplication"
+    ],
+    [
+      "compalg",
+      "菲勒渐近快速整数乘法",
+      "Fürer Asymptotic Integer Multiplication"
+    ],
+    [
+      "compalg",
+      "哈维–范德胡芬 O(n log n) 整数乘法",
+      "Harvey–van der Hoeven O(n log n) Multiplication"
+    ],
+    [
+      "compalg",
+      "卡拉楚巴递归分治乘法",
+      "Karatsuba Recursive Multiplication"
+    ],
+    [
+      "compalg",
+      "图姆–库克高阶多项式插值乘法",
+      "Toom–Cook (Toom-k) Multiplication"
+    ],
+    [
+      "compalg",
+      "蒙哥马利模乘与 REDC 约简",
+      "Montgomery Modular Multiplication (REDC)"
+    ],
+    [
+      "compalg",
+      "巴雷特预计算倒数模约简",
+      "Barrett Modular Reduction"
+    ],
+    [
+      "compalg",
+      "中国剩余定理加纳混合基重构",
+      "Chinese Remainder Theorem (Garner Reconstruction)"
+    ],
+    [
+      "compalg",
+      "莱默加速扩展欧几里得 GCD",
+      "Lehmer Accelerated Extended GCD"
+    ],
+    [
+      "compalg",
+      "半 GCD 次二次多项式矩阵递推",
+      "Half-GCD Subquadratic Recurrence"
+    ],
+    [
+      "compalg",
+      "斯坦因二进制移位最大公约数",
+      "Binary Stein GCD"
+    ],
+    [
+      "compalg",
+      "托内利–尚克斯模素数平方根",
+      "Tonelli–Shanks Modular Square Root"
+    ],
+    [
+      "compalg",
+      "西波拉二次扩域模平方根",
+      "Cipolla Quadratic-Extension Square Root"
+    ],
+    [
+      "compalg",
+      "伯利坎普–梅西最短线性递推",
+      "Berlekamp–Massey Linear Recurrence"
+    ],
+    [
+      "compalg",
+      "布赫伯格格罗布纳基临界对算法",
+      "Buchberger Gröbner Basis Algorithm"
+    ],
+    [
+      "compalg",
+      "福热尔 F4 稀疏矩阵格罗布纳约化",
+      "Faugère F4 Matrix Gröbner Reduction"
+    ],
+    [
+      "compalg",
+      "福热尔 F5 签名零约化判据",
+      "Faugère F5 Signature Gröbner Criterion"
+    ],
+    [
+      "compalg",
+      "柯林斯柱形代数分解 CAD",
+      "Collins Cylindrical Algebraic Decomposition (CAD)"
+    ],
+    [
+      "compalg",
+      "施图姆序列实根精确隔离器",
+      "Sturm Sequence Real-Root Isolator"
+    ],
+    [
+      "compalg",
+      "西尔维斯特次结式多项式余式序列",
+      "Sylvester Subresultant PRS"
+    ],
+    [
+      "compalg",
+      "伦斯特拉–伦斯特拉–洛瓦兹 LLL 格约化",
+      "Lenstra–Lenstra–Lovász (LLL) Lattice Reduction"
+    ],
+    [
+      "compalg",
+      "施诺尔–奥伊希纳 BKZ 分块格约化",
+      "Schnorr–Euchner BKZ Block Reduction"
+    ],
+    [
+      "compalg",
+      "巴拜最近超平面 CVP 求解器",
+      "Babai Nearest-Plane CVP Solver"
+    ],
+    [
+      "compalg",
+      "卡南最短格向量精确枚举",
+      "Kannan SVP Exact Enumeration"
+    ],
+    [
+      "compalg",
+      "米奇安乔–武加里斯沃罗诺伊胞腔格求解",
+      "Micciancio–Voulgaris Voronoi Cell Solver"
+    ],
+    [
+      "compalg",
+      "卡南–巴赫姆埃尔米特标准型 HNF",
+      "Kannan–Bachem Hermite Normal Form (HNF)"
+    ],
+    [
+      "compalg",
+      "斯托约汉史密斯标准型 SNF",
+      "Storjohann Smith Normal Form (SNF)"
+    ],
+    [
+      "compalg",
+      "维德曼稀疏线性系统克里洛夫求解",
+      "Wiedemann Sparse Linear Solver"
+    ],
+    [
+      "compalg",
+      "蒙哥马利分块兰乔斯 GF(2) 核求解",
+      "Block Lanczos over GF(2)"
+    ],
+    [
+      "compalg",
+      "施特拉森次立方矩阵乘法",
+      "Strassen Matrix Multiplication"
+    ],
+    [
+      "compalg",
+      "科珀史密斯–维诺格拉德张量激光法",
+      "Coppersmith–Winograd Tensor Laser"
+    ],
+    [
+      "compalg",
+      "范霍伊 LLL 多项式有理分解算法",
+      "van Hoeij LLL Polynomial Factorization"
+    ],
+    [
+      "compalg",
+      "察森豪斯亨泽尔提升整数多项式分解",
+      "Zassenhaus Hensel-Lifting Factorization"
+    ],
+    [
+      "compalg",
+      "卡尔托芬无平方与绝对不可约分解",
+      "Kaltofen Absolute Irreducibility Factorization"
+    ],
+    [
+      "compalg",
+      "云氏特征零无平方多项式分解",
+      "Yun's Square-Free Factorization"
+    ],
+    [
+      "compalg",
+      "穆塞尔有理函数部分分式分解",
+      "Musser Partial-Fraction Decomposition"
+    ],
+    [
+      "compalg",
+      "里施初等函数符号积分判决算法",
+      "Risch Symbolic Integration Algorithm"
+    ],
+    [
+      "compalg",
+      "戈斯珀超几何不定求和算法",
+      "Gosper Hypergeometric Indefinite Summation"
+    ],
+    [
+      "compalg",
+      "蔡尔伯格创造性望远镜恒等式证明",
+      "Zeilberger Creative Telescoping"
+    ],
+    [
+      "compalg",
+      "吴文俊特征列三角化消元法",
+      "Wu's Characteristic-Set Triangulation"
+    ],
+    [
+      "compalg",
+      "拉扎德正规链三角分解算法",
+      "Lazard Regular-Chain Triangular Decomposition"
+    ],
+    [
+      "compalg",
+      "伯科维茨无除法特征多项式算法",
+      "Berkowitz Division-Free Characteristic Polynomial"
+    ],
+    [
+      "compalg",
+      "巴雷斯无分数精确行列式消元",
+      "Bareiss Fraction-Free Determinant"
+    ],
+    [
+      "compalg",
+      "迪克森结式隐式化消元器",
+      "Dixon Resultant Elimination"
+    ],
+    [
+      "compalg",
+      "麦考利多元齐次结式行列式",
+      "Macaulay Multivariate Resultant"
+    ],
+    [
+      "compalg",
+      "伯恩斯坦稀疏混合体积多面体同伦",
+      "Bernshtein Polyhedral Homotopy Solver"
+    ],
+    [
+      "compalg",
+      "法尔–鲁埃尔有理单变量表示 RUR",
+      "Rouillier Rational Univariate Representation"
+    ],
+    [
+      "compalg",
+      "笛卡尔符号法则文森特–柯林斯–阿克里塔斯隔离",
+      "Vincent–Collins–Akritas Root Isolation"
+    ],
+    [
+      "compalg",
+      "帕恩高速多点多项式求值树",
+      "Subproduct-Tree Multipoint Evaluation"
+    ],
+    [
+      "compalg",
+      "拉格朗日重心快速多项式插值",
+      "Fast Barycentric Polynomial Interpolation"
+    ],
+    [
+      "compalg",
+      "布伦特–孔幂级数复合与逆演算法",
+      "Brent–Kung Power-Series Composition"
+    ],
+    [
+      "compalg",
+      "牛顿迭代形式幂级数平方根与逆",
+      "Newton Formal Power-Series Inversion"
+    ],
+    [
+      "compalg",
+      "施莱尔–西姆斯置换群强生成基",
+      "Schreier–Sims Permutation Group Base"
+    ],
+    [
+      "compalg",
+      "托德–考克斯特陪集枚举算法",
+      "Todd–Coxeter Coset Enumeration"
+    ],
+    [
+      "compalg",
+      "克努特–本迪克斯重写系统完备化",
+      "Knuth–Bendix Term-Rewriting Completion"
+    ],
+    [
+      "compalg",
+      "迈尔–梅耶尔双指数理想成员检验",
+      "Mayr–Meyer Ideal Membership Engine"
+    ],
+    [
+      "compalg",
+      "波普–弗洛贝尔 p-进牛顿多边形分解",
+      "p-adic Newton Polygon Factorization"
+    ],
+    [
+      "compalg",
+      "蒙特斯 OM 局部理想素分解算法",
+      "Montes OM Local-Factorization Algorithm"
+    ],
+    [
+      "compalg",
+      "贝祖矩阵快速有理重构",
+      "Fast Rational Reconstruction (Wang–Pan)"
+    ],
+    [
+      "compalg",
+      "帕德–埃尔米特矩阵有理逼近器",
+      "Hermite–Padé Matrix Approximant"
+    ],
+    [
+      "compalg",
+      "加拉格尔–科恩稀疏插值本奥尔–蒂瓦里法",
+      "Ben-Or–Tiwari Sparse Interpolation"
+    ],
+    [
+      "compalg",
+      "齐佩尔概率多元多项式插值",
+      "Zippel Probabilistic Multivariate Interpolation"
+    ],
+    [
+      "compalg",
+      "阿达马界模素数多项式 GCD",
+      "Modular Brown–Collins Polynomial GCD"
+    ],
+    [
+      "compalg",
+      "伯恩斯坦–杨常数时间步进 GCD",
+      "Bernstein–Yang Divstep Constant-Time GCD"
+    ],
+    [
+      "compalg",
+      "克罗内克替换多元转单元快速乘法",
+      "Kronecker Substitution Fast Multiplication"
+    ],
+    [
+      "compalg",
+      "舍恩哈格二进制分裂法常数高精度求值",
+      "Binary Splitting High-Precision Evaluator"
+    ],
+    [
+      "geometry",
+      "格罗滕迪克–莱夫谢茨平展上同调迹公式",
+      "Grothendieck–Lefschetz Étale Trace Formula"
+    ],
+    [
+      "geometry",
+      "外尔猜想德林涅权重纯度检核",
+      "Weil Conjectures Deligne Purity Check"
+    ],
+    [
+      "geometry",
+      "贝特洛–奥格斯晶体上同调",
+      "Berthelot–Ogus Crystalline Cohomology"
+    ],
+    [
+      "geometry",
+      "德拉姆上同调霍奇滤子分解",
+      "De Rham Cohomology Hodge Filtration"
+    ],
+    [
+      "geometry",
+      "沃沃茨基动机上同调切片塔",
+      "Voevodsky Motivic Cohomology Slice Tower"
+    ],
+    [
+      "geometry",
+      "巴特–肖尔策棱镜上同调",
+      "Bhatt–Scholze Prismatic Cohomology"
+    ],
+    [
+      "geometry",
+      "完美oid 空间倾斜等价函子",
+      "Perfectoid Space Tilting Equivalence"
+    ],
+    [
+      "geometry",
+      "克劳森–肖尔策凝聚数学液体模",
+      "Clausen–Scholze Condensed Liquid Modules"
+    ],
+    [
+      "geometry",
+      "希策布鲁赫–黎曼–罗赫指标公式",
+      "Hirzebruch–Riemann–Roch Formula"
+    ],
+    [
+      "geometry",
+      "格罗滕迪克–黎曼–罗赫前推定理",
+      "Grothendieck–Riemann–Roch Pushforward"
+    ],
+    [
+      "geometry",
+      "塞尔对偶凝聚层配对",
+      "Serre Duality Coherent-Sheaf Pairing"
+    ],
+    [
+      "geometry",
+      "米田引理可表函子提升",
+      "Yoneda Lemma Representability Lift"
+    ],
+    [
+      "geometry",
+      "勒雷–塞尔谱序列收敛器",
+      "Leray–Serre Spectral Sequence"
+    ],
+    [
+      "geometry",
+      "亚当斯谱序列稳定同伦群计算",
+      "Adams Spectral Sequence"
+    ],
+    [
+      "geometry",
+      "格罗滕迪克复合函子谱序列",
+      "Grothendieck Composition Spectral Sequence"
+    ],
+    [
+      "geometry",
+      "导出范畴三角截断 t-结构",
+      "Derived Category Triangulated t-Structure"
+    ],
+    [
+      "geometry",
+      "BBDG 反常层分解定理",
+      "BBDG Perverse-Sheaf Decomposition Theorem"
+    ],
+    [
+      "geometry",
+      "戈雷斯基–麦克弗森交上同调",
+      "Goresky–MacPherson Intersection Cohomology"
+    ],
+    [
+      "geometry",
+      "热带几何伯格曼扇骨架提取",
+      "Tropical Geometry Bergman Fan Extractor"
+    ],
+    [
+      "geometry",
+      "贝尔科维奇非阿基米德解析化空间",
+      "Berkovich Non-Archimedean Analytification"
+    ],
+    [
+      "geometry",
+      "阿拉克洛夫算术相交数配对",
+      "Arakelov Arithmetic Intersection Pairing"
+    ],
+    [
+      "geometry",
+      "内龙–泰特椭圆曲线典范高度",
+      "Néron–Tate Canonical Height"
+    ],
+    [
+      "geometry",
+      "霍奇猜想代数闭链探针",
+      "Hodge Conjecture Algebraic-Cycle Probe"
+    ],
+    [
+      "geometry",
+      "泰特猜想伽罗瓦不变子空间探针",
+      "Tate Conjecture Galois-Invariant Probe"
+    ],
+    [
+      "geometry",
+      "外尔配对椭圆曲线挠点校验",
+      "Weil Pairing Elliptic-Torsion Check"
+    ],
+    [
+      "geometry",
+      "舒夫–埃尔基斯–阿特金 SEA 点计数",
+      "Schoof–Elkies–Atkin (SEA) Point Counting"
+    ],
+    [
+      "geometry",
+      "凯德拉亚蒙斯基–瓦施尼策尔 p-进点计数",
+      "Kedlaya Monsky–Washnitzer Point Counting"
+    ],
+    [
+      "geometry",
+      "佐藤典范提升有限域点计数",
+      "Satoh Canonical-Lift Point Counting"
+    ],
+    [
+      "geometry",
+      "拉德尔–万 p-进上同调 ζ 函数计算",
+      "Lauder–Wan p-adic Deformation Zeta"
+    ],
+    [
+      "geometry",
+      "哈维变形法超椭圆曲线点计数",
+      "Harvey Average-Polynomial-Time Point Counting"
+    ],
+    [
+      "geometry",
+      "广中平祐特征零奇点消解",
+      "Hironaka Resolution of Singularities"
+    ],
+    [
+      "geometry",
+      "德容代数簇变更光滑化定理",
+      "de Jong Alterations Desingularization"
+    ],
+    [
+      "geometry",
+      "森重文极小模型纲领 MMP 翻转",
+      "Mori Minimal Model Program (MMP) Flip"
+    ],
+    [
+      "geometry",
+      "芒福德几何不变量理论 GIT 商",
+      "Mumford Geometric Invariant Theory (GIT)"
+    ],
+    [
+      "geometry",
+      "德林涅–芒福德稳定曲线模叠",
+      "Deligne–Mumford Stable-Curve Moduli Stack"
+    ],
+    [
+      "geometry",
+      "康采维奇稳定映射格罗莫夫–威滕不变量",
+      "Kontsevich Gromov–Witten Invariants"
+    ],
+    [
+      "geometry",
+      "唐纳森–托马斯曲线计数不变量",
+      "Donaldson–Thomas Curve-Counting Invariant"
+    ],
+    [
+      "geometry",
+      "布里奇兰稳定性条件壁穿越公式",
+      "Bridgeland Stability Wall-Crossing Formula"
+    ],
+    [
+      "geometry",
+      "扎里斯基主定理正则态射判定",
+      "Zariski Main Theorem Normalization Check"
+    ],
+    [
+      "geometry",
+      "小平消没定理正线丛上同调",
+      "Kodaira Vanishing Theorem"
+    ],
+    [
+      "geometry",
+      "川又–维韦格对数消没定理",
+      "Kawamata–Viehweg Vanishing Theorem"
+    ],
+    [
+      "geometry",
+      "贝祖高维射影相交重数定理",
+      "Bézout Projective Intersection Multiplicity"
+    ],
+    [
+      "geometry",
+      "富尔顿周环相交理论陈类展开",
+      "Fulton Chow-Ring Intersection Calculus"
+    ],
+    [
+      "geometry",
+      "博特残数环面局部化积分",
+      "Atiyah–Bott Torus Localization Formula"
+    ],
+    [
+      "geometry",
+      "阿尔廷代数空间与叠可表准则",
+      "Artin Representability Criterion"
+    ],
+    [
+      "geometry",
+      "盖茨戈里–罗森布鲁姆导出代数几何",
+      "Derived Algebraic Geometry Cotangent Complex"
+    ],
+    [
+      "geometry",
+      "伊卢西余切复形形变障碍类",
+      "Illusie Cotangent-Complex Deformation"
+    ],
+    [
+      "geometry",
+      "格罗滕迪克平展基本群",
+      "Grothendieck Étale Fundamental Group"
+    ],
+    [
+      "geometry",
+      "望月新一远阿贝尔截面校验框架",
+      "Grothendieck–Mochizuki Anabelian Section Probe"
+    ],
+    [
+      "geometry",
+      "奎伦高阶代数 K-理论 Q-构造",
+      "Quillen Higher Algebraic K-Theory"
+    ],
+    [
+      "geometry",
+      "米尔诺 K-理论与伽罗瓦上同调范数剩余",
+      "Voevodsky–Rost Norm-Residue Isomorphism"
+    ],
+    [
+      "geometry",
+      "法尔廷斯几乎平展扩张比较定理",
+      "Faltings Almost-Étale Comparison Theorem"
+    ],
+    [
+      "geometry",
+      "方丹 p-进霍奇理论 B_dR 周期环",
+      "Fontaine p-adic Hodge B_dR Period Ring"
+    ],
+    [
+      "geometry",
+      "舒伯特演算格拉斯曼流形相交",
+      "Schubert Calculus Grassmannian Intersection"
+    ],
+    [
+      "geometry",
+      "利特尔伍德–理查森系数蜂巢计数",
+      "Littlewood–Richardson Honeycomb Rule"
+    ],
+    [
+      "geometry",
+      "卡斯特尔努沃–芒福德正则度边界",
+      "Castelnuovo–Mumford Regularity Bound"
+    ],
+    [
+      "geometry",
+      "格林–拉扎斯菲尔德合冲消没检验",
+      "Green–Lazarsfeld Syzygy Vanishing"
+    ],
+    [
+      "geometry",
+      "希尔伯特合冲定理自由消解链",
+      "Hilbert Syzygy Free-Resolution Chain"
+    ],
+    [
+      "geometry",
+      "科恩–麦考利深度正则序列校验",
+      "Cohen–Macaulay Depth Sequence Check"
+    ],
+    [
+      "geometry",
+      "戈伦斯坦对偶化复形对称检查",
+      "Gorenstein Dualizing-Complex Symmetry"
+    ],
+    [
+      "geometry",
+      "莱夫谢茨超平面切片同调同构",
+      "Lefschetz Hyperplane Section Theorem"
+    ],
+    [
+      "geometry",
+      "阿贝尔–雅可比映射中间雅可比簇",
+      "Abel–Jacobi Intermediate-Jacobian Map"
+    ],
+    [
+      "geometry",
+      "托雷利定理周期映射单射检核",
+      "Torelli Theorem Period-Map Injectivity"
+    ],
+    [
+      "geometry",
+      "马祖尔–泰特–泰特尔鲍姆例外零点不变量",
+      "Mazur–Tate–Teitelbaum L-Invariant"
+    ],
+    [
+      "geometry",
+      "格罗滕迪克标准猜想数值等价探针",
+      "Grothendieck Standard-Conjectures Probe"
+    ],
+    [
+      "harmonic",
+      "普朗歇尔酉能量守恒恒等式",
+      "Plancherel Unitary Energy Identity"
+    ],
+    [
+      "harmonic",
+      "豪斯多夫–杨傅里叶范数界",
+      "Hausdorff–Young Fourier Norm Bound"
+    ],
+    [
+      "harmonic",
+      "哈代–李特尔伍德–索伯列夫分数次积分",
+      "Hardy–Littlewood–Sobolev Fractional Integral"
+    ],
+    [
+      "harmonic",
+      "卡尔德隆–齐格蒙德奇异积分算子",
+      "Calderón–Zygmund Singular Integral"
+    ],
+    [
+      "harmonic",
+      "李特尔伍德–佩利二进频率分解",
+      "Littlewood–Paley Dyadic Decomposition"
+    ],
+    [
+      "harmonic",
+      "佩利–维纳带限解析增长定理",
+      "Paley–Wiener Bandlimited Theorem"
+    ],
+    [
+      "harmonic",
+      "伯林–塞尔伯格极值优函数构造",
+      "Beurling–Selberg Extremal Majorant"
+    ],
+    [
+      "harmonic",
+      "瓦勒三角多项式精确逼近",
+      "Vaaler Trigonometric Approximant"
+    ],
+    [
+      "harmonic",
+      "驻相法振荡积分渐近展开",
+      "Stationary Phase Oscillatory Integral"
+    ],
+    [
+      "harmonic",
+      "最速下降法复平面鞍点积分",
+      "Method of Steepest Descent (Saddle Point)"
+    ],
+    [
+      "harmonic",
+      "梅林–巴恩斯复围道积分",
+      "Mellin–Barnes Contour Integral"
+    ],
+    [
+      "harmonic",
+      "博赫纳–里斯球面求和算子",
+      "Bochner–Riesz Spherical Summability"
+    ],
+    [
+      "harmonic",
+      "施泰因–托马斯傅里叶限制定理",
+      "Stein–Tomas Fourier Restriction"
+    ],
+    [
+      "harmonic",
+      "布尔甘–德米特 l² 频谱解耦定理",
+      "Bourgain–Demeter l² Decoupling Theorem"
+    ],
+    [
+      "harmonic",
+      "费弗曼–施泰因向量极大不等式",
+      "Fefferman–Stein Maximal Inequality"
+    ],
+    [
+      "harmonic",
+      "卡尔森–亨特傅里叶级数逐点收敛",
+      "Carleson–Hunt Pointwise Convergence"
+    ],
+    [
+      "harmonic",
+      "多贝西紧支集正交小波多分辨分析",
+      "Daubechies Wavelet Multiresolution"
+    ],
+    [
+      "harmonic",
+      "加博尔时频框架相空间投影",
+      "Gabor Time-Frequency Frame Projection"
+    ],
+    [
+      "harmonic",
+      "希尔伯特–施密特紧算子迹范数",
+      "Hilbert–Schmidt Operator Trace Norm"
+    ],
+    [
+      "harmonic",
+      "弗雷德霍姆行列式正则化乘积",
+      "Fredholm Determinant Regularized Product"
+    ],
+    [
+      "harmonic",
+      "自伴算子谱测度分解定理",
+      "Spectral Resolution of Self-Adjoint Operators"
+    ],
+    [
+      "harmonic",
+      "希勒–吉田压缩半群生成元检验",
+      "Hille–Yosida Semigroup Generator"
+    ],
+    [
+      "harmonic",
+      "拉克斯–米尔格拉姆强制变分求解",
+      "Lax–Milgram Coercive Variational Form"
+    ],
+    [
+      "harmonic",
+      "索伯列夫嵌入正则性指标校准",
+      "Sobolev Embedding Regularity Check"
+    ],
+    [
+      "harmonic",
+      "纳什–莫泽硬隐函数迭代",
+      "Nash–Moser Hard Implicit Function"
+    ],
+    [
+      "harmonic",
+      "KAM 拟周期不变环面持续性",
+      "KAM Quasi-Periodic Torus Persistence"
+    ],
+    [
+      "harmonic",
+      "霍尔曼德微局部分析波前集",
+      "Hörmander Microlocal Wavefront Set"
+    ],
+    [
+      "harmonic",
+      "科恩–尼伦伯格伪微分算子演算",
+      "Kohn–Nirenberg Pseudodifferential Calculus"
+    ],
+    [
+      "harmonic",
+      "阿蒂亚–辛格椭圆算子指标定理",
+      "Atiyah–Singer Index Theorem"
+    ],
+    [
+      "harmonic",
+      "里斯–索林复插值算子范数界",
+      "Riesz–Thorin Complex Interpolation"
+    ],
+    [
+      "harmonic",
+      "马尔钦凯维奇弱型实插值定理",
+      "Marcinkiewicz Real Interpolation"
+    ],
+    [
+      "harmonic",
+      "考特勒–施泰因几乎正交算子引理",
+      "Cotlar–Stein Almost-Orthogonality Lemma"
+    ],
+    [
+      "harmonic",
+      "大卫–茹尔内 T(1) 奇异积分判据",
+      "David–Journé T(1) Criterion"
+    ],
+    [
+      "harmonic",
+      "希尔伯特变换共轭调和投影",
+      "Hilbert Transform Conjugate Projection"
+    ],
+    [
+      "harmonic",
+      "拉东变换断层反演核",
+      "Radon Transform Tomographic Inversion"
+    ],
+    [
+      "harmonic",
+      "杨氏卷积 Lᵖ 范数锐界（贝克纳）",
+      "Beckner Sharp Young Convolution Bound"
+    ],
+    [
+      "harmonic",
+      "纳尔逊超压缩半群估计",
+      "Nelson Hypercontractivity Estimate"
+    ],
+    [
+      "harmonic",
+      "格罗斯对数索伯列夫不等式",
+      "Gross Logarithmic Sobolev Inequality"
+    ],
+    [
+      "harmonic",
+      "加利亚尔多–尼伦伯格插值不等式",
+      "Gagliardo–Nirenberg Interpolation"
+    ],
+    [
+      "harmonic",
+      "布伦–闵可夫斯基凸集测度不等式",
+      "Brunn–Minkowski Volume Inequality"
+    ],
+    [
+      "harmonic",
+      "普雷科帕–莱因德勒对数凹积分界",
+      "Prékopa–Leindler Log-Concave Inequality"
+    ],
+    [
+      "harmonic",
+      "巴斯坎普–利布多线性积分极值",
+      "Brascamp–Lieb Multilinear Inequality"
+    ],
+    [
+      "harmonic",
+      "盖尔范德–奈马克 C*-代数谱表示",
+      "Gelfand–Naimark C*-Algebra Representation"
+    ],
+    [
+      "harmonic",
+      "冯·诺依曼双换位子因子分类",
+      "von Neumann Bicommutant Factor Classifier"
+    ],
+    [
+      "harmonic",
+      "孔涅非交换几何循环上同调",
+      "Connes Noncommutative Cyclic Cohomology"
+    ],
+    [
+      "harmonic",
+      "巴拿赫–阿劳格鲁弱*紧性抽取",
+      "Banach–Alaoglu Weak* Compactness"
+    ],
+    [
+      "harmonic",
+      "哈恩–巴拿赫凸分离泛函延拓",
+      "Hahn–Banach Separation Extension"
+    ],
+    [
+      "harmonic",
+      "克莱因–米尔曼极端点凸包重构",
+      "Krein–Milman Extreme-Point Reconstruction"
+    ],
+    [
+      "harmonic",
+      "阿斯科利–阿尔泽拉等度连续紧性",
+      "Arzelà–Ascoli Equicontinuity Compactness"
+    ],
+    [
+      "harmonic",
+      "绍德尔椭圆偏微分先验估计",
+      "Schauder Elliptic A-Priori Estimate"
+    ],
+    [
+      "harmonic",
+      "德乔治–纳什–莫泽赫尔德正则性",
+      "De Giorgi–Nash–Moser Hölder Regularity"
+    ],
+    [
+      "harmonic",
+      "卡法雷利完全非线性椭圆粘性解",
+      "Caffarelli Fully Nonlinear Viscosity Estimate"
+    ],
+    [
+      "harmonic",
+      "克兰德尔–利翁斯哈密顿–雅可比粘性解",
+      "Crandall–Lions Viscosity Solution"
+    ],
+    [
+      "harmonic",
+      "斯特里哈茨色散方程时空估计",
+      "Strichartz Dispersive Space-Time Estimate"
+    ],
+    [
+      "harmonic",
+      "布尔甘 X^{s,b} 色散周期空间分解",
+      "Bourgain X^{s,b} Dispersive Space"
+    ],
+    [
+      "harmonic",
+      "克莱纳曼–马歇东双线性零结构估计",
+      "Klainerman–Machedon Null-Form Estimate"
+    ],
+    [
+      "harmonic",
+      "费弗曼球乘子反例频谱测试",
+      "Fefferman Ball-Multiplier Spectral Probe"
+    ],
+    [
+      "harmonic",
+      "陶哲轩双线性限制波包分解",
+      "Tao Bilinear Restriction Wave-Packet"
+    ],
+    [
+      "harmonic",
+      "古思多项式分割限制估计",
+      "Guth Polynomial-Partitioning Restriction"
+    ],
+    [
+      "harmonic",
+      "贝索夫空间三指标频带刻画",
+      "Besov Space Tri-Index Characterization"
+    ],
+    [
+      "harmonic",
+      "特里贝尔–利佐尔金函数空间范数",
+      "Triebel–Lizorkin Space Norm"
+    ],
+    [
+      "harmonic",
+      "约翰–尼伦伯格 BMO 指数衰减",
+      "John–Nirenberg BMO Exponential Decay"
+    ],
+    [
+      "harmonic",
+      "穆肯豪普特 A_p 权函数极大算子",
+      "Muckenhoupt A_p Weight Bound"
+    ],
+    [
+      "harmonic",
+      "卡德松–辛格铺砌正交投影（MSS）",
+      "Kadison–Singer Paving (Marcus–Spielman–Srivastava)"
+    ],
+    [
+      "harmonic",
+      "外尔特征值渐近计数定律",
+      "Weyl Eigenvalue Asymptotic Law"
+    ],
+    [
+      "prob",
+      "克拉默随机素数模型校准",
+      "Cramér Random Prime Model Calibration"
+    ],
+    [
+      "prob",
+      "格兰维尔–桑达拉拉扬伪装积性函数法",
+      "Granville–Soundararajan Pretentious Method"
+    ],
+    [
+      "prob",
+      "埃尔德什–卡茨素因子个数正态律",
+      "Erdős–Kac Normal-Order Gaussian Law"
+    ],
+    [
+      "prob",
+      "塞尔伯格 log|ζ| 中心极限定理",
+      "Selberg Central Limit Theorem for log|ζ|"
+    ],
+    [
+      "prob",
+      "蒙哥马利–奥德里兹科 GUE 间距统计",
+      "Montgomery–Odlyzko GUE Spacing Statistics"
+    ],
+    [
+      "prob",
+      "卡茨–萨尔纳克对称群族分类器",
+      "Katz–Sarnak Symmetry-Type Classifier"
+    ],
+    [
+      "prob",
+      "特雷西–威多姆边缘特征值分布",
+      "Tracy–Widom Edge Fluctuation Distribution"
+    ],
+    [
+      "prob",
+      "维格纳半圆谱密度分布律",
+      "Wigner Semicircle Spectral Density"
+    ],
+    [
+      "prob",
+      "马尔琴科–帕斯图尔协方差谱律",
+      "Marchenko–Pastur Covariance Law"
+    ],
+    [
+      "prob",
+      "戴森布朗运动特征值排斥动力学",
+      "Dyson Brownian Motion Repulsion"
+    ],
+    [
+      "prob",
+      "斯坦因方法正态逼近距离界",
+      "Stein's Method Distributional Distance"
+    ],
+    [
+      "prob",
+      "陈–斯坦因泊松聚团逼近界",
+      "Chen–Stein Poisson Clumping Bound"
+    ],
+    [
+      "prob",
+      "非对称洛瓦兹局部引理",
+      "Asymmetric Lovász Local Lemma"
+    ],
+    [
+      "prob",
+      "莫泽–塔尔多斯算法化局部引理",
+      "Moser–Tardos Algorithmic LLL"
+    ],
+    [
+      "prob",
+      "塔拉格兰德乘积空间集中不等式",
+      "Talagrand Concentration Inequality"
+    ],
+    [
+      "prob",
+      "麦克迪尔米德有界差分集中界",
+      "McDiarmid Bounded-Differences Bound"
+    ],
+    [
+      "prob",
+      "阿祖马–霍夫丁鞅尾概率界",
+      "Azuma–Hoeffding Martingale Tail Bound"
+    ],
+    [
+      "prob",
+      "切尔诺夫–克拉默大偏差速率函数",
+      "Chernoff–Cramér Large-Deviation Rate"
+    ],
+    [
+      "prob",
+      "萨诺夫经验测度相对熵大偏差",
+      "Sanov Empirical-Measure Divergence"
+    ],
+    [
+      "prob",
+      "吉布斯自由能变分上下界",
+      "Gibbs Free-Energy Variational Bound"
+    ],
+    [
+      "prob",
+      "梅特罗波利斯–黑斯廷斯 MCMC 采样器",
+      "Metropolis–Hastings MCMC Sampler"
+    ],
+    [
+      "prob",
+      "哈密顿蒙特卡罗辛积分采样",
+      "Hamiltonian Monte Carlo (HMC) Sampler"
+    ],
+    [
+      "prob",
+      "模拟退火玻尔兹曼降温调度",
+      "Simulated Annealing Boltzmann Schedule"
+    ],
+    [
+      "prob",
+      "帕里西副本对称性破缺拟设",
+      "Parisi Replica Symmetry Breaking Ansatz"
+    ],
+    [
+      "prob",
+      "空腔法置信传播边际推断",
+      "Cavity Method Belief Propagation"
+    ],
+    [
+      "prob",
+      "伊辛模型转移矩阵配分函数",
+      "Ising Transfer-Matrix Partition Sum"
+    ],
+    [
+      "prob",
+      "伯恩斯坦方差自适应尾概率界",
+      "Bernstein Variance-Adaptive Tail Bound"
+    ],
+    [
+      "prob",
+      "贝内特泊松型指数集中界",
+      "Bennett Exponential Tail Bound"
+    ],
+    [
+      "prob",
+      "贝里–埃森中心极限误差锐界",
+      "Berry–Esseen CLT Error Bound"
+    ],
+    [
+      "prob",
+      "杜布可选停时鞅恒等式",
+      "Doob Optional-Stopping Martingale"
+    ],
+    [
+      "prob",
+      "伊藤随机微分引理积分核",
+      "Itô Stochastic Differential Calculus"
+    ],
+    [
+      "prob",
+      "吉尔萨诺夫测度变换漂移消除",
+      "Girsanov Measure-Change Drift Removal"
+    ],
+    [
+      "prob",
+      "费曼–卡茨随机路径积分表示",
+      "Feynman–Kac Path-Integral Representation"
+    ],
+    [
+      "prob",
+      "施拉姆–勒夫纳演化 SLE 临界界面",
+      "Schramm–Loewner Evolution (SLE)"
+    ],
+    [
+      "prob",
+      "沃瑟斯坦最优传输康托罗维奇对偶",
+      "Wasserstein Optimal-Transport Dual"
+    ],
+    [
+      "prob",
+      "布雷尼尔最优传输凸梯度映射",
+      "Brenier Optimal-Transport Map"
+    ],
+    [
+      "prob",
+      "平斯克 KL 散度与总变差不等式",
+      "Pinsker KL–Total-Variation Inequality"
+    ],
+    [
+      "prob",
+      "矩阵伯恩斯坦非交换集中不等式",
+      "Tropp Matrix Bernstein Inequality"
+    ],
+    [
+      "prob",
+      "阿尔斯韦德–温特算子切尔诺夫界",
+      "Ahlswede–Winter Operator Chernoff Bound"
+    ],
+    [
+      "prob",
+      "弗里德曼鞅二次变差指数界",
+      "Freedman Martingale Concentration Bound"
+    ],
+    [
+      "prob",
+      "卡哈内–辛钦随机级数范数等价",
+      "Kahane–Khinchin Random-Series Equivalence"
+    ],
+    [
+      "prob",
+      "博雷尔–坎泰利零一律尾事件判定",
+      "Borel–Cantelli Zero-One Tail Test"
+    ],
+    [
+      "prob",
+      "柯尔莫哥洛夫三级数收敛判据",
+      "Kolmogorov Three-Series Criterion"
+    ],
+    [
+      "prob",
+      "列维特征函数连续性反演定理",
+      "Lévy Characteristic-Function Continuity"
+    ],
+    [
+      "prob",
+      "大数律埃尔德什–瑞尼最大间隔",
+      "Erdős–Rényi Maximum-Run Law"
+    ],
+    [
+      "prob",
+      "波利亚罐子强化随机过程",
+      "Pólya Urn Reinforcement Process"
+    ],
+    [
+      "prob",
+      "金曼合并树祖先分支分布",
+      "Kingman Coalescent Tree Distribution"
+    ],
+    [
+      "prob",
+      "高斯自由场 GFF 对数关联场",
+      "Gaussian Free Field (GFF) Correlation"
+    ],
+    [
+      "prob",
+      "高斯乘性混沌 GMC 临界测度",
+      "Gaussian Multiplicative Chaos (GMC)"
+    ],
+    [
+      "prob",
+      "哈珀随机积性函数低阶矩定理",
+      "Harper Random Multiplicative Low-Moment"
+    ],
+    [
+      "prob",
+      "基廷–斯奈斯随机矩阵 ζ 函数矩猜想",
+      "Keating–Snaith RMT Zeta-Moment Formula"
+    ],
+    [
+      "prob",
+      "弗里德曼随机正则图谱间隙",
+      "Friedman Random-Regular Spectral Gap"
+    ],
+    [
+      "prob",
+      "阿尔杜斯局部弱收敛稀疏图极限",
+      "Aldous–Steele Objective Method"
+    ],
+    [
+      "prob",
+      "洛瓦兹–塞格迪图极限 Graphon 采样",
+      "Lovász–Szegedy Graphon Convergence"
+    ],
+    [
+      "prob",
+      "拉普拉斯特征函数量子唯一遍历 QUE",
+      "Lindenstrauss Quantum Unique Ergodicity"
+    ],
+    [
+      "prob",
+      "马尔可夫链耦合混合时间界",
+      "Markov Chain Coupling Mixing-Time Bound"
+    ],
+    [
+      "prob",
+      "迪亚科尼斯–沙阿沙阿尼截止现象",
+      "Diaconis–Shahshahani Cutoff Analysis"
+    ],
+    [
+      "prob",
+      "庞加莱谱间隙与电导混合估计",
+      "Poincaré Spectral-Gap Mixing Bound"
+    ],
+    [
+      "prob",
+      "卡伦–勒布随机游走回归检验",
+      "Pólya Random-Walk Recurrence Test"
+    ],
+    [
+      "prob",
+      "斯皮策波动恒等式随机游走极值",
+      "Spitzer Fluctuation Identity"
+    ],
+    [
+      "langlands",
+      "阿瑟–塞尔伯格迹公式稳定化",
+      "Arthur–Selberg Trace-Formula Stabilization"
+    ],
+    [
+      "langlands",
+      "朗兰兹函子性基变换提升",
+      "Langlands Functoriality Base Change"
+    ],
+    [
+      "langlands",
+      "雅凯–朗兰兹四元数代数对应",
+      "Jacquet–Langlands Quaternion Correspondence"
+    ],
+    [
+      "langlands",
+      "佐武球面赫克代数同构",
+      "Satake Spherical Hecke Isomorphism"
+    ],
+    [
+      "langlands",
+      "卡日丹–卢斯蒂格多项式求值器",
+      "Kazhdan–Lusztig Polynomial Evaluator"
+    ],
+    [
+      "langlands",
+      "外尔特征标公式权空间重数",
+      "Weyl Character Formula Weight Multiplicity"
+    ],
+    [
+      "langlands",
+      "哈里什–钱德拉普朗歇尔测度",
+      "Harish-Chandra Plancherel Measure"
+    ],
+    [
+      "langlands",
+      "基里洛夫余伴随轨道特征标法",
+      "Kirillov Coadjoint-Orbit Method"
+    ],
+    [
+      "langlands",
+      "彼得–外尔紧群矩阵元正交分解",
+      "Peter–Weyl Compact-Group Decomposition"
+    ],
+    [
+      "langlands",
+      "舒尔–外尔对偶张量空间分解",
+      "Schur–Weyl Duality Tensor Decomposition"
+    ],
+    [
+      "langlands",
+      "弗罗贝尼乌斯互反诱导表示配对",
+      "Frobenius Reciprocity Induced Representation"
+    ],
+    [
+      "langlands",
+      "麦基双陪集限制表示定理",
+      "Mackey Double-Coset Restriction"
+    ],
+    [
+      "langlands",
+      "博雷尔–外尔–博特旗流形上同调实现",
+      "Borel–Weil–Bott Cohomological Realization"
+    ],
+    [
+      "langlands",
+      "几何佐武等价反常层张量范畴",
+      "Geometric Satake Equivalence"
+    ],
+    [
+      "langlands",
+      "吴宝珠希钦纤维化基本引理",
+      "Ngô Fundamental Lemma (Hitchin Fibration)"
+    ],
+    [
+      "langlands",
+      "德林费尔德 Shtuka 函数域对应",
+      "Drinfeld Shtuka Function-Field Correspondence"
+    ],
+    [
+      "langlands",
+      "拉弗格全局朗兰兹参数化",
+      "Lafforgue Global Langlands Parametrization"
+    ],
+    [
+      "langlands",
+      "伯恩斯坦–泽列文斯基 p-进分类",
+      "Bernstein–Zelevinsky p-adic Classification"
+    ],
+    [
+      "langlands",
+      "豪 θ 对应对偶约化群配对",
+      "Howe Theta Correspondence Dual Pair"
+    ],
+    [
+      "langlands",
+      "科斯坦特分拆函数权空间重数",
+      "Kostant Partition-Function Multiplicity"
+    ],
+    [
+      "langlands",
+      "法尔格–肖尔策几何化局部朗兰兹",
+      "Fargues–Scholze Geometrization of Local Langlands"
+    ],
+    [
+      "langlands",
+      "哈里斯–泰勒局部朗兰兹对应",
+      "Harris–Taylor Local Langlands Correspondence"
+    ],
+    [
+      "langlands",
+      "亨尼亚尔局部朗兰兹极简证明核",
+      "Henniart Local Langlands Correspondence"
+    ],
+    [
+      "langlands",
+      "金–沙希迪对称幂函子提升",
+      "Kim–Shahidi Symmetric-Power Functoriality"
+    ],
+    [
+      "langlands",
+      "牛顿–索恩全对称幂自守性提升",
+      "Newton–Thorne All-Symmetric-Power Automorphy"
+    ],
+    [
+      "langlands",
+      "布莱希–马歇尔朗兰兹自守谱界",
+      "Blomer–Brumley Ramanujan Spectral Bound"
+    ],
+    [
+      "langlands",
+      "阿瑟内窥分类古典群自守谱",
+      "Arthur Endoscopic Classification"
+    ],
+    [
+      "langlands",
+      "库德拉–拉利斯西格尔–外尔公式",
+      "Kudla–Rallis Siegel–Weil Formula"
+    ],
+    [
+      "langlands",
+      "沃尔兹珀格中心值周期积分公式",
+      "Waldspurger Central-Value Period Formula"
+    ],
+    [
+      "langlands",
+      "市野–池田甘–格罗斯–普拉萨德周期",
+      "Ichino–Ikeda GGP Period Formula"
+    ],
+    [
+      "langlands",
+      "布吕阿–蒂茨建筑局部仿射单形分解",
+      "Bruhat–Tits Building Simplicial Decomposition"
+    ],
+    [
+      "langlands",
+      "德林涅–卢斯蒂格有限李型群特征",
+      "Deligne–Lusztig Finite-Group Characters"
+    ],
+    [
+      "langlands",
+      "卢斯蒂格单能表示簇族分类",
+      "Lusztig Unipotent Character Classification"
+    ],
+    [
+      "langlands",
+      "卡茨–穆迪仿射李代数外尔–卡茨公式",
+      "Weyl–Kac Affine Character Formula"
+    ],
+    [
+      "langlands",
+      "福伦克尔–加茨戈里几何朗兰兹 D-模",
+      "Frenkel–Gaitsgory Geometric Langlands D-Modules"
+    ],
+    [
+      "langlands",
+      "别林松–德林费尔德希钦量子化算子",
+      "Beilinson–Drinfeld Hitchin Quantization"
+    ],
+    [
+      "langlands",
+      "韦尔马模最高权商分类器",
+      "Verma Module Highest-Weight Quotient"
+    ],
+    [
+      "langlands",
+      "BGG 范畴 O 分解互反律",
+      "Bernstein–Gelfand–Gelfand Category O"
+    ],
+    [
+      "langlands",
+      "塞尔万有包络代数生成关系检核",
+      "Serre Presentation of Semisimple Lie Algebras"
+    ],
+    [
+      "langlands",
+      "卡当–基灵型半单李代数根系分类",
+      "Cartan–Killing Root-System Classifier"
+    ],
+    [
+      "langlands",
+      "丁金图仿射折叠对称分类器",
+      "Dynkin Diagram Folding Classifier"
+    ],
+    [
+      "langlands",
+      "沃根–楚克曼酉表示上同调诱导",
+      "Vogan–Zuckerman Cohomological Induction"
+    ],
+    [
+      "langlands",
+      "朗兰兹–沙希迪自守 L-函数常项法",
+      "Langlands–Shahidi Constant-Term Method"
+    ],
+    [
+      "langlands",
+      "皮亚捷茨基–沙皮罗惠特克模型展开",
+      "Piatetski-Shapiro Whittaker Model"
+    ],
+    [
+      "langlands",
+      "雅凯–皮亚捷茨基–沙皮罗–沙利卡导子",
+      "JPSS Rankin–Selberg Conductor"
+    ],
+    [
+      "langlands",
+      "莫格林–沃尔兹珀格残余自守谱分解",
+      "Moeglin–Waldspurger Residual Spectrum"
+    ],
+    [
+      "langlands",
+      "卡塞曼–沙利卡球面惠特克公式",
+      "Casselman–Shalika Spherical Whittaker Formula"
+    ],
+    [
+      "langlands",
+      "麦克唐纳球面函数格点求值",
+      "Macdonald Spherical-Function Formula"
+    ],
+    [
+      "langlands",
+      "盖尔范德–采特林分支模式基构造",
+      "Gelfand–Tsetlin Branching Basis"
+    ],
+    [
+      "langlands",
+      "布劳尔模表示块理论分解矩阵",
+      "Brauer Modular-Representation Block Matrix"
+    ],
+    [
+      "langlands",
+      "格林对应有限群亏格群归约",
+      "Green Correspondence Defect-Group Reduction"
+    ],
+    [
+      "langlands",
+      "克利福德正规子群表示惯性分解",
+      "Clifford Normal-Subgroup Inertia Decomposition"
+    ],
+    [
+      "langlands",
+      "杨表斯佩希特模对称群表示",
+      "Specht Module Symmetric-Group Representation"
+    ],
+    [
+      "langlands",
+      "穆尔纳甘–中山对称群特征标递推",
+      "Murnaghan–Nakayama Character Recursion"
+    ],
+    [
+      "langlands",
+      "塔纳卡–克莱因对偶张量重构",
+      "Tannaka–Krein Tensor Reconstruction"
+    ],
+    [
+      "numerical",
+      "丹齐格单纯形法顶点迭代",
+      "Dantzig Simplex Vertex Solver"
+    ],
+    [
+      "numerical",
+      "卡马卡尔射影内点优化算法",
+      "Karmarkar Projective Interior-Point Method"
+    ],
+    [
+      "numerical",
+      "梅赫罗特拉预测–校正原对偶内点法",
+      "Mehrotra Predictor–Corrector Interior Point"
+    ],
+    [
+      "numerical",
+      "半定规划 SDP 原始对偶锥优化",
+      "Semidefinite Programming (SDP) Cone Solver"
+    ],
+    [
+      "numerical",
+      "拉塞尔平方和 SOS 多项式松弛层次",
+      "Lasserre Sum-of-Squares (SOS) Hierarchy"
+    ],
+    [
+      "numerical",
+      "哈奇扬椭球法多项式凸规划",
+      "Khachiyan Ellipsoid Convex Method"
+    ],
+    [
+      "numerical",
+      "凯利–戈莫里割平面整数规划",
+      "Kelley–Gomory Cutting-Plane Method"
+    ],
+    [
+      "numerical",
+      "分支定界混合整数松弛引擎",
+      "Branch-and-Bound MILP Engine"
+    ],
+    [
+      "numerical",
+      "分支定价列生成分解求解",
+      "Branch-and-Price Column Generation"
+    ],
+    [
+      "numerical",
+      "交替方向乘子法 ADMM",
+      "Alternating Direction Method of Multipliers (ADMM)"
+    ],
+    [
+      "numerical",
+      "涅斯捷罗夫加速梯度动量法",
+      "Nesterov Accelerated Gradient"
+    ],
+    [
+      "numerical",
+      "有限内存拟牛顿法 L-BFGS",
+      "Limited-Memory BFGS (L-BFGS)"
+    ],
+    [
+      "numerical",
+      "赫斯滕斯–斯蒂费尔共轭梯度法 CG",
+      "Hestenes–Stiefel Conjugate Gradient (CG)"
+    ],
+    [
+      "numerical",
+      "广义最小残差法 GMRES",
+      "Generalized Minimal Residual (GMRES)"
+    ],
+    [
+      "numerical",
+      "稳定双共轭梯度法 BiCGSTAB",
+      "BiCGSTAB Nonsymmetric Krylov Solver"
+    ],
+    [
+      "numerical",
+      "兰乔斯三对角对称特征值算法",
+      "Lanczos Tridiagonal Eigenvalue Solver"
+    ],
+    [
+      "numerical",
+      "隐式重启阿诺尔迪特征值求解 IRAM",
+      "Implicitly Restarted Arnoldi Method"
+    ],
+    [
+      "numerical",
+      "弗朗西斯双位移 QR 特征值算法",
+      "Francis Double-Shift QR Algorithm"
+    ],
+    [
+      "numerical",
+      "戈卢布–卡汉奇异值分解 SVD",
+      "Golub–Kahan Singular Value Decomposition"
+    ],
+    [
+      "numerical",
+      "乔列斯基 LDLᵀ 正定矩阵分解",
+      "Cholesky LDLᵀ Positive-Definite Factorizer"
+    ],
+    [
+      "numerical",
+      "部分主元高斯消元 LU 分解",
+      "Partial-Pivoting LU Factorization"
+    ],
+    [
+      "numerical",
+      "代数多重网格 V-循环平滑器",
+      "Algebraic Multigrid (AMG) V-Cycle"
+    ],
+    [
+      "numerical",
+      "格林加德–罗赫林快速多极子法 FMM",
+      "Greengard–Rokhlin Fast Multipole Method"
+    ],
+    [
+      "numerical",
+      "切比雪夫谱配置伪谱微分矩阵",
+      "Chebyshev Spectral Collocation"
+    ],
+    [
+      "numerical",
+      "高斯–勒让德正交求积公式",
+      "Gauss–Legendre Orthogonal Quadrature"
+    ],
+    [
+      "numerical",
+      "克伦肖–柯蒂斯余弦节点求积",
+      "Clenshaw–Curtis Cosine Quadrature"
+    ],
+    [
+      "numerical",
+      "高桥–森双指数 tanh-sinh 数值积分",
+      "Takahasi–Mori Tanh-Sinh Quadrature"
+    ],
+    [
+      "numerical",
+      "龙格–库塔–多曼德–普林斯 RK45",
+      "Runge–Kutta–Dormand–Prince (RK45)"
+    ],
+    [
+      "numerical",
+      "亚当斯–巴什福思–莫尔顿多步预测校正",
+      "Adams–Bashforth–Moulton Integrator"
+    ],
+    [
+      "numerical",
+      "施托默–韦尔莱辛结构守恒积分",
+      "Symplectic Störmer–Verlet Integrator"
+    ],
+    [
+      "numerical",
+      "牛顿–拉夫逊二次收敛求根",
+      "Newton–Raphson Quadratic Root Refiner"
+    ],
+    [
+      "numerical",
+      "哈雷三次收敛非线性求根",
+      "Halley Cubic Root Refiner"
+    ],
+    [
+      "numerical",
+      "理查森外推误差高阶消除",
+      "Richardson Extrapolation Accelerator"
+    ],
+    [
+      "numerical",
+      "艾特肯 Δ² 序列收敛加速器",
+      "Aitken Δ² Sequence Accelerator"
+    ],
+    [
+      "numerical",
+      "温恩 ε-算法非线性帕德外推",
+      "Wynn ε-Algorithm Padé Extrapolator"
+    ],
+    [
+      "numerical",
+      "勒文贝格–马夸特阻尼非线性最小二乘",
+      "Levenberg–Marquardt Nonlinear Least Squares"
+    ],
+    [
+      "numerical",
+      "信赖域狗腿二次模型步长求解",
+      "Trust-Region Dogleg Step Solver"
+    ],
+    [
+      "numerical",
+      "序列二次规划 SQP 约束优化",
+      "Sequential Quadratic Programming (SQP)"
+    ],
+    [
+      "numerical",
+      "弗兰克–沃尔夫条件梯度投影无关法",
+      "Frank–Wolfe Conditional Gradient"
+    ],
+    [
+      "numerical",
+      "近端梯度 FISTA 稀疏加速求解",
+      "FISTA Proximal-Gradient Solver"
+    ],
+    [
+      "numerical",
+      "尚博勒–波克原始对偶混合梯度 PDHG",
+      "Chambolle–Pock Primal–Dual Hybrid Gradient"
+    ],
+    [
+      "numerical",
+      "道格拉斯–拉赫福德算子分裂法",
+      "Douglas–Rachford Operator Splitting"
+    ],
+    [
+      "numerical",
+      "镜面下降布雷格曼散度优化",
+      "Mirror Descent Bregman Optimizer"
+    ],
+    [
+      "numerical",
+      "雷梅兹等波纹极小极大逼近算法",
+      "Remez Minimax Exchange Algorithm"
+    ],
+    [
+      "numerical",
+      "AAA 有理函数自适应重心逼近",
+      "Nakatsukasa–Sète–Trefethen AAA Rational Approximant"
+    ],
+    [
+      "numerical",
+      "豪斯霍尔德反射正交三角分解",
+      "Householder Reflection QR Decomposition"
+    ],
+    [
+      "numerical",
+      "吉文斯旋转稀疏矩阵三角化",
+      "Givens Rotation Sparse Triangularization"
+    ],
+    [
+      "numerical",
+      "雅可比经典对称特征值旋转扫除",
+      "Jacobi Eigenvalue Rotation Sweep"
+    ],
+    [
+      "numerical",
+      "分治三对角特征值库彭算法",
+      "Cuppen Divide-and-Conquer Eigensolver"
+    ],
+    [
+      "numerical",
+      "MRRR 多重相对鲁棒特征向量算法",
+      "MRRR Tridiagonal Eigenvector Solver"
+    ],
+    [
+      "numerical",
+      "随机化范围探测器 Halko–Martinsson–Tropp SVD",
+      "Randomized HMT Low-Rank SVD"
+    ],
+    [
+      "numerical",
+      "尼斯特伦核矩阵低秩近似",
+      "Nyström Kernel Low-Rank Approximation"
+    ],
+    [
+      "numerical",
+      "克罗内克稀疏不完全乔列斯基预处理",
+      "Incomplete Cholesky Preconditioner"
+    ],
+    [
+      "numerical",
+      "有限元伽辽金刚度矩阵装配器",
+      "Galerkin Finite-Element Stiffness Solver"
+    ],
+    [
+      "numerical",
+      "间断伽辽金数值通量高阶求解",
+      "Discontinuous Galerkin (DG) Flux Solver"
+    ],
+    [
+      "numerical",
+      "边界元法奇异核配点积分",
+      "Boundary Element Method (BEM) Collocation"
+    ],
+    [
+      "numerical",
+      "高斯–克朗罗德自适应嵌套求积",
+      "Gauss–Kronrod Adaptive Quadrature"
+    ],
+    [
+      "numerical",
+      "龙贝格梯形外推自适应积分",
+      "Romberg Extrapolation Quadrature"
+    ],
+    [
+      "numerical",
+      "蒙特卡罗索博尔低差异准随机积分",
+      "Sobol Quasi-Monte Carlo Quadrature"
+    ],
+    [
+      "numerical",
+      "卡尔曼线性高斯状态协方差滤波",
+      "Kalman State-Covariance Filter"
+    ],
+    [
+      "numerical",
+      "区间算术摩尔严密误差包络引擎",
+      "Moore Interval-Arithmetic Enclosure"
+    ],
+    [
+      "numerical",
+      "阿比特球算术高精度严格误差界",
+      "Arb Ball-Arithmetic Rigorous Bounds"
+    ],
+    [
+      "numerical",
+      "自动微分反向伴随梯度计算",
+      "Reverse-Mode Automatic Differentiation"
+    ],
+    [
+      "numerical",
+      "霍纳嵌套多项式稳定求值器",
+      "Horner Nested Polynomial Evaluator"
+    ],
+    [
+      "numerical",
+      "克伦肖正交多项式三项递推求值",
+      "Clenshaw Recurrence Summation"
+    ],
+    [
+      "numerical",
+      "卡汉补偿浮点求和消误差器",
+      "Kahan Compensated Summation"
+    ],
+    [
+      "numerical",
+      "庞特里亚金极大值原理最优控制",
+      "Pontryagin Maximum-Principle Control"
+    ],
+    [
+      "numerical",
+      "贝尔曼动态规划值迭代算子",
+      "Bellman Dynamic-Programming Value Iteration"
+    ],
+    [
+      "numerical",
+      "辛克霍恩–克诺普矩阵双随机缩放",
+      "Sinkhorn–Knopp Matrix Scaling"
+    ],
+    [
+      "numerical",
+      "本德尔斯分解两阶段随机规划",
+      "Benders Decomposition Solver"
+    ],
+    [
+      "logic",
+      "Lean 4 依值类型内核证明核验器",
+      "Lean 4 Dependent-Type Kernel Checker"
+    ],
+    [
+      "logic",
+      "马丁–勒夫内涵类型论归约引擎",
+      "Martin-Löf Intensional Type Theory"
+    ],
+    [
+      "logic",
+      "归纳构造演算 CIC 项规范化器",
+      "Calculus of Inductive Constructions (CIC)"
+    ],
+    [
+      "logic",
+      "同伦类型论 HoTT 单值公理引擎",
+      "Homotopy Type Theory (HoTT) Univalence"
+    ],
+    [
+      "logic",
+      "立方类型论路径类型求值器",
+      "Cubical Type Theory Path Evaluator"
+    ],
+    [
+      "logic",
+      "Coq / Rocq Gallina 证明内核检查",
+      "Coq / Rocq Gallina Kernel Checker"
+    ],
+    [
+      "logic",
+      "Isabelle/HOL LCF 信任核规约器",
+      "Isabelle/HOL LCF Kernel Reducer"
+    ],
+    [
+      "logic",
+      "Metamath 压缩证明栈验证器",
+      "Metamath Compressed-Proof Verifier"
+    ],
+    [
+      "logic",
+      "Mizar 塔斯基–格罗滕迪克集合核验",
+      "Mizar Tarski–Grothendieck Checker"
+    ],
+    [
+      "logic",
+      "Agda 停机性与严格正性检查器",
+      "Agda Termination & Positivity Checker"
+    ],
+    [
+      "logic",
+      "DPLL 布尔可满足性回溯搜索",
+      "DPLL Boolean Satisfiability Search"
+    ],
+    [
+      "logic",
+      "CDCL 冲突驱动子句学习求解器",
+      "CDCL Conflict-Driven Clause Learning"
+    ],
+    [
+      "logic",
+      "归结与叠加演算（Vampire 一阶引擎）",
+      "Resolution & Superposition Calculus (Vampire)"
+    ],
+    [
+      "logic",
+      "等式饱和与 E-Prover 归约引擎",
+      "E-Prover Equational Saturation"
+    ],
+    [
+      "logic",
+      "同余闭包 E-图并查集等价类",
+      "Congruence-Closure E-Graph Engine"
+    ],
+    [
+      "logic",
+      "纳尔逊–奥本多理论联合决策",
+      "Nelson–Oppen Theory Combination"
+    ],
+    [
+      "logic",
+      "普雷斯伯格算术库珀量词消去",
+      "Presburger Arithmetic Cooper QE"
+    ],
+    [
+      "logic",
+      "塔斯基实闭域量词消去判定",
+      "Tarski Real-Closed Field QE"
+    ],
+    [
+      "logic",
+      "傅里叶–莫茨金线性不等式消元",
+      "Fourier–Motzkin Inequality Elimination"
+    ],
+    [
+      "logic",
+      "SMT 单纯形增量线性算术核",
+      "Dutertre–de Moura Simplex-for-SMT"
+    ],
+    [
+      "logic",
+      "Tseitin 变元引入与位爆破 AIG 编码",
+      "Tseitin Bit-Blasting AIG Encoding"
+    ],
+    [
+      "logic",
+      "克雷格插值证明拼接器",
+      "Craig Interpolation Proof Splicer"
+    ],
+    [
+      "logic",
+      "DRAT / LRAT 不可满足证书校验器",
+      "DRAT / LRAT UNSAT Certificate Checker"
+    ],
+    [
+      "logic",
+      "斯科伦化与埃尔布朗全域展开器",
+      "Skolemization & Herbrand Universe Expander"
+    ],
+    [
+      "logic",
+      "根岑相继式演算切消定理规范化",
+      "Gentzen Cut-Elimination Sequent Normalizer"
+    ],
+    [
+      "logic",
+      "哥德尔–贝尔奈斯类概括公理检核",
+      "Gödel–Bernays Class Comprehension"
+    ],
+    [
+      "logic",
+      "皮亚诺算术一阶归纳架构检验",
+      "Peano Arithmetic First-Order Induction"
+    ],
+    [
+      "logic",
+      "逆数学 RCA₀ / ACA₀ 强度校准",
+      "Reverse Mathematics RCA₀ / ACA₀ Calibration"
+    ],
+    [
+      "logic",
+      "忙碌的海狸图灵停机地平线估算",
+      "Busy Beaver Turing Halting Horizon"
+    ],
+    [
+      "logic",
+      "马季亚谢维奇 DPRM 丢番图集合编码",
+      "Matiyasevich DPRM Diophantine Encoding"
+    ],
+    [
+      "logic",
+      "哥德尔不完备性对角化自指探针",
+      "Gödel Diagonalization Self-Reference Probe"
+    ],
+    [
+      "logic",
+      "科恩力迫法泛型扩张一致性检测",
+      "Cohen Forcing Generic-Extension Check"
+    ],
+    [
+      "logic",
+      "哥德尔可构造宇宙 L 模型投影",
+      "Gödel Constructible Universe L Projection"
+    ],
+    [
+      "logic",
+      "勒文海姆–斯科伦可数初等子模型",
+      "Löwenheim–Skolem Elementary Submodel"
+    ],
+    [
+      "logic",
+      "紧致性定理超积洛希传输检验",
+      "Łoś Ultraproduct Transfer Theorem"
+    ],
+    [
+      "logic",
+      "莫利不可数范畴性理论稳定性",
+      "Morley Categoricity Stability Check"
+    ],
+    [
+      "logic",
+      "谢拉赫分类理论分叉独立关系",
+      "Shelah Forking-Independence Calculus"
+    ],
+    [
+      "logic",
+      "o-极小结构胞腔分解",
+      "o-Minimal Structure Cell Decomposition"
+    ],
+    [
+      "logic",
+      "海廷代数直觉主义克里普克语义",
+      "Heyting-Algebra Kripke Semantics"
+    ],
+    [
+      "logic",
+      "柯里–霍华德–兰贝克笛卡尔闭对应",
+      "Curry–Howard–Lambek Correspondence"
+    ],
+    [
+      "logic",
+      "吉拉尔线性逻辑证明网切消",
+      "Girard Linear-Logic Proof-Net Cut Elimination"
+    ],
+    [
+      "logic",
+      "无类型 λ-演算丘奇–罗瑟合流检查",
+      "Church–Rosser Confluence Normalizer"
+    ],
+    [
+      "logic",
+      "系统 F 二阶多态参数性校验",
+      "System F Parametricity Verifier"
+    ],
+    [
+      "logic",
+      "克里普克–乔亚尔层语义内逻辑",
+      "Kripke–Joyal Topos Internal Logic"
+    ],
+    [
+      "logic",
+      "霍尔逻辑循环不变量最弱前置条件",
+      "Hoare-Logic Weakest Precondition"
+    ],
+    [
+      "logic",
+      "分离逻辑堆帧规则内存断言",
+      "Separation-Logic Frame-Rule Verifier"
+    ],
+    [
+      "logic",
+      "模型检测 CTL* 布奇自动机积",
+      "CTL* Büchi-Automaton Model Checker"
+    ],
+    [
+      "logic",
+      "符号模型检测有序二叉决策图 OBDD",
+      "Bryant Ordered Binary Decision Diagram (OBDD)"
+    ],
+    [
+      "logic",
+      "IC3 / PDR 性质导向可达性归纳",
+      "Bradley IC3 / PDR Reachability Engine"
+    ],
+    [
+      "logic",
+      "ω-算术超限序数 ε₀ 归纳检验",
+      "Gentzen ε₀ Transfinite-Induction Verifier"
+    ],
+    [
+      "logic",
+      "克鲁斯卡尔树定理良拟序验证",
+      "Kruskal Tree Well-Quasi-Order Check"
+    ],
+    [
+      "logic",
+      "帕里斯–哈林顿有限拉姆齐独立性探针",
+      "Paris–Harrington Ramsey Independence Probe"
+    ],
+    [
+      "logic",
+      "古德斯坦序列超限递降终止检验",
+      "Goodstein Sequence Ordinal-Descent Check"
+    ],
+    [
+      "logic",
+      "莱斯定理非平凡语义可判定性筛",
+      "Rice Semantic Decidability Filter"
+    ],
+    [
+      "logic",
+      "波斯特对应问题半判定归约",
+      "Post Correspondence Semi-Decision Check"
+    ],
+    [
+      "logic",
+      "克林尼递归定理不动点构造器",
+      "Kleene Recursion Fixed-Point Builder"
+    ],
+    [
+      "logic",
+      "阿克曼超运算增长层级定标",
+      "Ackermann Fast-Growing Hierarchy"
+    ],
+    [
+      "logic",
+      "塔斯基真值不可定义性语义护栏",
+      "Tarski Undefinability Semantic Guard"
+    ],
+    [
+      "logic",
+      "斯科伦–马勒–莱赫零点周期检核",
+      "Skolem–Mahler–Lech Recurrence Zero Check"
+    ],
+    [
+      "logic",
+      "自动机普雷斯伯格布奇算术判定",
+      "Büchi Automaton Presburger Decider"
+    ],
+    [
+      "topology",
+      "持续同调维托里斯–里普斯滤流",
+      "Persistent Homology Vietoris–Rips Filtration"
+    ],
+    [
+      "topology",
+      "莫尔斯理论柄体胞腔复形分解",
+      "Morse Theory Handlebody Cell Complex"
+    ],
+    [
+      "topology",
+      "塞伯格–威滕四维流形不变量",
+      "Seiberg–Witten 4-Manifold Invariant"
+    ],
+    [
+      "topology",
+      "唐纳森瞬子多项式模空间不变量",
+      "Donaldson Instanton Polynomial"
+    ],
+    [
+      "topology",
+      "哈密顿–佩雷尔曼里奇流手术演化",
+      "Hamilton–Perelman Ricci Flow with Surgery"
+    ],
+    [
+      "topology",
+      "陈–西蒙斯规范拓扑量子不变量",
+      "Chern–Simons Topological Invariant"
+    ],
+    [
+      "topology",
+      "琼斯多项式绞结关系求值",
+      "Jones Polynomial Skein Evaluator"
+    ],
+    [
+      "topology",
+      "霍万诺夫范畴化纽结同调",
+      "Khovanov Categorified Knot Homology"
+    ],
+    [
+      "topology",
+      "亚历山大多项式福克斯自由微分",
+      "Alexander Polynomial Fox Calculus"
+    ],
+    [
+      "topology",
+      "高斯–博内–陈曲率示性类积分",
+      "Gauss–Bonnet–Chern Curvature Integral"
+    ],
+    [
+      "topology",
+      "山边共形常标量曲率变分求解",
+      "Yamabe Conformal Scalar-Curvature Solver"
+    ],
+    [
+      "topology",
+      "阿诺索夫测地流指数混合分析",
+      "Anosov Geodesic-Flow Mixing Analyzer"
+    ],
+    [
+      "topology",
+      "庞加莱–霍普夫向量场指标求和",
+      "Poincaré–Hopf Vector-Field Index"
+    ],
+    [
+      "topology",
+      "布劳威尔不动点映射度检验",
+      "Brouwer Fixed-Point Degree Check"
+    ],
+    [
+      "topology",
+      "莱夫谢茨不动点交替迹公式",
+      "Lefschetz Fixed-Point Trace Formula"
+    ],
+    [
+      "topology",
+      "迈耶–维托里斯切除长正合列",
+      "Mayer–Vietoris Excision Sequence"
+    ],
+    [
+      "topology",
+      "塞弗特–范坎彭基本群推出计算",
+      "Seifert–van Kampen Fundamental Group"
+    ],
+    [
+      "topology",
+      "波利亚计数定理轮换指标展开",
+      "Pólya Enumeration Cycle-Index Expansion"
+    ],
+    [
+      "topology",
+      "拉格朗日反演生成函数系数提取",
+      "Lagrange Inversion Coefficient Extractor"
+    ],
+    [
+      "topology",
+      "海曼鞍点可容许性渐近检验",
+      "Hayman Saddle-Point Admissibility"
+    ],
+    [
+      "topology",
+      "弗拉若莱–塞奇威克解析组合奇点分析",
+      "Flajolet–Sedgewick Singularity Analysis"
+    ],
+    [
+      "topology",
+      "哈代–拉马努金–拉德马赫分拆数公式",
+      "Hardy–Ramanujan–Rademacher Partition Formula"
+    ],
+    [
+      "topology",
+      "罗杰斯–拉马努金 q-级数恒等式",
+      "Rogers–Ramanujan q-Series Identity"
+    ],
+    [
+      "topology",
+      "麦克唐纳对称多项式组合求值",
+      "Macdonald Symmetric-Polynomial Evaluator"
+    ],
+    [
+      "topology",
+      "霍尔–李特尔伍德对称函数展开",
+      "Hall–Littlewood Symmetric Function"
+    ],
+    [
+      "topology",
+      "鲁宾逊–申斯泰德–克努特 RSK 双射",
+      "Robinson–Schensted–Knuth (RSK) Bijection"
+    ],
+    [
+      "topology",
+      "钩长公式标准杨表精确计数",
+      "Hook-Length Young-Tableau Counter"
+    ],
+    [
+      "topology",
+      "基尔霍夫矩阵树生成树计数",
+      "Kirchhoff Matrix-Tree Spanning Counter"
+    ],
+    [
+      "topology",
+      "塔特多项式删边–缩边递推求值",
+      "Tutte Polynomial Deletion–Contraction"
+    ],
+    [
+      "topology",
+      "埃德蒙兹带花树一般图最大匹配",
+      "Edmonds Blossom Maximum Matching"
+    ],
+    [
+      "topology",
+      "迪尼茨阻塞流分层网络最大流",
+      "Dinic Blocking-Flow Max-Flow"
+    ],
+    [
+      "topology",
+      "塔扬强连通分量深度优先分解",
+      "Tarjan Strongly Connected Components"
+    ],
+    [
+      "topology",
+      "弗洛伊德–沃舍尔全源传递闭包",
+      "Floyd–Warshall Transitive Closure"
+    ],
+    [
+      "topology",
+      "斐波那契堆迪杰斯特拉最短路径",
+      "Dijkstra Fibonacci-Heap Shortest Path"
+    ],
+    [
+      "topology",
+      "A* 可容许启发式状态空间搜索",
+      "A* Admissible Heuristic Search"
+    ],
+    [
+      "topology",
+      "拉马努金 LPS 扩张图谱间隙检验",
+      "Lubotzky–Phillips–Sarnak Expander Spectral Gap"
+    ],
+    [
+      "topology",
+      "奇格等周电导谱下界估计",
+      "Cheeger Isoperimetric Conductance Bound"
+    ],
+    [
+      "topology",
+      "瑟斯顿三维双曲几何化分解",
+      "Thurston 3-Manifold Geometrization"
+    ],
+    [
+      "topology",
+      "莫斯托强刚性双曲体积不变量",
+      "Mostow Rigidity Hyperbolic Volume"
+    ],
+    [
+      "topology",
+      "弗洛尔拉格朗日相交辛同调",
+      "Floer Lagrangian-Intersection Homology"
+    ],
+    [
+      "topology",
+      "奥兹瓦特–萨博海加德弗洛尔同调",
+      "Ozsváth–Szabó Heegaard Floer Homology"
+    ],
+    [
+      "topology",
+      "格罗莫夫伪全纯曲线辛非挤压",
+      "Gromov Pseudoholomorphic Non-Squeezing"
+    ],
+    [
+      "topology",
+      "纳什 C¹ 等距嵌入凸积分法",
+      "Nash–Kuiper Isometric Embedding"
+    ],
+    [
+      "topology",
+      "丘成桐卡拉比–丘里奇平坦度量",
+      "Yau Calabi–Yau Ricci-Flat Metric"
+    ],
+    [
+      "topology",
+      "乌伦贝克–丘厄米特–杨–米尔斯联络",
+      "Uhlenbeck–Yau Hermitian–Yang–Mills Connection"
+    ],
+    [
+      "topology",
+      "米尔诺怪球光滑结构配边分类",
+      "Milnor Exotic-Sphere Cobordism Classifier"
+    ],
+    [
+      "topology",
+      "托姆横截性与定向配边环",
+      "Thom Transversality & Cobordism Ring"
+    ],
+    [
+      "topology",
+      "庞特里亚金示性类特征多项式",
+      "Pontryagin Characteristic-Class Polynomial"
+    ],
+    [
+      "topology",
+      "斯蒂费尔–惠特尼模 2 示性类",
+      "Stiefel–Whitney Mod-2 Characteristic Class"
+    ],
+    [
+      "topology",
+      "米尔诺–斯塔谢夫陈示性类分裂原理",
+      "Chern Class Splitting Principle"
+    ],
+    [
+      "topology",
+      "埃尔哈特格点多面体多项式计数",
+      "Ehrhart Lattice-Polytope Polynomial"
+    ],
+    [
+      "topology",
+      "皮克平面简单格点多边形面积公式",
+      "Pick's Lattice-Polygon Area Formula"
+    ],
+    [
+      "topology",
+      "伯克霍夫–冯·诺依曼双随机多面体",
+      "Birkhoff–von Neumann Polytope Decomposition"
+    ],
+    [
+      "topology",
+      "霍尔婚姻定理二部图完美匹配",
+      "Hall Marriage Perfect-Matching Criterion"
+    ],
+    [
+      "topology",
+      "门格尔顶点–边割集连通对偶",
+      "Menger Connectivity–Cut Duality"
+    ],
+    [
+      "topology",
+      "迪尔沃思偏序集链反链对偶",
+      "Dilworth Poset Chain–Antichain Duality"
+    ],
+    [
+      "topology",
+      "图兰极值无团图边数上界",
+      "Turán Extremal Clique-Free Bound"
+    ],
+    [
+      "topology",
+      "罗伯逊–西摩图子式良拟序分解",
+      "Robertson–Seymour Graph-Minor Decomposition"
+    ],
+    [
+      "topology",
+      "库拉托夫斯基平面图禁子图判定",
+      "Kuratowski Planarity Forbidden-Minor Test"
+    ],
+    [
+      "topology",
+      "阿佩尔–哈肯–罗伯逊四色不可免构型",
+      "Robertson–Sanders–Seymour–Thomas Four-Color Check"
+    ],
+    [
+      "topology",
+      "斯珀纳引理单形染色组合不动点",
+      "Sperner Lemma Simplicial Coloring"
+    ],
+    [
+      "topology",
+      "博苏克–乌拉姆对径点奇映射定理",
+      "Borsuk–Ulam Antipodal Theorem"
+    ],
+    [
+      "topology",
+      "洛瓦兹克内泽尔图色数拓扑下界",
+      "Lovász Topological Kneser-Graph Chromatic Bound"
+    ],
+    [
+      "topology",
+      "拟阵格里迪最优化与基交换公理",
+      "Matroid Basis-Exchange Greedy Optimizer"
+    ],
+    [
+      "topology",
+      "卡塔兰数戴克路径反射计数",
+      "Catalan Dyck-Path Reflection Counter"
+    ],
+    [
+      "crypto",
+      "容错学习 LWE 格困难归约校验",
+      "Learning With Errors (LWE) Reduction"
+    ],
+    [
+      "crypto",
+      "模块容错学习 MLWE（Kyber 格核）",
+      "Module-LWE (MLWE) Lattice Kernel"
+    ],
+    [
+      "crypto",
+      "短整数解 SIS 抗碰撞格界",
+      "Short Integer Solution (SIS) Bound"
+    ],
+    [
+      "crypto",
+      "NTRU 循环卷积多项式格约化",
+      "NTRU Cyclic-Convolution Lattice Check"
+    ],
+    [
+      "crypto",
+      "超奇异同源图 SIDH / CSIDH 步进",
+      "Supersingular Isogeny Graph Walk"
+    ],
+    [
+      "crypto",
+      "韦尔–泰特双线性配对米勒算法",
+      "Miller Algorithm for Bilinear Pairings"
+    ],
+    [
+      "crypto",
+      "巴雷托–奈里格 BN 配对友好曲线",
+      "Barreto–Naehrig Pairing-Friendly Curve"
+    ],
+    [
+      "crypto",
+      "BLS12-381 嵌入次数最优艾特配对",
+      "BLS12-381 Optimal Ate Pairing"
+    ],
+    [
+      "crypto",
+      "蒙哥马利阶梯常数时间标量乘",
+      "Montgomery Ladder Constant-Time Scalar Mult"
+    ],
+    [
+      "crypto",
+      "爱德华兹曲线完全加法公式 Ed25519",
+      "Twisted Edwards Complete Addition"
+    ],
+    [
+      "crypto",
+      "施诺尔零知识识别协议与菲亚特–沙米尔",
+      "Schnorr Zero-Knowledge Fiat–Shamir Protocol"
+    ],
+    [
+      "crypto",
+      "佩德森同态隐藏承诺校验器",
+      "Pedersen Homomorphic Commitment"
+    ],
+    [
+      "crypto",
+      "KZG 凯特多项式配对承诺验证",
+      "KZG Kate Polynomial Commitment"
+    ],
+    [
+      "crypto",
+      "FRI 低度多项式里德–所罗门邻近检验",
+      "FRI Fast Reed–Solomon Proximity Test"
+    ],
+    [
+      "crypto",
+      "Groth16 二次算术程序 QAP 简洁证明",
+      "Groth16 QAP Succinct Proof Verifier"
+    ],
+    [
+      "crypto",
+      "PLONK 置换论证通用零知识电路",
+      "PLONK Permutation-Argument Circuit"
+    ],
+    [
+      "crypto",
+      "Bulletproofs 内积论证对数范围证明",
+      "Bulletproofs Inner-Product Range Proof"
+    ],
+    [
+      "crypto",
+      "STARK 代数中间表示 AIR 透明验证",
+      "STARK Algebraic Intermediate Representation"
+    ],
+    [
+      "crypto",
+      "Nova 增量可验证计算 IVC 折叠方案",
+      "Nova IVC Relaxed-R1CS Folding"
+    ],
+    [
+      "crypto",
+      "BGV 分级全同态模切换",
+      "BGV Leveled Homomorphic Modulus Switching"
+    ],
+    [
+      "crypto",
+      "CKKS 近似算术复数同态重缩放",
+      "CKKS Approximate Homomorphic Rescaling"
+    ],
+    [
+      "crypto",
+      "TFHE 环面快速全同态自举门",
+      "TFHE Torus Fast Bootstrapping"
+    ],
+    [
+      "crypto",
+      "沙米尔拉格朗日门限秘密共享",
+      "Shamir Threshold Secret Sharing"
+    ],
+    [
+      "crypto",
+      "姚期智混淆电路安全两方计算",
+      "Yao Garbled-Circuit 2PC Evaluator"
+    ],
+    [
+      "crypto",
+      "SPDZ 认证乘法三元组多方计算",
+      "SPDZ Authenticated Beaver-Triple MPC"
+    ],
+    [
+      "crypto",
+      "里德–所罗门伯利坎普–韦尔奇纠错译码",
+      "Berlekamp–Welch Reed–Solomon Decoder"
+    ],
+    [
+      "crypto",
+      "古鲁斯瓦米–苏丹列表纠错插值译码",
+      "Guruswami–Sudan List Decoding"
+    ],
+    [
+      "crypto",
+      "低密度奇偶校验 LDPC 和积置信译码",
+      "LDPC Sum-Product Belief Decoder"
+    ],
+    [
+      "crypto",
+      "阿里坎极化码连续消除列表译码",
+      "Arıkan Polar-Code SCL Decoder"
+    ],
+    [
+      "crypto",
+      "维特比卷积码最大似然网格译码",
+      "Viterbi Convolutional Trellis Decoder"
+    ],
+    [
+      "crypto",
+      "BCH 码钱搜索与福尼错误值计算",
+      "BCH Chien-Search & Forney Evaluator"
+    ],
+    [
+      "crypto",
+      "戈帕代数几何码渐近吉尔伯特–瓦沙莫夫界",
+      "Goppa Algebraic-Geometry Code Bound"
+    ],
+    [
+      "crypto",
+      "麦埃利斯不可约二元戈帕公钥加密",
+      "McEliece Binary-Goppa Code Cryptosystem"
+    ],
+    [
+      "crypto",
+      "香农信道容量互信息极值校验",
+      "Shannon Channel-Capacity Mutual Information"
+    ],
+    [
+      "crypto",
+      "汉明球堆积码率上界检核",
+      "Hamming Sphere-Packing Rate Bound"
+    ],
+    [
+      "crypto",
+      "辛格尔顿最大距离可分 MDS 界",
+      "Singleton MDS Code Bound"
+    ],
+    [
+      "crypto",
+      "普洛特金最小汉明距离码字上界",
+      "Plotkin Minimum-Distance Bound"
+    ],
+    [
+      "crypto",
+      "约翰逊常重码球面交叠界",
+      "Johnson Constant-Weight Code Bound"
+    ],
+    [
+      "crypto",
+      "德尔萨特线性规划球面码界",
+      "Delsarte Linear-Programming Code Bound"
+    ],
+    [
+      "crypto",
+      "梅西线性复杂度反馈移位寄存器校验",
+      "LFSR Linear-Complexity Span Check"
+    ],
+    [
+      "crypto",
+      "海绵结构 Keccak-f 置换扩散层",
+      "Keccak-f Sponge Permutation Diffusion"
+    ],
+    [
+      "crypto",
+      "费斯妥尔网络卢比–拉科夫伪随机置换",
+      "Luby–Rackoff Feistel PRP Security"
+    ],
+    [
+      "crypto",
+      "差分密码分析特征路径概率筛",
+      "Biham–Shamir Differential-Trail Sieve"
+    ],
+    [
+      "crypto",
+      "松井线性密码分析堆积引理逼近",
+      "Matsui Linear-Approximation Piling-Up"
+    ],
+    [
+      "crypto",
+      "高斯采样离散格陷门（GPV 原像）",
+      "GPV Discrete-Gaussian Trapdoor Sampler"
+    ],
+    [
+      "crypto",
+      "Dilithium 拒绝对齐菲亚特–沙米尔格签名",
+      "Dilithium Fiat–Shamir-with-Aborts Signature"
+    ],
+    [
+      "crypto",
+      "猎鹰 NTRU 快速傅里叶格签名",
+      "Falcon Fast-Fourier NTRU Lattice Signature"
+    ],
+    [
+      "crypto",
+      "SPHINCS+ 无状态超树哈希签名",
+      "SPHINCS+ Stateless Hypertree Signature"
+    ],
+    [
+      "crypto",
+      "韦斯洛夫斯基可验证延迟函数 VDF",
+      "Wesolowski Verifiable Delay Function (VDF)"
+    ],
+    [
+      "crypto",
+      "皮特扎克重复平方 VDF 证明校验",
+      "Pietrzak Repeated-Squaring VDF Verifier"
+    ]
+  ]
+}

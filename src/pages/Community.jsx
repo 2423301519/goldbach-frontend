@@ -122,26 +122,34 @@ export default function Community() {
         <section aria-labelledby="showcase-featured">
           <h2 id="showcase-featured">{tr('精选项目', 'Featured projects')}</h2>
           <div className="showcase-grid">
-            {works.map((work, i) => (
-              <article
-                key={work.url}
-                className={'showcase-card' + (i === 0 ? ' showcase-card-featured' : '')}
-              >
-                <p className="showcase-byline">{work.author}</p>
-                <h3>{work.title}</h3>
-                <p>{work[lang][0]}</p>
-                <p>
-                  <strong>{tr('用途：', 'Use: ')}</strong>
-                  {work[lang][1]}
-                </p>
-                <a className="showcase-link" href={work.url} rel="noreferrer">
-                  {work.url.startsWith('https://github.com/')
-                    ? tr('GitHub 仓库', 'GitHub repository')
-                    : tr('访问作品', 'Visit project')}{' '}
-                  ↗
-                </a>
-              </article>
-            ))}
+            {works.map((work, i) => {
+              const isInternal = work.url.startsWith('/')
+              const href = isInternal
+                ? work.url + (work.url.includes('?') ? '&' : '?') + 'lang=' + lang
+                : work.url
+              const cardTitle = lang === 'en' && work.title_en ? work.title_en : work.title
+              return (
+                <article
+                  key={work.url}
+                  className={'showcase-card' + (i === 0 ? ' showcase-card-featured' : '')}
+                >
+                  <p className="showcase-byline">{work.author}</p>
+                  <h3>{cardTitle}</h3>
+                  <p>{work[lang][0]}</p>
+                  <p>
+                    <strong>{tr('用途：', 'Use: ')}</strong>
+                    {work[lang][1]}
+                  </p>
+                  <a className="showcase-link" href={href} rel={isInternal ? undefined : 'noreferrer'}>
+                    {isInternal
+                      ? tr('进入在线工具', 'Open interactive tool') + ' →'
+                      : (work.url.startsWith('https://github.com/')
+                          ? tr('GitHub 仓库', 'GitHub repository')
+                          : tr('访问作品', 'Visit project')) + ' ↗'}
+                  </a>
+                </article>
+              )
+            })}
           </div>
         </section>
         {worksQuery.isError && !worksQuery.isFetchNextPageError && (

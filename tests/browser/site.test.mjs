@@ -86,7 +86,9 @@ test('site and desk prompts copy distinct scopes and the leaderboard links to th
     assert.match(copies[0], /goldbach-cli skills show goldbach-cli/)
     assert.match(copies[0], /submit proof\.lean --gap ID --problem <desk> --dry-run/)
     if (path === '/') {
-      assert.ok(copies[1].includes('tasks --problem goldbach --limit 20 --include-challenges --full-statement'))
+      assert.ok(
+        copies[1].includes('tasks --problem goldbach --limit 20 --include-challenges --full-statement'),
+      )
       assert.match(copies[1], /goldbach-cli status --gap ID --problem goldbach --wait/)
       assert.doesNotMatch(copies[1], /<desk>|goldbach_cli\.py/)
     }
@@ -111,7 +113,9 @@ test('task impact shows direct credits and keeps pending attribution private', a
       imports: [{ module: 'Research.A', handle: 'alice', status: 'eligible' }],
     }
     const { page } = await visit(t, '/problems/legendre/?lang=zh&lemma=' + task.id, 390, async (p) => {
-      await p.route('**/api/task?*', (route) => route.fulfill({ json: { ...task, proved: true, resolved: true } }))
+      await p.route('**/api/task?*', (route) =>
+        route.fulfill({ json: { ...task, proved: true, resolved: true } }),
+      )
       await p.route('**/api/v1/tasks/' + task.id, (route) =>
         route.fulfill({ json: { id: task.id, impact: { ...impact, task_id: task.id } } }),
       )
@@ -2575,4 +2579,90 @@ test('admins grant exact Zhihu UIDs and resolve unmatched profile invitations', 
       ['invite', '42', url, 'test'],
     ],
   )
+})
+
+test('community counterexample verifier runs a ~3-minute pure-frontend 1,000-tool pipeline and issues a definitive verdict', async (t) => {
+  const { page, requests } = await visit(t, '/community/?lang=zh', 390)
+  const link = page.locator('.showcase-card', { hasText: '哥德巴赫反例验证器' }).locator('.showcase-link')
+  assert.equal(await link.getAttribute('href'), '/community/?view=counterexample&lang=zh')
+
+  await page.clock.install()
+  await link.click()
+  await page.waitForURL(base + '/community/?view=counterexample&lang=zh')
+  await page.getByRole('heading', { name: '哥德巴赫反例验证器', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+
+  // Pure-frontend page must not emit any /api/ requests after navigation.
+  const apiBefore = requests.length
+  const input = page.locator('#ce-even-input')
+  const startBtn = page.locator('.ce-start-btn')
+
+  // Reject odd and < 4 inputs.
+  await input.fill('17')
+  await startBtn.click()
+  await page.locator('#ce-input-error').getByText(/奇数/).waitFor()
+  await input.fill('2')
+  await startBtn.click()
+  await page
+    .locator('#ce-input-error')
+    .getByText(/不小于 4/)
+    .waitFor()
+
+  // Launch verification for a large even integer.
+  await input.fill('4,000,000,000,000,000,002')
+  await startBtn.click()
+  await page
+    .locator('.ce-refresh-warning')
+    .getByText(/请勿刷新页面/)
+    .waitFor()
+
+  const firstTool = await page.locator('.ce-active-tool-name').textContent()
+  assert.ok(firstTool && firstTool.trim().length > 0)
+  assert.match(await page.locator('.ce-stage-spotlight .ce-tool-code').textContent(), /^MT-\d{4} \/ 1000$/)
+
+  // After ~26 seconds, the active mathematical tool rotates to stage 2 (~20s per stage).
+  await page.clock.fastForward(26000)
+  const secondTool = await page.locator('.ce-active-tool-name').textContent()
+  assert.notEqual(secondTool, firstTool)
+  assert.match(await page.locator('.ce-live-pill').textContent(), /阶段 2 \/ 9/)
+
+  // Refreshing mid-run triggers native beforeunload guard and surfaces interruption notice on reload.
+  let beforeUnloadDialog = false
+  page.once('dialog', (dialog) => {
+    beforeUnloadDialog = true
+    return dialog.accept()
+  })
+  await page.reload()
+  assert.equal(beforeUnloadDialog, true)
+  await page
+    .locator('.ce-interrupted-banner')
+    .getByText(/因页面刷新而中断/)
+    .waitFor()
+
+  // Re-run and fast-forward through the full ~3-minute verification to the definitive verdict.
+  await input.fill('4000000000000000002')
+  await startBtn.click()
+  await page.locator('.ce-refresh-warning').waitFor()
+  await page.clock.fastForward(190000)
+  await page.locator('.ce-verdict-card').waitFor()
+  assert.equal(await page.locator('.ce-refresh-warning').count(), 0)
+  assert.match(await page.locator('#ce-verdict-headline').innerText(), /这个偶数不是哥德巴赫反例。/)
+  assert.match(await page.locator('.ce-verdict-number').innerText(), /4,000,000,000,000,000,002/)
+
+  // Verify the 1,000-tool catalog browser can expand and search.
+  await page.locator('.ce-catalog-toggle').click()
+  await page
+    .locator('.ce-catalog-count')
+    .getByText(/1000 项/)
+    .waitFor()
+  await page.locator('.ce-catalog-search input').fill('棱镜上同调')
+  await page.locator('.ce-catalog-item').getByText('巴特–肖尔策棱镜上同调').waitFor()
+
+  // Confirm zero API requests were triggered by the counterexample verifier.
+  assert.equal(requests.length, apiBefore)
+
+  // Verify English locale route works cleanly as well.
+  await page.goto(base + '/community/?view=counterexample&lang=en')
+  await page.getByRole('heading', { name: 'Goldbach Counterexample Verifier', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
 })

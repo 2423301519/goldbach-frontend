@@ -8,7 +8,10 @@ export function routeFor(path, search = '') {
   }
   if (path === '/problems/') return { page: 'directory' }
   if (path === '/ratings/') return { page: 'ratings' }
-  if (path === '/community/') return { page: 'community' }
+  if (path === '/community/') {
+    if (params?.get('view') === 'counterexample') return { page: 'counterexample' }
+    return { page: 'community' }
+  }
   if (/^\/versions\/?$/.test(path)) return { page: 'versions' }
   if (/^\/research-changes\/?$/.test(path)) return { page: 'changes' }
   const match = path.match(/^\/problems\/([a-z0-9-]+)\/$/)

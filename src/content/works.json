@@ -10,6 +10,20 @@
     "author": "ProofMesh"
   },
   {
+    "title": "哥德巴赫反例验证器",
+    "title_en": "Goldbach Counterexample Verifier",
+    "zh": [
+      "纯前端任意精度偶数反例验证接口：预装载 1,000 种数学工具与算法，随机编排 9 阶段联合计算管线（单阶段约 20 秒，全程约 3 分钟）。",
+      "输入任意不小于 4 的偶数，站内直接体验多学科数学引擎联合校验并获取终审判定。"
+    ],
+    "en": [
+      "Pure-frontend arbitrary-precision Goldbach counterexample verification interface preloaded with 1,000 mathematical tools and algorithms (~20s per stage, ~3 minutes total).",
+      "Enter any even integer n ≥ 4 directly on site to run a randomized 9-stage verification pipeline and receive a definitive verdict."
+    ],
+    "url": "/community/?view=counterexample",
+    "author": "Goldbach 社区"
+  },
+  {
     "title": "0.94",
     "zh": ["0.94 项目的工作台。", "访问项目网站的工作台页面。"],
     "en": ["The 0.94 project desk.", "Open the desk on the project website."],

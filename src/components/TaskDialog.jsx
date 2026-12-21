@@ -5,6 +5,7 @@ import { invalidateTasks, taskQuery } from '../api/tasks.mjs'
 import { fetchPublicJson } from '../api/http.mjs'
 import { fetchHardFlagPermission, submitHardFlag } from '../js/api.mjs'
 import {
+  battleRatingSummary,
   canClaim,
   canHardFlag,
   challengeOnlySummary,
@@ -23,6 +24,7 @@ import {
 import { renderMathIn } from '../js/latex.mjs'
 import { safeLink } from '../js/frontend.mjs'
 import { Failure, Formula, Loading, RunLink } from './Common'
+import { BattleRatingChip, BattleRatingPanel } from './BattleRatingWidgets'
 import { RatingLabelChip, TaskRatingPanel } from './RatingWidgets'
 
 export function Verdict({ gap }) {
@@ -31,12 +33,14 @@ export function Verdict({ gap }) {
 }
 
 export function Badges({ gap, inline, showNoRatings = false }) {
+  const battle = battleRatingSummary(gap)
   const flag = hardFlagSummary(gap)
   const challenge = challengeOnlySummary(gap)
   const hasRating = Number(gap?.rating_summary?.rating_count || 0) > 0
-  if (!flag && !challenge && !hasRating && !showNoRatings) return null
+  if (!battle && !flag && !challenge && !hasRating && !showNoRatings) return null
   return (
     <span className="hard-flag-inline">
+      {battle && <BattleRatingChip rating={gap?.battle_rating} showPower />}
       {(hasRating || showNoRatings) && (
         <RatingLabelChip summary={gap?.rating_summary} showScore={hasRating} alwaysShow={showNoRatings} />
       )}
@@ -234,6 +238,7 @@ function Detail({ gap, programs, unavailable, stale }) {
       <Formula as="p" className="detail-context">
         {context}
       </Formula>
+      <BattleRatingPanel rating={gap.battle_rating} />
       {flag && (
         <div className={'hard-flag-banner' + (flag.pending ? ' is-pending' : '')}>
           <strong className="hard-flag-banner-title">{flag.title}</strong>

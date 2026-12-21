@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { lang, tr } from '../js/config.mjs'
 import { deskPath } from '../js/routes.mjs'
 import { fetchRatingBoard } from '../js/api.mjs'
-import { RATING_LABEL_KEYS, RATING_LABELS, ratingSummaryBadge } from '../js/tasks.mjs'
+import { BATTLE_RARITIES, RATING_LABEL_KEYS, RATING_LABELS, ratingSummaryBadge } from '../js/tasks.mjs'
 import { safeLink } from '../js/frontend.mjs'
 import { useFrontend, useTitle } from '../hooks'
 import { Navigation } from '../components/Navigation'
 import { CommunityBand } from '../components/WebContent'
 import { Failure, Formula, Loading } from '../components/Common'
+import { BattleRatingChip, BattleRatingPanel } from '../components/BattleRatingWidgets'
 import { RatingLabelChip, StarDisplay, TaskRatingForm } from '../components/RatingWidgets'
 
 const PAGE_SIZE = 24
@@ -64,12 +65,14 @@ function RateDialog({ item, viewer, onClose }) {
             <div className="rating-dialog-task">
               <div className="detail-identity">
                 <code>{item.task_id}</code>
+                <BattleRatingChip rating={item.battle_rating} showPower />
                 <span className="rating-meta-pill">
                   {lang === 'zh' ? item.desk_title_zh : item.desk_title_en}
                 </span>
                 <span className="rating-meta-pill">{STATUS_NAMES[lang][item.status] || item.status}</span>
               </div>
               {statement && <Formula as="h3">{statement}</Formula>}
+              <BattleRatingPanel rating={item.battle_rating} />
               <div className="rating-dialog-links">
                 <a href={deskHref}>{tr('查看完整 Lean 题面 ↗', 'View full Lean statement ↗')}</a>
                 {safeLink(item.source) && (
@@ -108,6 +111,7 @@ export default function Ratings() {
   const [desk, setDesk] = useState('')
   const [label, setLabel] = useState('all')
   const [status, setStatus] = useState('all')
+  const [rarity, setRarity] = useState('all')
   const [sort, setSort] = useState('order')
   const [searchInput, setSearchInput] = useState('')
   const [queryText, setQueryText] = useState('')
@@ -124,13 +128,14 @@ export default function Ratings() {
 
   const offset = (page - 1) * PAGE_SIZE
   const boardQuery = useQuery({
-    queryKey: ['rating-board', { desk, label, status, sort, q: queryText, offset, limit: PAGE_SIZE }],
+    queryKey: ['rating-board', { desk, label, status, rarity, sort, q: queryText, offset, limit: PAGE_SIZE }],
     queryFn: ({ signal }) =>
       fetchRatingBoard(
         {
           desk: desk || undefined,
           label: label !== 'all' ? label : undefined,
           status: status !== 'all' ? status : undefined,
+          rarity: rarity !== 'all' ? rarity : undefined,
           sort,
           q: queryText || undefined,
           limit: PAGE_SIZE,
@@ -305,6 +310,24 @@ export default function Ratings() {
             <option value="closed">{STATUS_NAMES[lang].closed}</option>
           </select>
           <select
+            aria-label={tr('筛选卡牌等级', 'Filter by card tier')}
+            value={rarity}
+            onChange={(e) => {
+              setRarity(e.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="all">{tr('全部卡牌等级', 'All card tiers')}</option>
+            {BATTLE_RARITIES.map((tier) => {
+              const count = stats?.rarity_counts?.[tier]
+              return (
+                <option key={tier} value={tier}>
+                  {count != null ? `${tier} (${count})` : tier}
+                </option>
+              )
+            })}
+          </select>
+          <select
             aria-label={tr('排序方式', 'Sort order')}
             value={sort}
             onChange={(e) => {
@@ -313,6 +336,7 @@ export default function Ratings() {
             }}
           >
             <option value="order">{tr('题目顺序（默认）', 'Task order (default)')}</option>
+            <option value="power_desc">{tr('战力从高到低', 'Highest battle power')}</option>
             <option value="rating_desc">{tr('评分从高到低', 'Highest rated first')}</option>
             <option value="rating_asc">{tr('评分从低到高', 'Lowest rated first')}</option>
             <option value="count_desc">{tr('评价数从多到少', 'Most rated first')}</option>
@@ -371,6 +395,7 @@ export default function Ratings() {
                           </td>
                           <td className="col-task">
                             <div className="rating-task-head">
+                              <BattleRatingChip rating={item.battle_rating} showPower />
                               <a className="rating-task-id" href={taskHref}>
                                 <code>{item.task_id}</code>
                               </a>

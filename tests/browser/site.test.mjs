@@ -2576,3 +2576,33 @@ test('admins grant exact Zhihu UIDs and resolve unmatched profile invitations', 
     ],
   )
 })
+
+test('tasks display battle-rating card tiers, 5D breakdown panel, and filter by rarity', async (t) => {
+  const { page } = await visit(t, '/?lang=zh#lemmas')
+  await page.locator('.desk-disclosure summary').click()
+  const chip = page.locator('#lemma-rows .battle-tier-SSR').first()
+  await chip.waitFor()
+  assert.match(await chip.innerText(), /SSR/)
+  assert.match(await chip.innerText(), /64/)
+
+  await page.locator('#lemma-rarity').selectOption('UR')
+  await page.locator('#lemma-rows').getByText('没有匹配的引理。').waitFor()
+  await page.locator('#lemma-rarity').selectOption('SSR')
+  await page.locator('#lemma-rows .battle-tier-SSR').first().waitFor()
+
+  await page.locator('.statement-link').first().click()
+  const panel = page.locator('#lemma-detail-content .battle-panel-SSR')
+  await panel.waitFor()
+  const panelText = await panel.innerText()
+  assert.match(panelText, /综合战力 64/)
+  assert.match(panelText, /攻克即解锁此卡/)
+  assert.equal(await panel.locator('.battle-dim-cell').count(), 5)
+  await page.keyboard.press('Escape')
+
+  await page.goto(new URL('/ratings/?lang=zh', page.url()).href)
+  await page.locator('.ratings-table .battle-tier-SSR').first().waitFor()
+  await page.locator('.ratings-table .battle-tier-R').first().waitFor()
+  await page.getByLabel('筛选卡牌等级').selectOption('SSR')
+  await page.locator('.ratings-table tbody tr').first().waitFor()
+  assert.equal(await page.locator('.ratings-table tbody tr').count(), 1)
+})

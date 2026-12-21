@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { PAGE_SIZE, lang, locale, repository, strings, topic, tr } from '../js/config.mjs'
-import { hardFlagSummary, programOf } from '../js/tasks.mjs'
+import { BATTLE_RARITIES, hardFlagSummary, programOf } from '../js/tasks.mjs'
 import { taskHref, reportLabel } from '../js/dom.mjs'
 import { ModuleBoundary } from './ModuleBoundary'
 import { mainPrograms } from '../features/desks/profile'
 import { localize } from '../js/overview.mjs'
 import { useDebounced, useTaskPage } from '../hooks'
+import { BattleRatingChip } from './BattleRatingWidgets'
 import { Badges, Verdict, TaskDialog } from './TaskDialog'
 import { Failure, Formula, Loading, RunLink } from './Common'
 
@@ -48,7 +49,14 @@ const states = {
 function LemmaTable({ programs, filters, update, openGap, disclosure }) {
   const [expanded, setExpanded] = useState(false)
   const q = useDebounced(filters.q.trim().slice(0, 500))
-  const query = useTaskPage({ ...filters, q }, expanded)
+  const pageParams = {
+    q,
+    state: filters.state,
+    program: filters.program,
+    page: filters.page,
+    ...(filters.rarity && filters.rarity !== 'all' ? { rarity: filters.rarity } : {}),
+  }
+  const query = useTaskPage(pageParams, expanded)
   const { data } = query
   const page = data?.page ?? filters.page
   const max = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
@@ -80,6 +88,21 @@ function LemmaTable({ programs, filters, update, openGap, disclosure }) {
               {Object.entries(states).map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="rarity-field" htmlFor="lemma-rarity">
+            <span>{tr('卡牌等级', 'Card tier')}</span>
+            <select
+              id="lemma-rarity"
+              value={filters.rarity || 'all'}
+              onChange={(e) => update({ rarity: e.target.value })}
+            >
+              <option value="all">{tr('全部等级', 'All tiers')}</option>
+              {BATTLE_RARITIES.map((tier) => (
+                <option key={tier} value={tier}>
+                  {tier}
                 </option>
               ))}
             </select>
@@ -206,6 +229,7 @@ function RoutePanel({ id, title, panel, counts, openGap }) {
                       }
                     }}
                   >
+                    <BattleRatingChip rating={gap.battle_rating} compact showPower={false} />{' '}
                     <Formula>{localize(gap.plain_statement, lang)}</Formula>
                     {flag && ' [' + flag.title + ' · ' + flag.reason + ']'}
                   </a>
@@ -236,7 +260,7 @@ export function Research({ profile, query, map, children }) {
   const overview = query.data
   const [mapMode, setMapMode] = useState(null)
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('lemma'))
-  const [filters, setFilters] = useState({ q: '', state: 'all', program: '', page: 1 })
+  const [filters, setFilters] = useState({ q: '', state: 'all', rarity: 'all', program: '', page: 1 })
   const disclosure = useRef(null)
   const programs = useMemo(() => {
     if (!topic) return mainPrograms
@@ -249,7 +273,7 @@ export function Research({ profile, query, map, children }) {
   }
   const showMatches = useCallback(
     (q) => {
-      update({ program: '', q, state: 'all' })
+      update({ program: '', q, state: 'all', rarity: 'all' })
       if (!disclosure.current) return
       disclosure.current.open = true
       disclosure.current.scrollIntoView({ block: 'start' })

@@ -156,3 +156,80 @@ export function ratingSummaryBadge(gapOrSummary) {
     title: parts.join(' · '),
   }
 }
+
+export const BATTLE_RARITIES = ['UR', 'SSR', 'SR', 'R', 'N']
+
+export const BATTLE_RARITY_LABELS = {
+  UR: { zh: 'UR · 传世', en: 'UR · Ultra Rare' },
+  SSR: { zh: 'SSR · 稀有', en: 'SSR · Super Special' },
+  SR: { zh: 'SR · 精良', en: 'SR · Super Rare' },
+  R: { zh: 'R · 常规', en: 'R · Rare' },
+  N: { zh: 'N · 基础', en: 'N · Normal' },
+}
+
+export function battleRatingSummary(gapOrRating) {
+  const raw =
+    gapOrRating && typeof gapOrRating === 'object' && 'battle_rating' in gapOrRating
+      ? gapOrRating.battle_rating
+      : gapOrRating
+  if (!raw || typeof raw !== 'object') return null
+  const rarity = String(raw.rarity || '')
+    .trim()
+    .toUpperCase()
+  if (!BATTLE_RARITIES.includes(rarity)) return null
+  const toInt = (value) =>
+    value != null &&
+    value !== '' &&
+    typeof value !== 'boolean' &&
+    !Array.isArray(value) &&
+    Number.isFinite(Number(value))
+      ? Math.round(Number(value))
+      : null
+  const power = toInt(raw.power)
+  const livePower = toInt(raw.live_power) ?? power
+  const liveRarityRaw = String(raw.live_rarity || rarity)
+    .trim()
+    .toUpperCase()
+  const liveRarity = BATTLE_RARITIES.includes(liveRarityRaw) ? liveRarityRaw : rarity
+  const projected = Boolean(raw.projected)
+  const rawDims = raw.dims && typeof raw.dims === 'object' ? raw.dims : null
+  const dims = rawDims
+    ? {
+        M: toInt(rawDims.M),
+        L: toInt(rawDims.L),
+        I: toInt(rawDims.I),
+        E: toInt(rawDims.E),
+        T: toInt(rawDims.T),
+      }
+    : null
+  const dimsText =
+    dims && ['M', 'L', 'I', 'E', 'T'].every((k) => dims[k] !== null)
+      ? `M ${dims.M} / L ${dims.L} / I ${dims.I} / E ${dims.E} / T ${dims.T}`
+      : ''
+  const label = BATTLE_RARITY_LABELS[rarity][lang] || rarity
+  const powerPart = power !== null ? (lang === 'zh' ? `战力 ${power}` : `Power ${power}`) : ''
+  let title
+  if (projected) {
+    title =
+      lang === 'zh'
+        ? `攻克可开 ${rarity} 卡${power !== null ? ` · 预计战力 ${power}` : ''}${livePower !== null && livePower !== power ? `（当前态 ${livePower}）` : ''}${dimsText ? ` · ${dimsText}` : ''}`
+        : `Unlocks ${rarity} card${power !== null ? ` · Card power ${power}` : ''}${livePower !== null && livePower !== power ? ` (live ${livePower})` : ''}${dimsText ? ` · ${dimsText}` : ''}`
+  } else {
+    title =
+      lang === 'zh'
+        ? `${rarity} 级卡牌${powerPart ? ` · 综合${powerPart}` : ''}${dimsText ? ` · ${dimsText}` : ''}`
+        : `${rarity} card${powerPart ? ` · ${powerPart}` : ''}${dimsText ? ` · ${dimsText}` : ''}`
+  }
+  return {
+    rarity,
+    power,
+    liveRarity,
+    livePower,
+    projected,
+    dims,
+    label,
+    shortText: power !== null ? `${rarity} ${power}` : rarity,
+    title,
+    ruleVersion: String(raw.rule_version || ''),
+  }
+}

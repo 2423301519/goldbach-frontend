@@ -3,7 +3,7 @@ import { PAGE_SIZE, lang, repository, strings, topic, tr } from './config.mjs'
 import { closedClaimLabel, element, reportLabel, routeDescription, runLink, taskHref } from './dom.mjs'
 import { cutEvidence, taskClaimMetrics } from './evidence.mjs'
 import { plainTextOf, renderMathIn } from './latex.mjs'
-import { assigned, challengeOnlySummary, hardFlagSummary, ratingSummaryBadge } from './tasks.mjs'
+import { assigned, battleRatingSummary, challengeOnlySummary, hardFlagSummary, ratingSummaryBadge } from './tasks.mjs'
 
 // The React map opens this hash-addressable lemma view. Its dependency rail
 // is measured after the rows and their mathematical expressions render.
@@ -195,9 +195,15 @@ export function createRouteView(root, { queries, openGap, onFocus }) {
 
   function rowBadgesHtml(g) {
     const parts = [],
+      br = battleRatingSummary(g),
       ch = challengeOnlySummary(g),
       hf = hardFlagSummary(g),
       rt = ratingSummaryBadge(g)
+    if (br) {
+      parts.push(
+        `<span class="battle-tier-chip battle-tier-${esc(br.rarity)}${br.projected ? ' is-projected' : ''}" title="${esc(br.title)}" data-battle-rarity="${esc(br.rarity)}"><span class="battle-tier-code">${esc(br.rarity)}</span>${br.power !== null ? `<span class="battle-tier-power">${esc(br.power)}</span>` : ''}</span>`,
+      )
+    }
     if (rt.hasRatings) {
       parts.push(
         `<span class="rating-chip rating-chip-${esc(rt.key)}" title="${esc(rt.title)}"><span class="rating-chip-score">${esc(rt.avgStars.toFixed(1))}★</span><span>${esc(rt.label)}</span></span>`,

@@ -9,7 +9,7 @@ import prompts from '../src/content/prompts.mjs'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { taskQuery, taskPageQuery, mapQueries, invalidateTasks } from '../src/api/tasks.mjs'
 import { ApiError, fetchPublicJson, nextPoll, retryPublicRead } from '../src/api/http.mjs'
-import { feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
+import { battleRatingSummary, feedbackCharLength, normalizeFeedbackInput, ratingSummaryBadge } from '../src/js/tasks.mjs'
 
 test('desk links preserve the requested lemma, language and graph state', () => {
   assert.deepEqual(routeFor('/problems/legendre/'), { page: 'desk', topic: 'legendre' })
@@ -303,6 +303,40 @@ test('rating summary badge and 100-char private feedback helpers normalize clean
   assert.equal(partial.aiAvg, null)
   assert.equal(normalizeFeedbackInput('  第一行\n\n第二行  '), '第一行 第二行')
   assert.equal(feedbackCharLength('字'.repeat(100)), 100)
+})
+
+test('battle rating summary normalizes proved, projected open, and missing payloads', () => {
+  assert.equal(battleRatingSummary(null), null)
+  assert.equal(battleRatingSummary({ battle_rating: { rarity: 'UNKNOWN', power: 50 } }), null)
+  const openCard = battleRatingSummary({
+    battle_rating: {
+      rarity: 'SSR',
+      power: 64,
+      live_rarity: 'R',
+      live_power: 49,
+      projected: true,
+      dims: { M: 54, L: 35, I: 74, E: 20, T: 67 },
+      rule_version: 'v1.1-calibrated-five-dimensions',
+    },
+  })
+  assert.equal(openCard.rarity, 'SSR')
+  assert.equal(openCard.power, 64)
+  assert.equal(openCard.liveRarity, 'R')
+  assert.equal(openCard.livePower, 49)
+  assert.equal(openCard.projected, true)
+  assert.equal(openCard.shortText, 'SSR 64')
+  assert.match(openCard.title, /SSR/)
+  assert.match(openCard.title, /M 54/)
+
+  const provedCard = battleRatingSummary({
+    rarity: 'ur',
+    power: 69,
+    projected: false,
+    dims: { M: 70, L: 38, I: 65, E: 100, T: 72 },
+  })
+  assert.equal(provedCard.rarity, 'UR')
+  assert.equal(provedCard.projected, false)
+  assert.equal(provedCard.livePower, 69)
 })
 
 test('map and list observers share one active task page and cancel only when both leave', async (t) => {

@@ -29,6 +29,7 @@ import { filterRoutes, localize, researchMap } from '../js/overview.mjs'
 import { useQueryClient } from '@tanstack/react-query'
 import { mapQueries } from '../api/tasks.mjs'
 import { createRouteView } from '../js/research-map.mjs'
+import { BattleRatingChip } from './BattleRatingWidgets'
 import { LemmaAtlas } from './LemmaAtlas'
 import { MapDirections } from './MapDirections'
 import { MapVisual } from './MapFlow'
@@ -276,6 +277,7 @@ function LemmaMatches({ text, showMatches }) {
       </strong>
       {gaps.map((gap) => (
         <button type="button" key={gap.id} data-result-gap={gap.id} title={gap.id}>
+          <BattleRatingChip rating={gap.battle_rating} compact showPower={false} />{' '}
           <Formula>{localize(gap.plain_statement, lang) || gap.id}</Formula>
         </button>
       ))}

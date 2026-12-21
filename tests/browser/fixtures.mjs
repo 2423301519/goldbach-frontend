@@ -12,6 +12,15 @@ export const task = {
   depends_on: [],
   points: 12,
   reported_users: 1,
+  battle_rating: {
+    rarity: 'SSR',
+    power: 64,
+    live_rarity: 'R',
+    live_power: 49,
+    projected: true,
+    dims: { M: 54, L: 35, I: 74, E: 20, T: 67 },
+    rule_version: 'v1.1-calibrated-five-dimensions',
+  },
 }
 const run = { lemma_id: task.id, run_id: 10, run_attempt: 1, verdict: 'ACCEPTED', has_manifest: true }
 export const overview = {
@@ -334,7 +343,12 @@ export function mockBackend(base, requests) {
     if (path.endsWith('/api/overview')) return json(overview)
     if (path.endsWith('/api/task-page')) {
       const page = Number(params.get('page') || 1)
-      const rows = params.get('q') === 'nothing' ? [] : [{ ...task, id: page === 2 ? 'L-page-two' : task.id }]
+      const rarity = (params.get('rarity') || 'all').toUpperCase()
+      const matchesRarity = rarity === 'ALL' || rarity === task.battle_rating.rarity
+      const rows =
+        params.get('q') === 'nothing' || !matchesRarity
+          ? []
+          : [{ ...task, id: page === 2 ? 'L-page-two' : task.id }]
       return json({ gaps: rows, page, total: rows.length ? 25 : 0, has_edges: false })
     }
     if (path.endsWith('/api/task'))
@@ -377,6 +391,7 @@ export function mockBackend(base, requests) {
           challenge_only: false,
           source: 'https://arxiv.org/abs/2501.00001',
           rating_summary: s1,
+          battle_rating: task.battle_rating,
           my_rating: myRating,
         },
         {
@@ -395,14 +410,25 @@ export function mockBackend(base, requests) {
           challenge_only: false,
           source: '',
           rating_summary: s2,
+          battle_rating: {
+            rarity: 'R',
+            power: 49,
+            live_rarity: 'R',
+            live_power: 49,
+            projected: false,
+            dims: { M: 8, L: 4, I: 65, E: 100, T: 100 },
+            rule_version: 'v1.1-calibrated-five-dimensions',
+          },
           my_rating: null,
         },
       ]
       const labelFilter = params.get('label')
-      const filtered =
-        labelFilter && labelFilter !== 'all'
-          ? allItems.filter((it) => it.rating_summary.label_key === labelFilter)
-          : allItems
+      const rarityFilter = (params.get('rarity') || 'all').toUpperCase()
+      const filtered = allItems.filter((it) => {
+        if (labelFilter && labelFilter !== 'all' && it.rating_summary.label_key !== labelFilter) return false
+        if (rarityFilter !== 'ALL' && it.battle_rating?.rarity !== rarityFilter) return false
+        return true
+      })
       const counts = {
         none: 1,
         well_reviewed: 0,
@@ -430,6 +456,7 @@ export function mockBackend(base, requests) {
           ai_ratings: s1.ai_count,
           overall_avg_stars: s1.avg_stars,
           label_counts: counts,
+          rarity_counts: { UR: 0, SSR: 1, SR: 0, R: 1, N: 0 },
         },
         desks: [{ slug: 'goldbach', title_zh: '哥德巴赫猜想', title_en: 'Goldbach' }],
         items: filtered,

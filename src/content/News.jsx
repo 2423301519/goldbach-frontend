@@ -2,21 +2,25 @@ import { Children, useEffect, useId, useRef } from 'react'
 import { lang, tr } from '../js/config.mjs'
 
 const report = {
-  id: '2115910517739082842',
-  date: '2026-12-14',
-  title: '一起来证明哥德巴赫猜想活动最新进展：开源众筹项目也能创造数学核弹雨了？',
+  id: '2118501979664274789',
+  date: '2026-12-23',
+  title: tr('哥德巴赫猜想证明活动：最新进展', 'Goldbach proof project: latest update'),
+  summary: tr(
+    '本期进展已在知乎发布，点击下方链接阅读完整报告。',
+    'Read the full project update on Zhihu (in Chinese).',
+  ),
 }
 const seenKey = 'goldbach.stage-news.zhihu-' + report.id
 
-function ReportLink({ placement, ...props }) {
+function ReportLink({ id = report.id, placement, ...props }) {
   return (
     <a
-      href={'https://zhuanlan.zhihu.com/p/' + report.id}
+      href={'https://zhuanlan.zhihu.com/p/' + id}
       target="_blank"
       rel="noopener noreferrer"
       data-partner-id="zhihu"
       data-placement-id={placement}
-      data-destination-id={'p' + report.id}
+      data-destination-id={'p' + id}
       {...props}
     >
       {tr('阅读知乎原文', 'Read on Zhihu')} ↗
@@ -59,15 +63,8 @@ export function Announcement() {
           <button>{tr('关闭', 'Close')}</button>
         </form>
       </div>
-      <h2 id="stage-news-title" lang="zh-CN">
-        {report.title}
-      </h2>
-      <p>
-        {tr(
-          'OurGoldbachProofs 社区发布近期数学进展报告，介绍特征二有限域上的多项式孪生素数与强二元哥德巴赫问题、一般整数 Skolem 问题等研究进展。',
-          'The OurGoldbachProofs community reports on twin primes and strong binary Goldbach for polynomials over finite fields of characteristic two, the integer Skolem problem and other recent work.',
-        )}
-      </p>
+      <h2 id="stage-news-title">{report.title}</h2>
+      <p>{report.summary}</p>
       <div className="stage-news-actions">
         <ReportLink
           placement="news_dialog"
@@ -138,12 +135,18 @@ export function RecentUpdates() {
           latest
           date={report.date}
           title={report.title}
+          summary={report.summary}
+          source={<ReportLink placement="story_discussion" />}
+        />
+        <Update
+          date="2026-12-14"
+          title="一起来证明哥德巴赫猜想活动最新进展：开源众筹项目也能创造数学核弹雨了？"
           titleLang="zh-CN"
           summary={tr(
             '社区报告汇总了特征二有限域上的多项式孪生素数、强二元哥德巴赫及整数 Skolem 问题等进展。',
             'The report covers twin primes and binary Goldbach over polynomial rings in characteristic two, and the integer Skolem problem.',
           )}
-          source={<ReportLink placement="story_discussion" />}
+          source={<ReportLink id="2115910517739082842" placement="story_discussion" />}
         >
           <ExternalSource href="https://github.com/OurGoldbachProofs/char2-twin-primes-goldbach">
             {tr('论文与证明源码', 'Paper and proof code')}

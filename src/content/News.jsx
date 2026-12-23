@@ -3,11 +3,14 @@ import { lang, tr } from '../js/config.mjs'
 
 const report = {
   id: '2118501979664274789',
-  date: '2026-12-23',
-  title: tr('哥德巴赫猜想证明活动：最新进展', 'Goldbach proof project: latest update'),
+  date: '2026-12-22',
+  title: tr(
+    '一起来证明哥德巴赫猜想活动 2026.12.22 进展汇报',
+    'Goldbach proof project: December 22, 2026 progress report',
+  ),
   summary: tr(
-    '本期进展已在知乎发布，点击下方链接阅读完整报告。',
-    'Read the full project update on Zhihu (in Chinese).',
+    '12 月 11 日至 21 日，Our Goldbach⁺ 开放数学研究社区在 11 天内公布了 17 项数学研究成果，涉及 Kotzig 完美一因子分解猜想、Erdős 第 1174 号问题等。',
+    'From December 11 to 21, the Our Goldbach⁺ community announced 17 research results in 11 days, including work on Kotzig’s perfect one-factorization conjecture and Erdős problem 1174.',
   ),
 }
 const seenKey = 'goldbach.stage-news.zhihu-' + report.id

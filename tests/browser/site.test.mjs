@@ -301,8 +301,11 @@ test('a new report is shown once and links to the latest update in both language
   )
   const report = 'https://zhuanlan.zhihu.com/p/2118501979664274789'
   await dialog.waitFor()
-  assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-23')
-  assert.equal(await latest.locator('time').getAttribute('datetime'), '2026-12-23')
+  assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-22')
+  assert.equal(await latest.locator('time').getAttribute('datetime'), '2026-12-22')
+  assert.equal(await dialog.locator('h2').textContent(), '一起来证明哥德巴赫猜想活动 2026.12.22 进展汇报')
+  assert.match(await dialog.locator('p').innerText(), /11 天内公布了 17 项数学研究成果/)
+  assert.equal(await dialog.locator('p').textContent(), await latest.locator('p').textContent())
   assert.equal(await page.locator('.story-news > li').first().getAttribute('id'), 'stage-results-news')
   assert.equal(await dialog.locator('h2').textContent(), await latest.locator('h4').textContent())
   for (const [section, placement] of [
@@ -324,6 +327,7 @@ test('a new report is shown once and links to the latest update in both language
   await page.locator('[data-track=prime]').waitFor()
   assert.equal(await dialog.isVisible(), false)
   assert.match(await latest.locator('h4').innerText(), /Goldbach/)
+  assert.match(await latest.locator('p').innerText(), /17 research results in 11 days/)
   assert.equal(await latest.getByRole('link').getAttribute('href'), report)
   const previous = page.locator('.story-news > li').nth(1)
   assert.equal(await previous.locator('time').getAttribute('datetime'), '2026-12-14')

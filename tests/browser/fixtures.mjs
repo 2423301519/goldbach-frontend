@@ -327,7 +327,7 @@ export function mockBackend(base, requests) {
             accepted: 2,
           },
         ],
-        total: 1,
+        total: mode === 'hour' ? 42 : 1,
         has_more: false,
       })
     }

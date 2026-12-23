@@ -279,11 +279,12 @@ export function SiteRankings() {
         limit: RANKINGS_BATCH,
       })
       const page = await fetchPublicJson('/api/rankings?' + params, signal)
-      if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
+      if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total) || page.total < 0)
         throw new Error('Invalid site ranking page')
       return page
     },
   })
+  const seats = query.data?.pages[0].total
   const feed = query.data ? (
     <RankingList
       key={key}
@@ -318,6 +319,17 @@ export function SiteRankings() {
                   'Ranked by points earned across all research desks on the same GitHub account. Redeeming points does not affect your rank.',
                 )}
           </p>
+          {seats != null && (
+            <p className="site-ranking-seats" role="status">
+              <span>
+                {tr('已上榜', 'Ranked')} <b>{seats.toLocaleString(locale)}</b>{' '}
+                {tr('席', seats === 1 ? 'seat' : 'seats')}
+              </span>
+              <span className="site-next-seat">
+                {tr('下一席位', 'Next seat')} #{(seats + 1).toLocaleString(locale)}
+              </span>
+            </p>
+          )}
           <a className="button button-primary more-problems" href={problemsUrl}>
             {tr('查看更多数学猜想', 'Explore more conjectures')} <span aria-hidden="true">→</span>
           </a>

@@ -56,6 +56,24 @@
   font-size: .88rem;
 }
 .rankings-heading .more-problems { margin-top: .8rem; }
+.rankings-heading .site-ranking-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .75rem;
+  margin-block-start: .7rem;
+  font-variant-numeric: tabular-nums;
+}
+.site-ranking-seats b { color: var(--ink); }
+.site-next-seat {
+  color: var(--ink);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: .16rem .58rem;
+  font-size: .8rem;
+  font-weight: 600;
+}
 .rankings-dialog-heading button {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);

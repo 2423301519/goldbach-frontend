@@ -1801,6 +1801,25 @@ test('large formulas stay in the desk without stretching the desktop masthead', 
   assert.equal(await page.locator('.header-title').textContent(), title)
 })
 
+test('desk formulas preserve English word spacing in KaTeX', async (t) => {
+  const cases = [
+    ['collatz', 'C(n) = n/2 if n is even, 3n+1 if n is odd', ['if n is even', 'if n is odd']],
+    ['existing-tex', String.raw`x = \verb|if|`, ['x=if']],
+    [
+      'antimagic-graphs',
+      '∀ finite connected simple G (|V| ≥ 3), ∃ bijection f : E(G) → {1..|E(G)|} with pairwise distinct vertex sums ∑_{e ∋ v} f(e)',
+      ['finite connected simple G', 'bijection f', 'with pairwise distinct vertex sums'],
+    ],
+  ]
+  for (const [slug, formula, phrases] of cases) {
+    const { page } = await visit(t, `/problems/${slug}/?lang=zh`, 1440, (p) =>
+      p.route(`**/api/frontend/desks/${slug}?*`, (r) => r.fulfill({ json: { slug, title: slug, formula } })),
+    )
+    const rendered = await page.locator('.topic-formula .katex-mathml semantics > :first-child').textContent()
+    for (const phrase of phrases) assert.ok(rendered.replace(/\s+/g, ' ').includes(phrase), rendered)
+  }
+})
+
 test('long desk titles leave room for every desktop navigation link', async (t) => {
   const titles = {
     zh: '自引力物质的最稳形状（Thomas–Fermi–Choquard）',

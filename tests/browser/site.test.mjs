@@ -325,6 +325,51 @@ test('a new report is shown once and links to the latest update in both language
   assert.match(await latest.locator('p').innerText(), /integer Skolem problem/)
 })
 
+test('recent results keep a compact, content-sized layout in both languages', async (t) => {
+  for (const lang of ['en', 'zh']) {
+    for (const width of [1440, 390]) {
+      const { page } = await visit(t, `/?lang=${lang}#stage-results-news`, width)
+      const items = page.locator('.story-news > li')
+      await items.first().waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const rows = await items.evaluateAll((items) =>
+        items.map((item) => {
+          const box = (selector) => item.querySelector(selector).getBoundingClientRect().toJSON()
+          return {
+            row: item.getBoundingClientRect().toJSON(),
+            date: box('time'),
+            title: box('h4'),
+            summary: box('p'),
+            sources: box('.story-sources'),
+          }
+        }),
+      )
+      const context = `${lang} at ${width}px`
+      for (const [index, { row, date, title, summary, sources }] of rows.entries()) {
+        if (width === 1440) {
+          assert.ok(
+            date.right <= title.left && date.bottom > title.top,
+            `date and title share a line: ${context}`,
+          )
+        } else {
+          assert.ok(date.bottom <= title.top, `date stacks above the title: ${context}`)
+        }
+        assert.ok(
+          title.bottom <= summary.top && summary.bottom <= sources.top,
+          `content does not overlap: ${context}`,
+        )
+        assert.ok(sources.top - summary.bottom <= 8, `no excess space above actions: ${context}`)
+        assert.ok(Math.min(date.top, title.top) - row.top <= 14, `compact top padding: ${context}`)
+        assert.ok(row.bottom - sources.bottom <= 14, `compact bottom padding: ${context}`)
+        if (index > 0) {
+          assert.ok(row.top - rows[index - 1].row.bottom <= 1, `no card gaps: ${context}`)
+        }
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+    }
+  }
+})
+
 test('recent results keep supplemental sources accessible on a narrow screen', async (t) => {
   const { page } = await visit(t, '/?lang=en#stage-results-news', 390)
   const gallery = page.locator('.story-news-heading').getByRole('link', { name: 'Research Results' })
@@ -336,9 +381,6 @@ test('recent results keep supplemental sources accessible on a narrow screen', a
     await items.evaluateAll((rows) => rows.map((row) => row.querySelectorAll('[popover] a').length)),
     [2, 9, 0, 2, 2, 1, 1],
   )
-  const heights = await items.evaluateAll((rows) => rows.map((row) => row.offsetHeight))
-  assert.ok(Math.max(...heights) - Math.min(...heights) <= 1)
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   const sources = items.first().locator('[popover]')
   assert.equal(await sources.isVisible(), false)
   await items.first().getByRole('button', { name: 'More sources (2)' }).click()

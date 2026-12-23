@@ -685,7 +685,7 @@ function replaceLiteralBraces(s) {
   return out
 }
 
-export function unicodeMathToLatex(raw) {
+export function unicodeMathToLatex(raw, { prose = false } = {}) {
   let s = String(raw ?? '').trim()
   if (!s) return ''
   s = s.replace(
@@ -721,6 +721,12 @@ export function unicodeMathToLatex(raw) {
   s = s.replace(/(\\text\{[^}]*\})|([\u4e00-\u9fff]+)/g, (full, existing, cjk) =>
     existing ? full : `\\text{${cjk}}`,
   )
+  if (prose && !String(raw).includes('\\')) {
+    s = s.replace(
+      /\\(?:mathrm|operatorname|text)\{[^}]*\}| *(?<![\\\w])(?:if|is (?:even|odd)|bijection|finite connected simple|with pairwise distinct vertex sums)(?!\w) */g,
+      (part) => (part.startsWith('\\') ? part : `\\text{${part}}`),
+    )
+  }
   s = s.replace(
     /(\\(?:mathrm|operatorname|text)\{[^}]*\})|(\\[A-Za-z]+)|(?<![\\A-Za-z])([A-Za-z]{2,})(?![A-Za-z])/g,
     (full, protectedCmd, cmd, word) => {
@@ -1085,7 +1091,13 @@ export function tokenizeWholeFormula(text) {
     const trailingQ = piece.endsWith('?') ? '?' : ''
     const body = trailingQ ? piece.slice(0, -1).trim() : piece
     if (body) {
-      tokens.push({ type: 'math', value: unicodeMathToLatex(body), display: false, raw: body, bare: true })
+      tokens.push({
+        type: 'math',
+        value: unicodeMathToLatex(body, { prose: true }),
+        display: false,
+        raw: body,
+        bare: true,
+      })
     }
     if (trailingQ) tokens.push({ type: 'text', value: ' ?' })
   }

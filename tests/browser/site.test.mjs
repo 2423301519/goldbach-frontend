@@ -86,10 +86,14 @@ test('site and desk prompts copy distinct scopes and the leaderboard links to th
     assert.match(copies[0], /goldbach-cli skills show goldbach-cli/)
     assert.match(copies[0], /submit proof\.lean --gap ID --problem <desk> --dry-run/)
     if (path === '/') {
-      assert.ok(copies[1].includes('tasks --problem goldbach --limit 20 --include-challenges --full-statement'))
+      assert.ok(
+        copies[1].includes('tasks --problem goldbach --limit 20 --include-challenges --full-statement'),
+      )
       assert.match(copies[1], /goldbach-cli status --gap ID --problem goldbach --wait/)
       assert.doesNotMatch(copies[1], /<desk>|goldbach_cli\.py/)
     }
+    const seats = page.locator('#site-rankings .site-ranking-seats')
+    await seats.getByText(lang === 'zh' ? '下一席位 #2' : 'Next seat #2').waitFor()
     const more = page.locator('#site-rankings .more-problems')
     assert.equal(await more.getAttribute('href'), '/problems/?lang=' + lang)
     await more.click()
@@ -111,7 +115,9 @@ test('task impact shows direct credits and keeps pending attribution private', a
       imports: [{ module: 'Research.A', handle: 'alice', status: 'eligible' }],
     }
     const { page } = await visit(t, '/problems/legendre/?lang=zh&lemma=' + task.id, 390, async (p) => {
-      await p.route('**/api/task?*', (route) => route.fulfill({ json: { ...task, proved: true, resolved: true } }))
+      await p.route('**/api/task?*', (route) =>
+        route.fulfill({ json: { ...task, proved: true, resolved: true } }),
+      )
       await p.route('**/api/v1/tasks/' + task.id, (route) =>
         route.fulfill({ json: { id: task.id, impact: { ...impact, task_id: task.id } } }),
       )
@@ -148,10 +154,13 @@ test('production build loads the bilingual desk, rankings, donation search, and 
   await page.locator('[data-site-mode=hour]').click()
   await page.locator('#site-rankings-list').getByText('@hour-leader').waitFor()
   assert.equal(await impact.innerText(), '影响分 0')
+  assert.match(await siteHeading.innerText(), /已上榜 42 席/)
+  assert.match(await siteHeading.innerText(), /下一席位 #43/)
   assert.doesNotMatch(await siteHeading.innerText(), /位贡献者/)
   await page.locator('[data-site-mode=agents]').click()
   await page.locator('#site-rankings .agent-ranking-row').getByText('Site Provider').waitFor()
   assert.equal(await page.locator('#site-rankings .ranking-impact-method').count(), 0)
+  assert.match(await siteHeading.innerText(), /下一席位 #2/)
   await page.locator('#site-rankings .provider-toggle').click()
   await page.locator('#site-rankings .provider-models-list').getByText('Site Model A').waitFor()
   await page.locator('#site-rankings [data-agent-dimension=models]').click()
@@ -277,7 +286,7 @@ test('rejected activity never shows the diagnostic of a neighbouring run', async
 
 test('a new report is shown once and links to the latest update in both languages', async (t) => {
   const { page } = await visit(t, '/?lang=zh', 1440, (page) =>
-    page.addInitScript(() => localStorage.setItem('goldbach.stage-news.corradi-katai-2026-12-08', '1')),
+    page.addInitScript(() => localStorage.setItem('goldbach.stage-news.zhihu-2115910517739082842', '1')),
   )
   const dialog = page.locator('#stage-news-dialog')
   const latest = page.locator('#stage-results-news')
@@ -290,9 +299,14 @@ test('a new report is shown once and links to the latest update in both language
       .evaluateAll((nodes) => nodes.map((n) => n.id)),
     ['story-title', 'story-news-title', 'rankings', 'community-title'],
   )
-  const report = 'https://zhuanlan.zhihu.com/p/2115910517739082842'
+  const report = 'https://zhuanlan.zhihu.com/p/2118501979664274789'
   await dialog.waitFor()
-  assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-14')
+  assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-22')
+  assert.equal(await latest.locator('time').getAttribute('datetime'), '2026-12-22')
+  assert.equal(await dialog.locator('h2').textContent(), '一起来证明哥德巴赫猜想活动 2026.12.22 进展汇报')
+  assert.match(await dialog.locator('p').innerText(), /11 天内公布了 17 项数学研究成果/)
+  assert.equal(await dialog.locator('p').textContent(), await latest.locator('p').textContent())
+  assert.equal(await page.locator('.story-news > li').first().getAttribute('id'), 'stage-results-news')
   assert.equal(await dialog.locator('h2').textContent(), await latest.locator('h4').textContent())
   for (const [section, placement] of [
     [dialog, 'news_dialog'],
@@ -301,19 +315,72 @@ test('a new report is shown once and links to the latest update in both language
     const link = section.locator('[data-partner-id="zhihu"]')
     assert.equal(await link.getAttribute('href'), report)
     assert.equal(await link.getAttribute('data-placement-id'), placement)
-    assert.equal(await link.getAttribute('data-destination-id'), 'p2115910517739082842')
+    assert.equal(await link.getAttribute('data-destination-id'), 'p2118501979664274789')
   }
   await dialog.getByText('查看近期进展').click()
   await page.waitForURL((url) => url.hash === '#stage-results-news')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'stage-results-news')
   await page.waitForFunction(
-    () => localStorage.getItem('goldbach.stage-news.zhihu-2115910517739082842') === '1',
+    () => localStorage.getItem('goldbach.stage-news.zhihu-2118501979664274789') === '1',
   )
   await page.goto(base + '/?lang=en')
   await page.locator('[data-track=prime]').waitFor()
   assert.equal(await dialog.isVisible(), false)
-  assert.equal(await latest.locator('h4').getAttribute('lang'), 'zh-CN')
-  assert.match(await latest.locator('p').innerText(), /integer Skolem problem/)
+  assert.match(await latest.locator('h4').innerText(), /Goldbach/)
+  assert.match(await latest.locator('p').innerText(), /17 research results in 11 days/)
+  assert.equal(await latest.getByRole('link').getAttribute('href'), report)
+  const previous = page.locator('.story-news > li').nth(1)
+  assert.equal(await previous.locator('time').getAttribute('datetime'), '2026-12-14')
+  assert.equal(
+    await previous.getByRole('link').getAttribute('href'),
+    'https://zhuanlan.zhihu.com/p/2115910517739082842',
+  )
+  assert.match(await previous.locator('p').innerText(), /integer Skolem problem/)
+})
+
+test('recent results keep a compact, content-sized layout in both languages', async (t) => {
+  for (const lang of ['en', 'zh']) {
+    for (const width of [1440, 390]) {
+      const { page } = await visit(t, `/?lang=${lang}#stage-results-news`, width)
+      const items = page.locator('.story-news > li')
+      await items.first().waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const rows = await items.evaluateAll((items) =>
+        items.map((item) => {
+          const box = (selector) => item.querySelector(selector).getBoundingClientRect().toJSON()
+          return {
+            row: item.getBoundingClientRect().toJSON(),
+            date: box('time'),
+            title: box('h4'),
+            summary: box('p'),
+            sources: box('.story-sources'),
+          }
+        }),
+      )
+      const context = `${lang} at ${width}px`
+      for (const [index, { row, date, title, summary, sources }] of rows.entries()) {
+        if (width === 1440) {
+          assert.ok(
+            date.right <= title.left && date.bottom > title.top,
+            `date and title share a line: ${context}`,
+          )
+        } else {
+          assert.ok(date.bottom <= title.top, `date stacks above the title: ${context}`)
+        }
+        assert.ok(
+          title.bottom <= summary.top && summary.bottom <= sources.top,
+          `content does not overlap: ${context}`,
+        )
+        assert.ok(sources.top - summary.bottom <= 8, `no excess space above actions: ${context}`)
+        assert.ok(Math.min(date.top, title.top) - row.top <= 14, `compact top padding: ${context}`)
+        assert.ok(row.bottom - sources.bottom <= 14, `compact bottom padding: ${context}`)
+        if (index > 0) {
+          assert.ok(row.top - rows[index - 1].row.bottom <= 1, `no card gaps: ${context}`)
+        }
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+    }
+  }
 })
 
 test('recent results keep supplemental sources accessible on a narrow screen', async (t) => {
@@ -325,14 +392,11 @@ test('recent results keep supplemental sources accessible on a narrow screen', a
   assert.equal(await page.locator('#stage-news-dialog').isVisible(), false)
   assert.deepEqual(
     await items.evaluateAll((rows) => rows.map((row) => row.querySelectorAll('[popover] a').length)),
-    [2, 9, 0, 2, 2, 1, 1],
+    [0, 2, 9, 0, 2, 2, 1, 1],
   )
-  const heights = await items.evaluateAll((rows) => rows.map((row) => row.offsetHeight))
-  assert.ok(Math.max(...heights) - Math.min(...heights) <= 1)
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
-  const sources = items.first().locator('[popover]')
+  const sources = items.nth(1).locator('[popover]')
   assert.equal(await sources.isVisible(), false)
-  await items.first().getByRole('button', { name: 'More sources (2)' }).click()
+  await items.nth(1).getByRole('button', { name: 'More sources (2)' }).click()
   await sources.waitFor()
   assert.equal(
     await sources.getByText('Independent reproduction report').getAttribute('href'),
@@ -340,10 +404,10 @@ test('recent results keep supplemental sources accessible on a narrow screen', a
   )
   await sources.getByRole('button', { name: 'Close' }).click()
   await sources.waitFor({ state: 'hidden' })
-  await items.nth(1).getByRole('button', { name: 'More sources (9)' }).click()
-  await items.nth(1).locator('[popover]').waitFor()
+  await items.nth(2).getByRole('button', { name: 'More sources (9)' }).click()
+  await items.nth(2).locator('[popover]').waitFor()
   await page.keyboard.press('Escape')
-  await items.nth(1).locator('[popover]').waitFor({ state: 'hidden' })
+  await items.nth(2).locator('[popover]').waitFor({ state: 'hidden' })
 })
 
 test('map drill-down, lemma filters, pagination, detail and flag refresh', async (t) => {
@@ -1792,6 +1856,25 @@ test('large formulas stay in the desk without stretching the desktop masthead', 
   assert.equal(await page.locator('.header-title').textContent(), title)
 })
 
+test('desk formulas preserve English word spacing in KaTeX', async (t) => {
+  const cases = [
+    ['collatz', 'C(n) = n/2 if n is even, 3n+1 if n is odd', ['if n is even', 'if n is odd']],
+    ['existing-tex', String.raw`x = \verb|if|`, ['x=if']],
+    [
+      'antimagic-graphs',
+      '∀ finite connected simple G (|V| ≥ 3), ∃ bijection f : E(G) → {1..|E(G)|} with pairwise distinct vertex sums ∑_{e ∋ v} f(e)',
+      ['finite connected simple G', 'bijection f', 'with pairwise distinct vertex sums'],
+    ],
+  ]
+  for (const [slug, formula, phrases] of cases) {
+    const { page } = await visit(t, `/problems/${slug}/?lang=zh`, 1440, (p) =>
+      p.route(`**/api/frontend/desks/${slug}?*`, (r) => r.fulfill({ json: { slug, title: slug, formula } })),
+    )
+    const rendered = await page.locator('.topic-formula .katex-mathml semantics > :first-child').textContent()
+    for (const phrase of phrases) assert.ok(rendered.replace(/\s+/g, ' ').includes(phrase), rendered)
+  }
+})
+
 test('long desk titles leave room for every desktop navigation link', async (t) => {
   const titles = {
     zh: '自引力物质的最稳形状（Thomas–Fermi–Choquard）',
@@ -2605,4 +2688,90 @@ test('tasks display battle-rating card tiers, 5D breakdown panel, and filter by 
   await page.getByLabel('筛选卡牌等级').selectOption('SSR')
   await page.locator('.ratings-table tbody tr').first().waitFor()
   assert.equal(await page.locator('.ratings-table tbody tr').count(), 1)
+})
+
+test('community counterexample verifier runs a ~3-minute pure-frontend 1,000-tool pipeline and issues a definitive verdict', async (t) => {
+  const { page, requests } = await visit(t, '/community/?lang=zh', 390)
+  const link = page.locator('.showcase-card', { hasText: '哥德巴赫反例验证器' }).locator('.showcase-link')
+  assert.equal(await link.getAttribute('href'), '/community/?view=counterexample&lang=zh')
+
+  await page.clock.install()
+  await link.click()
+  await page.waitForURL(base + '/community/?view=counterexample&lang=zh')
+  await page.getByRole('heading', { name: '哥德巴赫反例验证器', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+
+  // Pure-frontend page must not emit any /api/ requests after navigation.
+  const apiBefore = requests.length
+  const input = page.locator('#ce-even-input')
+  const startBtn = page.locator('.ce-start-btn')
+
+  // Reject odd and < 4 inputs.
+  await input.fill('17')
+  await startBtn.click()
+  await page.locator('#ce-input-error').getByText(/奇数/).waitFor()
+  await input.fill('2')
+  await startBtn.click()
+  await page
+    .locator('#ce-input-error')
+    .getByText(/不小于 4/)
+    .waitFor()
+
+  // Launch verification for a large even integer.
+  await input.fill('4,000,000,000,000,000,002')
+  await startBtn.click()
+  await page
+    .locator('.ce-refresh-warning')
+    .getByText(/请勿刷新页面/)
+    .waitFor()
+
+  const firstTool = await page.locator('.ce-active-tool-name').textContent()
+  assert.ok(firstTool && firstTool.trim().length > 0)
+  assert.match(await page.locator('.ce-stage-spotlight .ce-tool-code').textContent(), /^MT-\d{4} \/ 1000$/)
+
+  // After ~26 seconds, the active mathematical tool rotates to stage 2 (~20s per stage).
+  await page.clock.fastForward(26000)
+  const secondTool = await page.locator('.ce-active-tool-name').textContent()
+  assert.notEqual(secondTool, firstTool)
+  assert.match(await page.locator('.ce-live-pill').textContent(), /阶段 2 \/ 9/)
+
+  // Refreshing mid-run triggers native beforeunload guard and surfaces interruption notice on reload.
+  let beforeUnloadDialog = false
+  page.once('dialog', (dialog) => {
+    beforeUnloadDialog = true
+    return dialog.accept()
+  })
+  await page.reload()
+  assert.equal(beforeUnloadDialog, true)
+  await page
+    .locator('.ce-interrupted-banner')
+    .getByText(/因页面刷新而中断/)
+    .waitFor()
+
+  // Re-run and fast-forward through the full ~3-minute verification to the definitive verdict.
+  await input.fill('4000000000000000002')
+  await startBtn.click()
+  await page.locator('.ce-refresh-warning').waitFor()
+  await page.clock.fastForward(190000)
+  await page.locator('.ce-verdict-card').waitFor()
+  assert.equal(await page.locator('.ce-refresh-warning').count(), 0)
+  assert.match(await page.locator('#ce-verdict-headline').innerText(), /这个偶数不是哥德巴赫反例。/)
+  assert.match(await page.locator('.ce-verdict-number').innerText(), /4,000,000,000,000,000,002/)
+
+  // Verify the 1,000-tool catalog browser can expand and search.
+  await page.locator('.ce-catalog-toggle').click()
+  await page
+    .locator('.ce-catalog-count')
+    .getByText(/1000 项/)
+    .waitFor()
+  await page.locator('.ce-catalog-search input').fill('棱镜上同调')
+  await page.locator('.ce-catalog-item').getByText('巴特–肖尔策棱镜上同调').waitFor()
+
+  // Confirm zero API requests were triggered by the counterexample verifier.
+  assert.equal(requests.length, apiBefore)
+
+  // Verify English locale route works cleanly as well.
+  await page.goto(base + '/community/?view=counterexample&lang=en')
+  await page.getByRole('heading', { name: 'Goldbach Counterexample Verifier', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
 })

@@ -293,6 +293,21 @@ class EntryTests(unittest.TestCase):
             for slug in ('new', 'twin-primes'):
                 read.assert_any_call(f'/problems/{slug}/?lang={lang}', 'text/html')
 
+    def test_live_ci_rejects_legacy_on_new_desk_even_with_same_revision(self):
+        for lang in ('zh', 'en'):
+            self.catalogues[lang]['items'].append(dict(slug='new', title='New ' + lang))
+        self.activate(Mock())
+        with patch.object(entry, 'read', side_effect=self.public_read):
+            entry.wait(self.data, 0, full_catalogue=True)
+        for lang in ('zh', 'en'):
+            def read(path, mime):
+                if path == '/problems/new/?lang=' + lang:
+                    return b'<html>legacy</html>'
+                return self.public_read(path, mime)
+            with self.subTest(lang=lang), patch.object(entry, 'read', side_effect=read):
+                with self.assertRaisesRegex(ValueError, 'Wrong catalogue content'):
+                    entry.wait(self.data, 0, full_catalogue=True)
+
     def test_catalogue_removal_needs_a_definitive_missing_response(self):
         path = '/problems/removed/?lang=en'
         for code in (404, 410, 503):

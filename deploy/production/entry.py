@@ -155,11 +155,30 @@ def check(data, changes=None):
     print(f'Live entry OK {revision} {bundle} ({len(paths)} pages, preferences, Web health and legacy)', flush=True)
 
 
-def wait(data, seconds, changes=None):
+def check_public_desks(data):
+    """Catch legacy fallback even when a rerun has the same homepage revision."""
+    catalogues = {lang: json.loads(read('/api/frontend/problems?lang=' + lang, 'application/json'))
+                  for lang in ('zh', 'en')}
+    slugs = {}
+    for lang, catalogue in catalogues.items():
+        slugs[lang] = {row['slug'] for row in catalogue['items']}
+        require(len(slugs[lang]) == len(catalogue['items']), 'Duplicate catalogue entry')
+    require(slugs['zh'] == slugs['en'], 'Catalogue changed between language reads')
+    expected = {}
+    for leaf, page in pages(data, catalogues):
+        if match := re.fullmatch(r'(zh|en)/problems/([a-z0-9-]+)/index[.]html', leaf):
+            expected[f'/problems/{match[2]}/?lang={match[1]}'] = page.encode()
+    check_catalogue(expected)
+    print(f'Checked {len(expected)} localized public desk entries', flush=True)
+
+
+def wait(data, seconds, changes=None, *, full_catalogue=False):
     deadline = time.monotonic() + seconds
     while True:
         try:
             check(data, changes)
+            if full_catalogue:
+                check_public_desks(data)
             return
         except (URLError, OSError, ValueError, KeyError) as exc:
             if time.monotonic() >= deadline:
@@ -176,6 +195,6 @@ if __name__ == '__main__':
         entry = json.loads(Path(sys.argv[2]).read_text())
         template(entry)
         require(entry['revision'] == sys.argv[3] and entry['run_id'] == int(sys.argv[4]), 'Wrong CI run')
-        wait(entry, 840)
+        wait(entry, 840, full_catalogue=True)
     else:
         raise SystemExit('Expected build or verify')

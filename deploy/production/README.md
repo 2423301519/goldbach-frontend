@@ -13,7 +13,7 @@
 ## main 入口
 
 1. 仅 main 推送在 CDN 回读成功后执行 `production/entry`，从本次已测试的构建生成 `entry.json`，只包含入口、公开资源清单和偏好脚本。独立的 `production-dist` 分支用于传递这个小文件。Actions 归档名固定了提交和文件摘要。不要将这个分支合并到源码分支。
-2. 原资源定时器看到 `production/live` 后校验运行、分支、清单和摘要，再次读取 CDN 和 Web 公开目录，生成中英文页面和同源偏好脚本。仅当 main 及运行批次仍匹配才原子更新 `current`。主机公网检查失败时恢复原指针。CI 独立确认版本、六类页面、脚本、旧版和健康状态。合并完成后以 `production/live` 通过为准。
+2. 原资源定时器看到 `production/live` 后校验运行、分支、清单和摘要，再次读取 CDN 和 Web 公开目录，生成中英文页面和同源偏好脚本。仅当 main 及运行批次仍匹配才原子更新 `current`。主机公网检查失败时恢复原指针。CI 独立确认版本、六类页面、所有公开研究台的中英文入口全文、脚本、旧版和健康状态。合并完成后以 `production/live` 通过为准。
 3. 一次性在 Nginx 的 http 上下文加载 [nginx-map.conf](nginx-map.conf)，在主站 HTTPS server 的 research-changes 正则之前加载 [nginx-entry.inc](nginx-entry.inc)，配置测试通过后再平滑加载。以后的前端发版无需重载 Nginx。只拦截主站明确列出的 GET/HEAD 文档，先由原 Web 判断页面状态并保留续期响应。缺少文件、未识别的 Web 响应、维护、交接和错误路径均回原服务。后续灰度可扩展这一处选择策略，目前只用 main 和旧版两个选择。
 
 在生产机快速退回旧版，执行 `sudo touch /var/lib/goldbach-frontend-live/hold`，再检查首页、镜像和健康状态。该标记同时阻止新入口晋级。单次查看旧版可访问 `/?entry=legacy`。排障后核对 current 及 previous 的目标和已验收的 main 版本，再用 `sudo rm /var/lib/goldbach-frontend-live/hold` 恢复 current。若 CI 已超时，重新运行 main 失败检查。保留原 Web 和历史哈希对象。不要用数据库或 Web 切槽回退前端。
